@@ -1,0 +1,157 @@
+{
+  "id": "wuerthphoenix-wpctf2025-5f3f36104e6d",
+  "technique_id": "TECH-621DA98D45254091",
+  "name": "wp ftp session",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "Wpctf 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "define _XOPEN_SOURCE 700 define _DEFAULT_SOURCE include \"include/conf.h\" include \"include/wp_ftp_session.h\" include \"include/wp_ftp_command.h\" include  include  include  include  include  include  include  include  include",
+  "concept": "define _XOPEN_SOURCE 700 define _DEFAULT_SOURCE include \"include/conf.h\" include \"include/wp_ftp_session.h\" include \"include/wp_ftp_command.h\" include  include  include  include  include  include  include  include  include",
+  "objective": "Use the documented wp ftp session script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "wp ftp session",
+    "binary_exploitation",
+    "Node.js"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "WuerthPhoenix/wpctf2025",
+    "url": "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/hard/wpctftpd/src/wp_ftp_session.c",
+    "author": "WuerthPhoenix",
+    "license": "not stated",
+    "path": "challenges/pwn/hard/wpctftpd/src/wp_ftp_session.c",
+    "commit": "8dfbc16c6dcc43976fcd225208d5e466def5781a",
+    "retrieved_at": "2026-11-27T12:52:06.173740+00:00",
+    "content_sha256": "2fc2db2e83cc3e9bf803bf440e73ea4b7cf61ef33d12bdd4007d9dcc459162d2",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d719b095472ec8566a38193547a8c97e0056af49b55783e72bd83b81fa7a8dd8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/hard/wpctftpd/src/wp_ftp_session.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/hard/wpctftpd/src/wp_ftp_session.c"
+  ],
+  "source_repository": "WuerthPhoenix/wpctf2025",
+  "author": "WuerthPhoenix",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:52:06.173860+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "wp ftp session",
+      "binary_exploitation",
+      "Node.js"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _XOPEN_SOURCE 700 define _DEFAULT_SOURCE include \"include/conf.h\" include \"include/wp_ftp_session.h\" include \"include/wp_ftp_command.h\" include  include  include  include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "wp-ftp-session",
+      "phase": "exploitation",
+      "title": "wp ftp session",
+      "action": "Run the documented wp ftp session script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _XOPEN_SOURCE 700\n#define _DEFAULT_SOURCE\n#include \"include/conf.h\"\n#include \"include/wp_ftp_session.h\"\n#include \"include/wp_ftp_command.h\"\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n// Extern from command implementation\nextern ssize_t safe_write(int fd, const void *buf, size_t len);\n\nstatic void cleanup_session(ftp_session *sess);\n\n// Session termination globals\nstatic volatile sig_atomic_t g_session_terminate = 0;\nstatic ftp_session *g_current_session = NULL;\n\nstatic void sig_session_term(int signo) {\n    // Async-signal-safe minimal message distinguishing signal source\n    if (signo == SIGUSR1) {\n        const char msg[] = \"[wpctftpd] control connection peer closed\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n    } else if (signo == SIGPIPE) {\n        const char msg[] = \"[wpctftpd] SIGPIPE (write on closed socket)\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n    } else {\n        const char msg[] = \"[wpctftpd] session termination signal\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n        return;\n    }\n    cleanup_session(g_current_session);\n}\n\n// Receive a CRLF line (LF terminator) into buffer\nstatic ssize_t recv_line(int fd, char *buf, size_t max) {\n    size_t off = 0;\n    while (off + 1 pw_passwd;\n    if (!stored) return 0;\n#ifdef __linux__\n    if (stored[0] == 'x' && stored[1] == '\\0') {\n        struct spwd *sp = getspnam(user);\n        if (sp && sp->sp_pwdp) stored = sp->sp_pwdp;\n        else return 0;\n    }\n#endif\n    if (stored[0] == '!' || stored[0] == '*') return 0;\n    if (stored[0] == '\\0') return pass[0] == '\\0';\n    char *calc = crypt(pass, stored);\n    if (!calc) return 0;\n    return strcmp(calc, stored) == 0;\n}\n\n// Queue helpers for string queue\n// Remove local typedef of ftp_cmd_str_queue_node (now in header)\n\nstatic void enqueue_cmd_str(ftp_session *sess, const char *cmd_str, size_t len) {\n    if (!sess || !cmd_str) return;\n    ftp_cmd_str_queue_node *node = (ftp_cmd_str_queue_node *) wpmalloc(sizeof(*node));\n    if (!node) return;\n    char *copy = (char *) wpmalloc(len + 1);\n    if (!copy) { wpfree(node); return; }\n    memcpy(copy, cmd_str, len);\n    copy[len] = '\\0';\n    node->cmd_str = copy;\n    node->next = NULL;\n    pthread_mutex_lock(&sess->q_mutex);\n    if (sess->q_tail) sess->q_tail->next = node; else sess->q_head = node;\n    sess->q_tail = node;\n    pthread_cond_signal(&sess->q_cond);\n    pthread_mutex_unlock(&sess->q_mutex);\n}\n\nstatic char *dequeue_cmd_str(ftp_session *sess) {\n    pthread_mutex_lock(&sess->q_mutex);\n    while (!sess->q_head) {\n        pthread_cond_wait(&sess->q_cond, &sess->q_mutex);\n    }\n    if (!sess->q_head) {\n        pthread_mutex_unlock(&sess->q_mutex);\n        return NULL;\n    }\n    ftp_cmd_str_queue_node *node = sess->q_head;\n    sess->q_head = node->next;\n    if (!sess->q_head) sess->q_tail = NULL;\n    pthread_mutex_unlock(&sess->q_mutex);\n    char *cmd_str = node->cmd_str;\n    wpfree(node);\n    return cmd_str;\n}\n\nstatic bool get_cmd_str_queue_size(ftp_session *sess) {\n    pthread_mutex_lock(&sess->q_mutex);\n    int size = 0;\n    for (ftp_cmd_str_queue_node *n = sess->q_head; n; n = n->next) size++;\n    pthread_mutex_unlock(&sess->q_mutex);\n    return size;\n}\n\nstatic void process_command(ftp_session *sess, ftp_cmd *cmd) {\n    int cfd = sess->ctrl_fd;\n    switch (cmd->type) {\n        case FTP_CMD_QUIT:\n            safe_write(cfd, \"221 Bye\\r\\n\", 9);\n            g_session_terminate = 1;\n            // signal termination to main loop\n            pthread_mutex_lock(&sess->q_mutex);\n            sess->q_terminate = 1;\n            pthread_cond_broadcast(&sess->q_cond);\n            pthread_mutex_unlock(&sess->q_mutex);\n            break;\n        case FTP_CMD_USER:\n            if (!cmd->arg) safe_write(cfd, \"501 Missing username\\r\\n\", 22);\n            else {\n                memset(sess->username, 0, sizeof(sess->username));\n                strncpy(sess->username, cmd->arg, sizeof(sess->username) - 1);\n                sess->have_user = 1;\n                sess->authed = 0;\n                safe_write(cfd, \"331 User name okay, need password\\r\\n\", 36);\n            }\n            break;\n        case FTP_CMD_PASS:\n            if (!sess->have_user) safe_write(cfd, \"503 Bad sequence of commands\\r\\n\", 32);\n            else if (!cmd->arg) safe_write(cfd, \"501 Missing password\\r\\n\", 22);\n            else {\n                int allow_any = getenv(\"WPCTFTPD_NO_AUTH\") != NULL;\n                if (allow_any || verify_credentials(sess->username, cmd->arg)) {\n                    sess->authed = 1;\n                    safe_write(cfd, \"230 User logged in\\r\\n\", 21);\n                } else {\n                    sess->authed = 0;\n                    safe_write(cfd, \"530 Login incorrect\\r\\n\", 21);\n                }\n            }\n            break;\n        case FTP_CMD_FEAT:\n            cmd_feat(sess);\n            break;\n        default:\n            if (!sess->authed) {\n                safe_write(cfd, \"530 Not logged in\\r\\n\", 19);\n                break;\n            }\n            switch (cmd->type) {\n                case FTP_CMD_PORT: handle_port(sess, cmd->arg); break;\n                case FTP_CMD_LIST: cmd_ls(sess, cmd, cmd->arg); break;\n                case FTP_CMD_PWD: cmd_pwd(sess); break;\n                case FTP_CMD_CWD: cmd_cwd(sess, cmd->arg); break;\n                case FTP_CMD_DELE: cmd_dele(sess, cmd->arg); break;\n                case FTP_CMD_RETR: cmd_download(sess, cmd, cmd->arg); break;\n                case FTP_CMD_STOR: cmd_upload(sess, cmd, cmd->arg); break;\n                case FTP_CMD_UNKNOWN: safe_write(cfd, \"502 Command not implemented\\r\\n\", 29); break;\n                default: break;\n            }\n            break;\n    }\n}\n\nvoid free_ftp_cmd(ftp_cmd *cmd) {\n    if (cmd->deinit_func) cmd->deinit_func(cmd);\n    if (cmd->raw) wpfree(cmd->raw);\n    wpfree(cmd);\n}\n\nstatic void *cmd_worker(void *arg) {\n    ftp_session *sess = (ftp_session *) arg;\n    for (;;) {\n        char *cmd_str = dequeue_cmd_str(sess);\n        if (!cmd_str) {\n            sleep(1);\n            continue; // termination\n        }\n        ftp_cmd *cmd = (ftp_cmd *) wpmalloc(sizeof(ftp_cmd));\n        if (!cmd) {\n            wpfree(cmd_str);\n            continue;\n        }\n        memset(cmd, 0, sizeof(*cmd));\n        parse_command(sess, cmd, cmd_str, strlen(cmd_str));\n        wpfree(cmd_str);\n        process_command(sess, cmd);\n        if (!cmd->is_async || !is_active_cmd(sess, cmd)) {\n            free_ftp_cmd(cmd);\n        }\n        if (get_cmd_str_queue_size(sess) == 0 && g_session_terminate) break;\n    }\n    return NULL;\n}\n\nvoid cleanup_cmd_node(ftp_cmd_node *cmd) {\n    if (cmd->cmd->deinit_func) cmd->cmd->deinit_func(cmd->cmd);\n    wpfree(cmd->cmd->arg);\n    wpfree(cmd);\n}\n\nstatic void cleanup_session(ftp_session *sess) {\n    wpfreepool();\n    printf(\"cleanup_session\\n\");\n    // if (!sess) return;\n    // // Free any remaining queued command strings\n    // while (sess->q_head) {\n    //     ftp_cmd_str_queue_node *node = sess->q_head;\n    //     //sess->q_head = node->next;\n    //     if (node && node->cmd_str) wpfree(node->cmd_str);\n    //     wpfree(node);\n    // }\n    // // Free all active commands\n    // for (ftp_cmd_node * cmd = sess->active_cmds; cmd != NULL; cmd = cmd->next) {\n    //     cleanup_cmd_node(cmd);\n    // }\n    // // wpfree(sess); // Uncomment if session is dynamically managed\n\n}\n\nvoid process_session(int cfd, struct sockaddr_in *caddr) {\n    struct sigaction sa;\n    memset(&sa, 0, sizeof(sa));\n    sa.sa_handler = sig_session_term;\n    sigemptyset(&sa.sa_mask);\n    sigaction(SIGUSR1, &sa, NULL);\n    sigaction(SIGPIPE, &sa, NULL);\n    sigaction(SIGHUP, &sa, NULL);\n\n    ftp_session *sess = (ftp_session *) wpmalloc(sizeof(ftp_session));\n    if (!sess) {\n        const char *msg = \"421 Memory allocation failed\\r\\n\";\n        safe_write(cfd, msg, strlen(msg));\n        close(cfd);\n        return;\n    }\n\n    memset(sess, 0, sizeof(*sess));\n    sess->ctrl_fd = cfd;\n    sess->client_addr = *caddr;\n    inet_ntop(AF_INET, &caddr->sin_addr, sess->client_ip, sizeof(sess->client_ip));\n    pthread_mutex_init(&sess->q_mutex, NULL);\n    pthread_cond_init(&sess->q_cond, NULL);\n    sess->q_head = sess->q_tail = NULL;\n    sess->q_terminate = 0;\n    sess->worker_started = 0;\n    g_current_session = sess;\n    g_session_terminate = 0;\n\n    // Start worker thread\n    if (pthread_create(&sess->worker_tid, NULL, cmd_worker, sess) == 0) {\n        sess->worker_started = 1;\n    } else {\n        safe_write(cfd, \"421 Cannot start worker thread\\r\\n\", 32);\n        cleanup_session(sess);\n        g_current_session = NULL;\n        return;\n    }\n\n    const char *greet = \"220 wpctftpd ready\\r\\n\";\n    safe_write(cfd, greet, strlen(greet));\n    // while (!g_session_terminate || true) {\n    while (true) {\n        ssize_t nread = recv_line(cfd, sess->line_buf, sizeof(sess->line_buf));\n        if (nread line_buf, nread);\n        // sleep for 100 ms\n        // usleep(10000);\n        // if (g_session_terminate) break;\n    }\n    // signal termination to worker\n    pthread_mutex_lock(&sess->q_mutex);\n    sess->q_terminate = 1;\n    pthread_cond_broadcast(&sess->q_cond);\n    pthread_mutex_unlock(&sess->q_mutex);\n\n    // wait for child processes to finish\n    while (sess->active_cmds) {\n        sleep(1);\n    }\n\n    cleanup_session(sess);\n    g_current_session = NULL;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _XOPEN_SOURCE 700 define _DEFAULT_SOURCE include \"include/conf.h\" include \"include/wp_ftp_session.h\" include \"include/wp_ftp_command.h\" include  include  include  include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "wp-ftp-session",
+      "phase": "exploitation",
+      "title": "wp ftp session",
+      "action": "Run the documented wp ftp session script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _XOPEN_SOURCE 700\n#define _DEFAULT_SOURCE\n#include \"include/conf.h\"\n#include \"include/wp_ftp_session.h\"\n#include \"include/wp_ftp_command.h\"\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n// Extern from command implementation\nextern ssize_t safe_write(int fd, const void *buf, size_t len);\n\nstatic void cleanup_session(ftp_session *sess);\n\n// Session termination globals\nstatic volatile sig_atomic_t g_session_terminate = 0;\nstatic ftp_session *g_current_session = NULL;\n\nstatic void sig_session_term(int signo) {\n    // Async-signal-safe minimal message distinguishing signal source\n    if (signo == SIGUSR1) {\n        const char msg[] = \"[wpctftpd] control connection peer closed\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n    } else if (signo == SIGPIPE) {\n        const char msg[] = \"[wpctftpd] SIGPIPE (write on closed socket)\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n    } else {\n        const char msg[] = \"[wpctftpd] session termination signal\\n\";\n        write(STDERR_FILENO, msg, sizeof(msg) - 1);\n        return;\n    }\n    cleanup_session(g_current_session);\n}\n\n// Receive a CRLF line (LF terminator) into buffer\nstatic ssize_t recv_line(int fd, char *buf, size_t max) {\n    size_t off = 0;\n    while (off + 1 pw_passwd;\n    if (!stored) return 0;\n#ifdef __linux__\n    if (stored[0] == 'x' && stored[1] == '\\0') {\n        struct spwd *sp = getspnam(user);\n        if (sp && sp->sp_pwdp) stored = sp->sp_pwdp;\n        else return 0;\n    }\n#endif\n    if (stored[0] == '!' || stored[0] == '*') return 0;\n    if (stored[0] == '\\0') return pass[0] == '\\0';\n    char *calc = crypt(pass, stored);\n    if (!calc) return 0;\n    return strcmp(calc, stored) == 0;\n}\n\n// Queue helpers for string queue\n// Remove local typedef of ftp_cmd_str_queue_node (now in header)\n\nstatic void enqueue_cmd_str(ftp_session *sess, const char *cmd_str, size_t len) {\n    if (!sess || !cmd_str) return;\n    ftp_cmd_str_queue_node *node = (ftp_cmd_str_queue_node *) wpmalloc(sizeof(*node));\n    if (!node) return;\n    char *copy = (char *) wpmalloc(len + 1);\n    if (!copy) { wpfree(node); return; }\n    memcpy(copy, cmd_str, len);\n    copy[len] = '\\0';\n    node->cmd_str = copy;\n    node->next = NULL;\n    pthread_mutex_lock(&sess->q_mutex);\n    if (sess->q_tail) sess->q_tail->next = node; else sess->q_head = node;\n    sess->q_tail = node;\n    pthread_cond_signal(&sess->q_cond);\n    pthread_mutex_unlock(&sess->q_mutex);\n}\n\nstatic char *dequeue_cmd_str(ftp_session *sess) {\n    pthread_mutex_lock(&sess->q_mutex);\n    while (!sess->q_head) {\n        pthread_cond_wait(&sess->q_cond, &sess->q_mutex);\n    }\n    if (!sess->q_head) {\n        pthread_mutex_unlock(&sess->q_mutex);\n        return NULL;\n    }\n    ftp_cmd_str_queue_node *node = sess->q_head;\n    sess->q_head = node->next;\n    if (!sess->q_head) sess->q_tail = NULL;\n    pthread_mutex_unlock(&sess->q_mutex);\n    char *cmd_str = node->cmd_str;\n    wpfree(node);\n    return cmd_str;\n}\n\nstatic bool get_cmd_str_queue_size(ftp_session *sess) {\n    pthread_mutex_lock(&sess->q_mutex);\n    int size = 0;\n    for (ftp_cmd_str_queue_node *n = sess->q_head; n; n = n->next) size++;\n    pthread_mutex_unlock(&sess->q_mutex);\n    return size;\n}\n\nstatic void process_command(ftp_session *sess, ftp_cmd *cmd) {\n    int cfd = sess->ctrl_fd;\n    switch (cmd->type) {\n        case FTP_CMD_QUIT:\n            safe_write(cfd, \"221 Bye\\r\\n\", 9);\n            g_session_terminate = 1;\n            // signal termination to main loop\n            pthread_mutex_lock(&sess->q_mutex);\n            sess->q_terminate = 1;\n            pthread_cond_broadcast(&sess->q_cond);\n            pthread_mutex_unlock(&sess->q_mutex);\n            break;\n        case FTP_CMD_USER:\n            if (!cmd->arg) safe_write(cfd, \"501 Missing username\\r\\n\", 22);\n            else {\n                memset(sess->username, 0, sizeof(sess->username));\n                strncpy(sess->username, cmd->arg, sizeof(sess->username) - 1);\n                sess->have_user = 1;\n                sess->authed = 0;\n                safe_write(cfd, \"331 User name okay, need password\\r\\n\", 36);\n            }\n            break;\n        case FTP_CMD_PASS:\n            if (!sess->have_user) safe_write(cfd, \"503 Bad sequence of commands\\r\\n\", 32);\n            else if (!cmd->arg) safe_write(cfd, \"501 Missing password\\r\\n\", 22);\n            else {\n                int allow_any = getenv(\"WPCTFTPD_NO_AUTH\") != NULL;\n                if (allow_any || verify_credentials(sess->username, cmd->arg)) {\n                    sess->authed = 1;\n                    safe_write(cfd, \"230 User logged in\\r\\n\", 21);\n                } else {\n                    sess->authed = 0;\n                    safe_write(cfd, \"530 Login incorrect\\r\\n\", 21);\n                }\n            }\n            break;\n        case FTP_CMD_FEAT:\n            cmd_feat(sess);\n            break;\n        default:\n            if (!sess->authed) {\n                safe_write(cfd, \"530 Not logged in\\r\\n\", 19);\n                break;\n            }\n            switch (cmd->type) {\n                case FTP_CMD_PORT: handle_port(sess, cmd->arg); break;\n                case FTP_CMD_LIST: cmd_ls(sess, cmd, cmd->arg); break;\n                case FTP_CMD_PWD: cmd_pwd(sess); break;\n                case FTP_CMD_CWD: cmd_cwd(sess, cmd->arg); break;\n                case FTP_CMD_DELE: cmd_dele(sess, cmd->arg); break;\n                case FTP_CMD_RETR: cmd_download(sess, cmd, cmd->arg); break;\n                case FTP_CMD_STOR: cmd_upload(sess, cmd, cmd->arg); break;\n                case FTP_CMD_UNKNOWN: safe_write(cfd, \"502 Command not implemented\\r\\n\", 29); break;\n                default: break;\n            }\n            break;\n    }\n}\n\nvoid free_ftp_cmd(ftp_cmd *cmd) {\n    if (cmd->deinit_func) cmd->deinit_func(cmd);\n    if (cmd->raw) wpfree(cmd->raw);\n    wpfree(cmd);\n}\n\nstatic void *cmd_worker(void *arg) {\n    ftp_session *sess = (ftp_session *) arg;\n    for (;;) {\n        char *cmd_str = dequeue_cmd_str(sess);\n        if (!cmd_str) {\n            sleep(1);\n            continue; // termination\n        }\n        ftp_cmd *cmd = (ftp_cmd *) wpmalloc(sizeof(ftp_cmd));\n        if (!cmd) {\n            wpfree(cmd_str);\n            continue;\n        }\n        memset(cmd, 0, sizeof(*cmd));\n        parse_command(sess, cmd, cmd_str, strlen(cmd_str));\n        wpfree(cmd_str);\n        process_command(sess, cmd);\n        if (!cmd->is_async || !is_active_cmd(sess, cmd)) {\n            free_ftp_cmd(cmd);\n        }\n        if (get_cmd_str_queue_size(sess) == 0 && g_session_terminate) break;\n    }\n    return NULL;\n}\n\nvoid cleanup_cmd_node(ftp_cmd_node *cmd) {\n    if (cmd->cmd->deinit_func) cmd->cmd->deinit_func(cmd->cmd);\n    wpfree(cmd->cmd->arg);\n    wpfree(cmd);\n}\n\nstatic void cleanup_session(ftp_session *sess) {\n    wpfreepool();\n    printf(\"cleanup_session\\n\");\n    // if (!sess) return;\n    // // Free any remaining queued command strings\n    // while (sess->q_head) {\n    //     ftp_cmd_str_queue_node *node = sess->q_head;\n    //     //sess->q_head = node->next;\n    //     if (node && node->cmd_str) wpfree(node->cmd_str);\n    //     wpfree(node);\n    // }\n    // // Free all active commands\n    // for (ftp_cmd_node * cmd = sess->active_cmds; cmd != NULL; cmd = cmd->next) {\n    //     cleanup_cmd_node(cmd);\n    // }\n    // // wpfree(sess); // Uncomment if session is dynamically managed\n\n}\n\nvoid process_session(int cfd, struct sockaddr_in *caddr) {\n    struct sigaction sa;\n    memset(&sa, 0, sizeof(sa));\n    sa.sa_handler = sig_session_term;\n    sigemptyset(&sa.sa_mask);\n    sigaction(SIGUSR1, &sa, NULL);\n    sigaction(SIGPIPE, &sa, NULL);\n    sigaction(SIGHUP, &sa, NULL);\n\n    ftp_session *sess = (ftp_session *) wpmalloc(sizeof(ftp_session));\n    if (!sess) {\n        const char *msg = \"421 Memory allocation failed\\r\\n\";\n        safe_write(cfd, msg, strlen(msg));\n        close(cfd);\n        return;\n    }\n\n    memset(sess, 0, sizeof(*sess));\n    sess->ctrl_fd = cfd;\n    sess->client_addr = *caddr;\n    inet_ntop(AF_INET, &caddr->sin_addr, sess->client_ip, sizeof(sess->client_ip));\n    pthread_mutex_init(&sess->q_mutex, NULL);\n    pthread_cond_init(&sess->q_cond, NULL);\n    sess->q_head = sess->q_tail = NULL;\n    sess->q_terminate = 0;\n    sess->worker_started = 0;\n    g_current_session = sess;\n    g_session_terminate = 0;\n\n    // Start worker thread\n    if (pthread_create(&sess->worker_tid, NULL, cmd_worker, sess) == 0) {\n        sess->worker_started = 1;\n    } else {\n        safe_write(cfd, \"421 Cannot start worker thread\\r\\n\", 32);\n        cleanup_session(sess);\n        g_current_session = NULL;\n        return;\n    }\n\n    const char *greet = \"220 wpctftpd ready\\r\\n\";\n    safe_write(cfd, greet, strlen(greet));\n    // while (!g_session_terminate || true) {\n    while (true) {\n        ssize_t nread = recv_line(cfd, sess->line_buf, sizeof(sess->line_buf));\n        if (nread line_buf, nread);\n        // sleep for 100 ms\n        // usleep(10000);\n        // if (g_session_terminate) break;\n    }\n    // signal termination to worker\n    pthread_mutex_lock(&sess->q_mutex);\n    sess->q_terminate = 1;\n    pthread_cond_broadcast(&sess->q_cond);\n    pthread_mutex_unlock(&sess->q_mutex);\n\n    // wait for child processes to finish\n    while (sess->active_cmds) {\n        sleep(1);\n    }\n\n    cleanup_session(sess);\n    g_current_session = NULL;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:52:08.149861+00:00",
+  "updated_at": "2026-11-27T12:52:08.149879+00:00"
+}

@@ -1,0 +1,154 @@
+{
+  "id": "pwning-plaidctf2014-a3c673557c49",
+  "technique_id": "TECH-764D72A06A801F21",
+  "name": "checkotp",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "PlaidCTF 2014",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "define _GNU_SOURCE include  include  include  include  include",
+  "concept": "define _GNU_SOURCE include  include  include  include  include",
+  "objective": "Use the documented checkotp script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "checkotp",
+    "web_exploitation"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/plaidctf2014",
+    "url": "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/web/bronies/login/checkotp.c",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "web/bronies/login/checkotp.c",
+    "commit": "1bf225f52a6501dac74044b176df39538de34c43",
+    "retrieved_at": "2026-11-26T15:11:57.786605+00:00",
+    "content_sha256": "2a524323efe7f77fc91b9ce1863d93c32705c49f0fac2c529dd0d5813cf13c18",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d2af21fc4f1119a204a9ac1777fa2282ff2f8b034cf0d00797222a201c64aff1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/web/bronies/login/checkotp.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/web/bronies/login/checkotp.c"
+  ],
+  "source_repository": "pwning/plaidctf2014",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:11:57.786654+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "checkotp",
+      "web_exploitation"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _GNU_SOURCE include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "checkotp",
+      "phase": "exploitation",
+      "title": "checkotp",
+      "action": "Run the documented checkotp script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// gcc -s -m32 -fstack-protector-all -Wl,-z,relro,-z,now -O2 -o checkotp checkotp.c -lcrypto\n#define _GNU_SOURCE\n#include \n#include \n#include \n#include \n#include \n\nconst int kOtpPeriod = 10 * 60;\nconst char kLogFile[] = \"/dev/null\";\nchar g_username[16];\nchar g_encrypted_password[128];\n\nvoid log_attempt(char *username, char *otp, int correct) {\n    char buf[64];\n    sprintf(buf, \"%s OTP attempt: %s:%s\",\n            correct ? \"Correct\" : \"Incorrect\",\n            username,\n            otp);\n    FILE *f = fopen(kLogFile, \"r\");\n    fputs(buf, f);\n    fclose(f);\n}\n\nint verify_otp(char *username, char *password, char *otp) {\n    size_t password_len = strlen(password);\n    memfrob(password, password_len);\n    memcpy(g_encrypted_password, password, sizeof g_encrypted_password);\n    g_encrypted_password[sizeof g_encrypted_password - 1] = 0;\n    memset(password, 0, password_len);\n\n    strncpy(g_username, username, sizeof g_username);\n    g_username[sizeof g_username - 1] = 0;\n\n    time_t t = time(NULL) / kOtpPeriod;\n    SHA256_CTX ctx;\n    SHA256_Init(&ctx);\n    SHA256_Update(&ctx, g_username, strlen(g_username));\n    SHA256_Update(&ctx, \":\", 1);\n    SHA256_Update(&ctx, g_encrypted_password, strlen(g_encrypted_password));\n    SHA256_Update(&ctx, \":\", 1);\n    SHA256_Update(&ctx, &t, sizeof t);\n\n    unsigned char hashbuf[SHA256_DIGEST_LENGTH];\n    SHA256_Final(hashbuf, &ctx);\n\n    int login_success = 0;\n    unsigned int correct_otp = *(unsigned int *) hashbuf;\n    if (atoi(otp) == correct_otp % 3133337) {\n        login_success = 1;\n    }\n\n    log_attempt(g_username, otp, login_success);\n    return login_success;\n}\n\nint main(int argc, char **argv) {\n    char *username = NULL;\n    char *password = NULL;\n    char *otp = NULL;\n\n    size_t x;\n    getline(&username, &x, stdin);\n    getline(&password, &x, stdin);\n    getline(&otp, &x, stdin);\n\n    int login_success = verify_otp(username, password, otp);\n\n    free(username);\n    free(password);\n    free(otp);\n\n    if (login_success) {\n        puts(\"OTP correct...\");\n        return 0;\n    }\n\n    puts(\"OTP incorrect!\");\n    return 1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _GNU_SOURCE include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "checkotp",
+      "phase": "exploitation",
+      "title": "checkotp",
+      "action": "Run the documented checkotp script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// gcc -s -m32 -fstack-protector-all -Wl,-z,relro,-z,now -O2 -o checkotp checkotp.c -lcrypto\n#define _GNU_SOURCE\n#include \n#include \n#include \n#include \n#include \n\nconst int kOtpPeriod = 10 * 60;\nconst char kLogFile[] = \"/dev/null\";\nchar g_username[16];\nchar g_encrypted_password[128];\n\nvoid log_attempt(char *username, char *otp, int correct) {\n    char buf[64];\n    sprintf(buf, \"%s OTP attempt: %s:%s\",\n            correct ? \"Correct\" : \"Incorrect\",\n            username,\n            otp);\n    FILE *f = fopen(kLogFile, \"r\");\n    fputs(buf, f);\n    fclose(f);\n}\n\nint verify_otp(char *username, char *password, char *otp) {\n    size_t password_len = strlen(password);\n    memfrob(password, password_len);\n    memcpy(g_encrypted_password, password, sizeof g_encrypted_password);\n    g_encrypted_password[sizeof g_encrypted_password - 1] = 0;\n    memset(password, 0, password_len);\n\n    strncpy(g_username, username, sizeof g_username);\n    g_username[sizeof g_username - 1] = 0;\n\n    time_t t = time(NULL) / kOtpPeriod;\n    SHA256_CTX ctx;\n    SHA256_Init(&ctx);\n    SHA256_Update(&ctx, g_username, strlen(g_username));\n    SHA256_Update(&ctx, \":\", 1);\n    SHA256_Update(&ctx, g_encrypted_password, strlen(g_encrypted_password));\n    SHA256_Update(&ctx, \":\", 1);\n    SHA256_Update(&ctx, &t, sizeof t);\n\n    unsigned char hashbuf[SHA256_DIGEST_LENGTH];\n    SHA256_Final(hashbuf, &ctx);\n\n    int login_success = 0;\n    unsigned int correct_otp = *(unsigned int *) hashbuf;\n    if (atoi(otp) == correct_otp % 3133337) {\n        login_success = 1;\n    }\n\n    log_attempt(g_username, otp, login_success);\n    return login_success;\n}\n\nint main(int argc, char **argv) {\n    char *username = NULL;\n    char *password = NULL;\n    char *otp = NULL;\n\n    size_t x;\n    getline(&username, &x, stdin);\n    getline(&password, &x, stdin);\n    getline(&otp, &x, stdin);\n\n    int login_success = verify_otp(username, password, otp);\n\n    free(username);\n    free(password);\n    free(otp);\n\n    if (login_success) {\n        puts(\"OTP correct...\");\n        return 0;\n    }\n\n    puts(\"OTP incorrect!\");\n    return 1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "openssl"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:11:58.594434+00:00",
+  "updated_at": "2026-11-26T15:11:58.594451+00:00"
+}

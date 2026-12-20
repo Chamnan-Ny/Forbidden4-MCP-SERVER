@@ -1,0 +1,205 @@
+{
+  "id": "hackthebox-cyber-apocalypse-2025-974c161aa785",
+  "technique_id": "TECH-13E243678806A638",
+  "name": "Synopsis",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Cyber Apocalypse 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Verilicious ​ 4th March 2025 ​ Prepared By: rasti ​ Challenge Author(s): rasti ​ Difficulty: Medium ​ Classification: Official",
+  "concept": "This is one of these challenges that can be solved by finding the right paper or figuring out the attack manually, which would certainly take much more time. In fact, the attack for this challenge is showcased at page 32 of this amazing paper (and resource). The key point for understanding the attack is that valid PKCS#1 v1.5 padded messages, start with the bytes \\x00\\x02. As mentioned, let $B = 2^{l - 16}$, where $l$ is the bit length of $n$. It holds that: $$2B \\leq r_im \\pmod N < 3B$$ One can verify this with local experiments for example with a 1024-bit modulus $N$: Since a message with valid padding always starts with 0002, it should lie between $2B$ and $3B$. With some rearrangement, w",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Basic knowledge of how RSA works.",
+    "Familiar with the PKCS#1 v1.5 padding scheme.",
+    "Familiar with translating linear equations into matrices and vectors.",
+    "Basic knowledge of the Hidden Number Problem.",
+    "Know how to research online papers for cryptographic attacks"
+  ],
+  "flag_method": {
+    "method": "A final summary of all that was said above: 1. Figure out the equations that $r_i$ are satisfying. 2. Understand how the verify function leaks information about the flag $m$. 3. Implement the attack from the referenced paper (or figure it out manually) to solve for $m$.",
+    "location": "Getting the flag",
+    "format": "HTB{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/cyber-apocalypse-2025",
+    "url": "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/crypto/Verilicious/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "crypto/Verilicious/README.md",
+    "commit": "843bdcc55112c5b68b05b5fe706fbbb1dad9b551",
+    "retrieved_at": "2026-11-27T10:04:35.849890+00:00",
+    "content_sha256": "d18671c7680fcac1df057f5dcfaaeaf8c5642ba5abc3c34c5c8dd8e6b5ec9029",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9ff7493f58f99828807c75b52e91e17ac373dec7d948a302cef750474fbeb9e2",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 3,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-3>, line 1)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/crypto/Verilicious/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/crypto/Verilicious/README.md"
+  ],
+  "source_repository": "hackthebox/cyber-apocalypse-2025",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:04:35.849932+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "rsa",
+      "Cyber Apocalypse 2025"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analyzing-the-source-code",
+      "phase": "exploitation",
+      "title": "Analyzing the source code",
+      "action": "The source of the challenge is the following: Looking at output.txt, we see the encrypted flag in hex format and a list $R$ with 78 integers, all of them being $< N$, the public modulus. Let us go ahead and examine the source script in more detail. It looks like the meat of the challenge is inside the Verilicious class and more specifically in the verify function. First, an RSA cipher is initialized using the PKCS#1 v1.5 padding scheme. verify receives a ciphertext c, decrypts it with the privat",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Cipher import PKCS1_v1_5\nfrom Crypto.Random import get_random_bytes\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Util.number import getPrime, long_to_bytes as l2b, bytes_to_long as b2l\nfrom random import seed, randbytes\nfrom data import R, s\n\nseed(s)\n\nclass Verilicious:\n    def __init__(self):\n        self.key = RSA.import_key(open('privkey.pem', 'rb').read())\n        self.cipher = PKCS1_v1_5.new(self.key, randbytes)\n\n    def verify(self, c):\n        c = b'\\x00'*(self.key.n.bit_length()//8-len(c)) + c\n        return int(self.cipher.decrypt(c, sen := get_random_bytes(self.key.n.bit_length()//8)) != sen)\n\n    def encrypt(self, m):\n        return self.cipher.encrypt(m)\n\nver = Verilicious()\n\nenc_flag = ver.encrypt(open('flag.txt', 'rb').read()).hex()\n\nassert all(ver.verify(l2b(pow(r, ver.key.e, ver.key.n) * int(enc_flag, 16) % ver.key.n)) for r in R)\n\nimport os ; os.system('openssl rsa -in privkey.pem -pubout -out pubkey.pem')\n\nwith open('output.txt', 'w') as f:\n    f.write(f'{enc_flag = }\\n')\n    f.write(f'{R = }\\n')",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Finding the vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-source-code-command-2",
+      "phase": "exploitation",
+      "title": "Analyzing the source code (command 2)",
+      "action": "The source of the challenge is the following: Looking at output.txt, we see the encrypted flag in hex format and a list $R$ with 78 integers, all of them being $< N$, the public modulus. Let us go ahead and examine the source script in more detail. It looks like the meat of the challenge is inside the Verilicious class and more specifically in the verify function. First, an RSA cipher is initialized using the PKCS#1 v1.5 padding scheme. verify receives a ciphertext c, decrypts it with the privat\n\nDocumented artifact:\nenc_flag = '723e808e262486bb05c39cef2a4ca2334e885ce90ebf318d6f0ab1d9e95fc9650cf95e7e4d5df2e3afef8aba4796240e958be4cc933cb944a0ec748619cdb9138b11ad0eb2e5f492c6280909e55def3db966cc96eb02f0212be4b33c04f5b4576d2d87a180649b6770dac45fd07d17d0a68bbbed87c0d18cd1610c1d52c25b52'\nR = [134115821619995314496122564547916126947599980819405235082517192808507030501092656706168887309982033289987953471348763955476089416556147406160259955040757648917395767651179830169779066153799931136707924690852827516288300826437643041264226686893395744277118552895070277286649305077822610943759606681582403285622, ...,\n130829797409030268973352996767957779365311690002579378946982172341323743450377476516069574855855224485237210467599418067612712824380628946412878127911436900313997947604882192929110839317179000399541063224855604445875473626055054487308281408204582792705082064340692302772564869303002107776645416860156072622955]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Finding the vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "finding-the-vulnerability",
+      "phase": "analysis",
+      "title": "Finding the vulnerability",
+      "action": "This is one of these challenges that can be solved by finding the right paper or figuring out the attack manually, which would certainly take much more time. In fact, the attack for this challenge is showcased at page 32 of this amazing paper (and resource). The key point for understanding the attack is that valid PKCS#1 v1.5 padded messages, start with the bytes \\x00\\x02. As mentioned, let $B = 2^{l - 16}$, where $l$ is the bit length of $n$. It holds that: $$2B \\leq r_im \\pmod N < 3B$$ One can",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": ">>> p = getPrime(512)\n>>> q = getPrime(512)\n>>> n = p*q\n>>> B = 2**(n.bit_length()-16)\n>>> B.to_bytes(n.bit_length()//8).hex()\n'0001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'\n>>> (2*B).to_bytes(n.bit_length()//8).hex()\n'0002000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'\n>>> (3*B).to_bytes(n.bit_length()//8).hex()\n'0003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'",
+      "language": "python",
+      "tool": "",
+      "expected": "showcased at page 32 of this amazing paper (and resource).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analyzing-the-source-code",
+      "phase": "exploitation",
+      "title": "Analyzing the source code",
+      "action": "The source of the challenge is the following: Looking at output.txt, we see the encrypted flag in hex format and a list $R$ with 78 integers, all of them being $< N$, the public modulus. Let us go ahead and examine the source script in more detail. It looks like the meat of the challenge is inside the Verilicious class and more specifically in the verify function. First, an RSA cipher is initialized using the PKCS#1 v1.5 padding scheme. verify receives a ciphertext c, decrypts it with the privat",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Cipher import PKCS1_v1_5\nfrom Crypto.Random import get_random_bytes\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Util.number import getPrime, long_to_bytes as l2b, bytes_to_long as b2l\nfrom random import seed, randbytes\nfrom data import R, s\n\nseed(s)\n\nclass Verilicious:\n    def __init__(self):\n        self.key = RSA.import_key(open('privkey.pem', 'rb').read())\n        self.cipher = PKCS1_v1_5.new(self.key, randbytes)\n\n    def verify(self, c):\n        c = b'\\x00'*(self.key.n.bit_length()//8-len(c)) + c\n        return int(self.cipher.decrypt(c, sen := get_random_bytes(self.key.n.bit_length()//8)) != sen)\n\n    def encrypt(self, m):\n        return self.cipher.encrypt(m)\n\nver = Verilicious()\n\nenc_flag = ver.encrypt(open('flag.txt', 'rb').read()).hex()\n\nassert all(ver.verify(l2b(pow(r, ver.key.e, ver.key.n) * int(enc_flag, 16) % ver.key.n)) for r in R)\n\nimport os ; os.system('openssl rsa -in privkey.pem -pubout -out pubkey.pem')\n\nwith open('output.txt', 'w') as f:\n    f.write(f'{enc_flag = }\\n')\n    f.write(f'{R = }\\n')",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Finding the vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-source-code-command-2",
+      "phase": "exploitation",
+      "title": "Analyzing the source code (command 2)",
+      "action": "The source of the challenge is the following: Looking at output.txt, we see the encrypted flag in hex format and a list $R$ with 78 integers, all of them being $< N$, the public modulus. Let us go ahead and examine the source script in more detail. It looks like the meat of the challenge is inside the Verilicious class and more specifically in the verify function. First, an RSA cipher is initialized using the PKCS#1 v1.5 padding scheme. verify receives a ciphertext c, decrypts it with the privat\n\nDocumented artifact:\nenc_flag = '723e808e262486bb05c39cef2a4ca2334e885ce90ebf318d6f0ab1d9e95fc9650cf95e7e4d5df2e3afef8aba4796240e958be4cc933cb944a0ec748619cdb9138b11ad0eb2e5f492c6280909e55def3db966cc96eb02f0212be4b33c04f5b4576d2d87a180649b6770dac45fd07d17d0a68bbbed87c0d18cd1610c1d52c25b52'\nR = [134115821619995314496122564547916126947599980819405235082517192808507030501092656706168887309982033289987953471348763955476089416556147406160259955040757648917395767651179830169779066153799931136707924690852827516288300826437643041264226686893395744277118552895070277286649305077822610943759606681582403285622, ...,\n130829797409030268973352996767957779365311690002579378946982172341323743450377476516069574855855224485237210467599418067612712824380628946412878127911436900313997947604882192929110839317179000399541063224855604445875473626055054487308281408204582792705082064340692302772564869303002107776645416860156072622955]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Finding the vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "finding-the-vulnerability",
+      "phase": "analysis",
+      "title": "Finding the vulnerability",
+      "action": "This is one of these challenges that can be solved by finding the right paper or figuring out the attack manually, which would certainly take much more time. In fact, the attack for this challenge is showcased at page 32 of this amazing paper (and resource). The key point for understanding the attack is that valid PKCS#1 v1.5 padded messages, start with the bytes \\x00\\x02. As mentioned, let $B = 2^{l - 16}$, where $l$ is the bit length of $n$. It holds that: $$2B \\leq r_im \\pmod N < 3B$$ One can",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": ">>> p = getPrime(512)\n>>> q = getPrime(512)\n>>> n = p*q\n>>> B = 2**(n.bit_length()-16)\n>>> B.to_bytes(n.bit_length()//8).hex()\n'0001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'\n>>> (2*B).to_bytes(n.bit_length()//8).hex()\n'0002000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'\n>>> (3*B).to_bytes(n.bit_length()//8).hex()\n'0003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'",
+      "language": "python",
+      "tool": "",
+      "expected": "showcased at page 32 of this amazing paper (and resource).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "openssl",
+    "pycryptodome",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:04:36.648188+00:00",
+  "updated_at": "2026-11-27T10:04:36.648202+00:00"
+}

@@ -1,0 +1,158 @@
+{
+  "id": "ustc-hackergame-hackergame2021-writeups-47010032bd3c",
+  "technique_id": "TECH-C0DB2DE9E2A97341",
+  "name": "Amnesia",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "shellcode",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [],
+  "description": "同官方题解，用 putchar 一个一个字母输出，这样字符都是内嵌到指令（.text 段）里的，不会被清除。",
+  "concept": "同官方题解，用 putchar 一个一个字母输出，这样字符都是内嵌到指令（.text 段）里的，不会被清除。",
+  "objective": "Reproduce the documented solution for Amnesia and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "重度失忆",
+    "重度失忆 (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "USTC-Hackergame/hackergame2021-writeups",
+    "url": "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/cvhc/Amnesia.md",
+    "author": "USTC-Hackergame",
+    "license": "custom/see LICENSE",
+    "path": "players/cvhc/Amnesia.md",
+    "commit": "080dd9779d857ac1f1483688c8b1892b038f6da2",
+    "retrieved_at": "2026-11-26T15:42:31.402018+00:00",
+    "content_sha256": "5bb2e7560e2506b96dca885b781362e0b3a9244cd4ab62ff4566d92a2177da51",
+    "usage_note": "Derived methodology; source repository license: custom/see LICENSE.",
+    "playbook_sha256": "248229e67062fd0b70b1bbc65ab7f49102427fcc48f90e28b786069a38dd358a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/cvhc/Amnesia.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/cvhc/Amnesia.md"
+  ],
+  "source_repository": "USTC-Hackergame/hackergame2021-writeups",
+  "author": "USTC-Hackergame",
+  "license": "custom/see LICENSE",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:42:31.402051+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Amnesia",
+      "shellcode",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "重度失忆",
+      "action": "objdump 观察一下清零后的 binary，.text 段指令全变 00 00 add %al,(%eax)，不仅你写的 main 没了，甚至整个 crt0 都被擦了。这个指令本身无害，程序是一路 fallthrough 到下一个段 .fini 才崩溃的。这个段也是放代码的，只有个链接 crt0 时塞进来的 _fini 函数： 自然的想法是能不能在 .text 后面塞一点代码，让程序 fallthrough 到我们加的代码。比如可以替换掉 _fini 这个函数，或者在它前面加一个函数。搜索了一下，用 attribute((section(\".段名称\"))) 就可以在指定段添加任意 payload，但不操纵 linker 似乎就没办法覆盖掉 GCC 插在最前面的 _fini 函数。 后来又研究 Linux 程序的启动流程，琢磨有什么能在程序进 _start 或 main 前插代码的机制。知道了 GCC 里能给函数加 attribute((constructor)) 以及 attribute((destructor)) 属性，然后这些函数就会在进入 main 之前或之后执行。其原理是\n\nDocumented artifact:\nDisassembly of section .text:\n\n00001060 :\n        ...\n......\n000012e5 :\n    12e5:       00 00                   add    %al,(%eax)\n        ...\n\nDisassembly of section .fini:\n\n000012ec :\n    12ec:       f3 0f 1e fb             endbr32 \n    12f0:       53                      push   %ebx\n    12f1:       83 ec 08                sub    $0x8,%esp\n    12f4:       e8 a7 fd ff ff          call   10a0 \n    12f9:       81 c3 07 2d 00 00       add    $0x2d07,%ebx\n    12ff:       83 c4 08                add    $0x8,%esp\n    1302:       5b                      pop    %ebx\n    1303:       c3                      ret",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "重度失忆 (command 2)",
+      "action": "objdump 观察一下清零后的 binary，.text 段指令全变 00 00 add %al,(%eax)，不仅你写的 main 没了，甚至整个 crt0 都被擦了。这个指令本身无害，程序是一路 fallthrough 到下一个段 .fini 才崩溃的。这个段也是放代码的，只有个链接 crt0 时塞进来的 _fini 函数： 自然的想法是能不能在 .text 后面塞一点代码，让程序 fallthrough 到我们加的代码。比如可以替换掉 _fini 这个函数，或者在它前面加一个函数。搜索了一下，用 attribute((section(\".段名称\"))) 就可以在指定段添加任意 payload，但不操纵 linker 似乎就没办法覆盖掉 GCC 插在最前面的 _fini 函数。 后来又研究 Linux 程序的启动流程，琢磨有什么能在程序进 _start 或 main 前插代码的机制。知道了 GCC 里能给函数加 attribute((constructor)) 以及 attribute((destructor)) 属性，然后这些函数就会在进入 main 之前或之后执行。其原理是",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// 一段在栈上塞字符串然后调用 sys_write 输出的 shellcode\n// 可以嵌汇编，但我测试其他段的时候转成 shellcode 了，后来也没有改回来\nconst char _main[] __attribute__((section(\".init\"))) = \\\n    \"\\x68\\x21\\x0a\\x00\\x00\"\n    \"\\x68\\x6f\\x72\\x6c\\x64\"\n    \"\\x68\\x6f\\x2c\\x20\\x77\"\n    \"\\x68\\x48\\x65\\x6c\\x6c\"\n    \"\\x89\\xe1\"\n    \"\\xba\\x0e\\x00\\x00\\x00\"\n    \"\\xbb\\x01\\x00\\x00\\x00\"\n    \"\\xb8\\x04\\x00\\x00\\x00\"\n    \"\\xcd\\x80\"\n    \"\\xbb\\x00\\x00\\x00\\x00\"\n    \"\\xb8\\x01\\x00\\x00\\x00\"\n    \"\\xcd\\x80\";\n\nvoid (*funcptr)(void) __attribute__((section(\".preinit_array\"))) = _main;\n\nint main() {\n    return -1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "重度失忆",
+      "action": "objdump 观察一下清零后的 binary，.text 段指令全变 00 00 add %al,(%eax)，不仅你写的 main 没了，甚至整个 crt0 都被擦了。这个指令本身无害，程序是一路 fallthrough 到下一个段 .fini 才崩溃的。这个段也是放代码的，只有个链接 crt0 时塞进来的 _fini 函数： 自然的想法是能不能在 .text 后面塞一点代码，让程序 fallthrough 到我们加的代码。比如可以替换掉 _fini 这个函数，或者在它前面加一个函数。搜索了一下，用 attribute((section(\".段名称\"))) 就可以在指定段添加任意 payload，但不操纵 linker 似乎就没办法覆盖掉 GCC 插在最前面的 _fini 函数。 后来又研究 Linux 程序的启动流程，琢磨有什么能在程序进 _start 或 main 前插代码的机制。知道了 GCC 里能给函数加 attribute((constructor)) 以及 attribute((destructor)) 属性，然后这些函数就会在进入 main 之前或之后执行。其原理是\n\nDocumented artifact:\nDisassembly of section .text:\n\n00001060 :\n        ...\n......\n000012e5 :\n    12e5:       00 00                   add    %al,(%eax)\n        ...\n\nDisassembly of section .fini:\n\n000012ec :\n    12ec:       f3 0f 1e fb             endbr32 \n    12f0:       53                      push   %ebx\n    12f1:       83 ec 08                sub    $0x8,%esp\n    12f4:       e8 a7 fd ff ff          call   10a0 \n    12f9:       81 c3 07 2d 00 00       add    $0x2d07,%ebx\n    12ff:       83 c4 08                add    $0x8,%esp\n    1302:       5b                      pop    %ebx\n    1303:       c3                      ret",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "重度失忆 (command 2)",
+      "action": "objdump 观察一下清零后的 binary，.text 段指令全变 00 00 add %al,(%eax)，不仅你写的 main 没了，甚至整个 crt0 都被擦了。这个指令本身无害，程序是一路 fallthrough 到下一个段 .fini 才崩溃的。这个段也是放代码的，只有个链接 crt0 时塞进来的 _fini 函数： 自然的想法是能不能在 .text 后面塞一点代码，让程序 fallthrough 到我们加的代码。比如可以替换掉 _fini 这个函数，或者在它前面加一个函数。搜索了一下，用 attribute((section(\".段名称\"))) 就可以在指定段添加任意 payload，但不操纵 linker 似乎就没办法覆盖掉 GCC 插在最前面的 _fini 函数。 后来又研究 Linux 程序的启动流程，琢磨有什么能在程序进 _start 或 main 前插代码的机制。知道了 GCC 里能给函数加 attribute((constructor)) 以及 attribute((destructor)) 属性，然后这些函数就会在进入 main 之前或之后执行。其原理是",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// 一段在栈上塞字符串然后调用 sys_write 输出的 shellcode\n// 可以嵌汇编，但我测试其他段的时候转成 shellcode 了，后来也没有改回来\nconst char _main[] __attribute__((section(\".init\"))) = \\\n    \"\\x68\\x21\\x0a\\x00\\x00\"\n    \"\\x68\\x6f\\x72\\x6c\\x64\"\n    \"\\x68\\x6f\\x2c\\x20\\x77\"\n    \"\\x68\\x48\\x65\\x6c\\x6c\"\n    \"\\x89\\xe1\"\n    \"\\xba\\x0e\\x00\\x00\\x00\"\n    \"\\xbb\\x01\\x00\\x00\\x00\"\n    \"\\xb8\\x04\\x00\\x00\\x00\"\n    \"\\xcd\\x80\"\n    \"\\xbb\\x00\\x00\\x00\\x00\"\n    \"\\xb8\\x01\\x00\\x00\\x00\"\n    \"\\xcd\\x80\";\n\nvoid (*funcptr)(void) __attribute__((section(\".preinit_array\"))) = _main;\n\nint main() {\n    return -1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "objdump"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:42:32.284637+00:00",
+  "updated_at": "2026-11-26T15:42:32.284659+00:00"
+}

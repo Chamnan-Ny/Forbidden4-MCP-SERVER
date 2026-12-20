@@ -1,0 +1,236 @@
+{
+  "id": "dvd848-ctfs-1b37299ce54e",
+  "technique_id": "TECH-9B47F25A25F0502C",
+  "name": "eleCTRic",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "picoCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "You came across a custom server that Dr Xernon's company eleCTRic Ltd uses. It seems to be storing some encrypted files. Can you get us the flag?",
+  "concept": "You came across a custom server that Dr Xernon's company eleCTRic Ltd uses. It seems to be storing some encrypted files. Can you get us the flag?",
+  "objective": "Reproduce the documented solution for eleCTRic and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Description:",
+    "Solution:",
+    "Solution: (command 2)",
+    "Solution: (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/eleCTRic.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2018_picoCTF/eleCTRic.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:53:35.669317+00:00",
+    "content_sha256": "83c2c6373a21e5722b8ea0aeb3dbffe8959e79928d31f13d985a659ededd27e5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "682198b191be2212a449de777b5d63cd7025786c52989abe4a2ed2d0b538dd75",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: SyntaxError: Missing parentheses in call to 'print'. Did you mean print(...)? (<step-1>, line 50)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/eleCTRic.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/eleCTRic.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:53:35.669375+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "eleCTRic",
+      "aes",
+      "picoCTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "You came across a custom server that Dr Xernon's company eleCTRic Ltd uses. It seems to be storing some encrypted files. Can you get us the flag?",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/python\n\nfrom Crypto import Random\nfrom Crypto.Cipher import AES\nimport sys\nimport time\nimport binascii\n\nclass AESCipher(object):\n    def __init__(self):\n        self.bs = 32\n        random = Random.new()\n        self.key = random.read(AES.block_size)\n        self.ctr = random.read(AES.block_size)\n\n    def encrypt(self, raw):\n        cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)\n        return cipher.encrypt(raw).encode('base64').replace('\\n', '')\n\n    def decrypt(self, enc):\n        try:\n            enc = enc.decode('base64')\n        except binascii.Error:\n            return None\n        cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)\n        return cipher.decrypt(enc)\n\nclass Unbuffered(object):\n    def __init__(self, stream):\n        self.stream = stream\n    def write(self, data):\n        self.stream.write(data)\n        self.stream.flush()\n    def writelines(self, datas):\n        self.stream.writelines(datas)\n        self.stream.flush()\n    def __getattr__(self, attr):\n        return getattr(self.stream, attr)\n    \nsys.stdout = Unbuffered(sys.stdout)\n    \ndef get_flag():\n    try:\n        with open(\"flag.txt\") as f:\n            return f.read().strip()\n    except IOError:\n        return \"<REDACTED_FLAG> Something went wrong. Contact organizers.\"\n    \ndef welcome():\n    print \"Welcome to eleCTRic Ltd's Safe Crypto Storage\"\n    print \"---------------------------------------------\"\n\ndef menu():\n    print \"\"\n    print \"Choices:\"\n    print \"  E[n]crypt and store file\"\n    print \"  D[e]crypt file\"\n    print \"  L[i]st files\"\n    print \"  E[x]it\"\n    while True:\n        choice = raw_input(\"Please choose: \")\n        if choice in list('neix'):\n            print \"\"\n            return choice\n\ndef do_encrypt(aes, files):\n    filename = raw_input(\"Name of file? \")\n    if any(x in filename for x in '._/\\\\ '):\n        print \"Disallowed characters\"\n        return\n    filename += '.txt'\n    if filename in files:\n        if raw_input(\"Clobber previously existing file? [yN] \") != 'y':\n            return\n    data = raw_input(\"Data? \")\n    files[filename] = aes.encrypt(data)\n    print \"Share code:\"\n    print aes.encrypt(filename)\n\ndef do_decrypt(aes, files):\n    enc = raw_input(\"Share code? \")\n    filename = aes.decrypt(enc)\n    if filename is None:\n        print \"Invalid share code\"\n        return\n    if filename in files:\n        print \"Data: \"\n        print aes.decrypt(files[filename])\n    else:\n        print \"Could not find file\"\n        return\n\ndef do_list_files(files):\n    print \"Files:\"\n    for f in files:\n        print \"  \" + f\n\ndef main():\n    print \"Initializing Problem...\"\n    aes = AESCipher()\n    flag = get_flag()\n    flag_file_name = \"flag_%s\" % Random.new().read(10).encode('hex')\n\n    files = {flag_file_name + \".txt\": aes.encrypt(flag)}\n\n    welcome()\n    while True:\n        choice = menu()\n        if choice == 'n':       # Encrypt\n            do_encrypt(aes, files)\n        elif choice == 'e':     # Decrypt\n            do_decrypt(aes, files)\n        elif choice == 'i':     # List files\n            do_list_files(files)\n        elif choice == 'x':     # Exit\n            break\n        else:\n            print \"Impossible! Contact contest admins.\"\n            sys.exit(1)\n\nmain()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is\n\nDocumented artifact:\nroot@kali:/media/sf_CTFs/pico/Radixs_Terminal# nc 2018shell3.picoctf.com 15037\nInitializing Problem...\nWelcome to eleCTRic Ltd's Safe Crypto Storage\n---------------------------------------------\n\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: i\n\nFiles:\n  flag_5747f8d4060b328f0fbc.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is\n\nDocumented artifact:\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: n\n\nName of file? test\nData? a\nShare code:\nHzoBdxcjpWM=\n\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: e\n\nShare code? HzoBdxcjpWM=\nData:\na",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)",
+      "language": "python",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "You came across a custom server that Dr Xernon's company eleCTRic Ltd uses. It seems to be storing some encrypted files. Can you get us the flag?",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/python\n\nfrom Crypto import Random\nfrom Crypto.Cipher import AES\nimport sys\nimport time\nimport binascii\n\nclass AESCipher(object):\n    def __init__(self):\n        self.bs = 32\n        random = Random.new()\n        self.key = random.read(AES.block_size)\n        self.ctr = random.read(AES.block_size)\n\n    def encrypt(self, raw):\n        cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)\n        return cipher.encrypt(raw).encode('base64').replace('\\n', '')\n\n    def decrypt(self, enc):\n        try:\n            enc = enc.decode('base64')\n        except binascii.Error:\n            return None\n        cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)\n        return cipher.decrypt(enc)\n\nclass Unbuffered(object):\n    def __init__(self, stream):\n        self.stream = stream\n    def write(self, data):\n        self.stream.write(data)\n        self.stream.flush()\n    def writelines(self, datas):\n        self.stream.writelines(datas)\n        self.stream.flush()\n    def __getattr__(self, attr):\n        return getattr(self.stream, attr)\n    \nsys.stdout = Unbuffered(sys.stdout)\n    \ndef get_flag():\n    try:\n        with open(\"flag.txt\") as f:\n            return f.read().strip()\n    except IOError:\n        return \"<REDACTED_FLAG> Something went wrong. Contact organizers.\"\n    \ndef welcome():\n    print \"Welcome to eleCTRic Ltd's Safe Crypto Storage\"\n    print \"---------------------------------------------\"\n\ndef menu():\n    print \"\"\n    print \"Choices:\"\n    print \"  E[n]crypt and store file\"\n    print \"  D[e]crypt file\"\n    print \"  L[i]st files\"\n    print \"  E[x]it\"\n    while True:\n        choice = raw_input(\"Please choose: \")\n        if choice in list('neix'):\n            print \"\"\n            return choice\n\ndef do_encrypt(aes, files):\n    filename = raw_input(\"Name of file? \")\n    if any(x in filename for x in '._/\\\\ '):\n        print \"Disallowed characters\"\n        return\n    filename += '.txt'\n    if filename in files:\n        if raw_input(\"Clobber previously existing file? [yN] \") != 'y':\n            return\n    data = raw_input(\"Data? \")\n    files[filename] = aes.encrypt(data)\n    print \"Share code:\"\n    print aes.encrypt(filename)\n\ndef do_decrypt(aes, files):\n    enc = raw_input(\"Share code? \")\n    filename = aes.decrypt(enc)\n    if filename is None:\n        print \"Invalid share code\"\n        return\n    if filename in files:\n        print \"Data: \"\n        print aes.decrypt(files[filename])\n    else:\n        print \"Could not find file\"\n        return\n\ndef do_list_files(files):\n    print \"Files:\"\n    for f in files:\n        print \"  \" + f\n\ndef main():\n    print \"Initializing Problem...\"\n    aes = AESCipher()\n    flag = get_flag()\n    flag_file_name = \"flag_%s\" % Random.new().read(10).encode('hex')\n\n    files = {flag_file_name + \".txt\": aes.encrypt(flag)}\n\n    welcome()\n    while True:\n        choice = menu()\n        if choice == 'n':       # Encrypt\n            do_encrypt(aes, files)\n        elif choice == 'e':     # Decrypt\n            do_decrypt(aes, files)\n        elif choice == 'i':     # List files\n            do_list_files(files)\n        elif choice == 'x':     # Exit\n            break\n        else:\n            print \"Impossible! Contact contest admins.\"\n            sys.exit(1)\n\nmain()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is\n\nDocumented artifact:\nroot@kali:/media/sf_CTFs/pico/Radixs_Terminal# nc 2018shell3.picoctf.com 15037\nInitializing Problem...\nWelcome to eleCTRic Ltd's Safe Crypto Storage\n---------------------------------------------\n\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: i\n\nFiles:\n  flag_5747f8d4060b328f0fbc.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is\n\nDocumented artifact:\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: n\n\nName of file? test\nData? a\nShare code:\nHzoBdxcjpWM=\n\nChoices:\n  E[n]crypt and store file\n  D[e]crypt file\n  L[i]st files\n  E[x]it\nPlease choose: e\n\nShare code? HzoBdxcjpWM=\nData:\na",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "Connecting to the service, we can choose to encrypt, decrypt or list files. If we start by listing files, we see the flag file is already there: However, in order to decrypt it, we need the encrypted name of the file, which is received only during encryption: According to the source code, encryption is performed by AES-CTR: However, the counter is implemented as a constant, when in fact it should change for each block (more about this here): This means that instead of a stream cipher, AES-CTR is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cipher = AES.new(self.key, AES.MODE_CTR, counter=lambda: self.ctr)",
+      "language": "python",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/eleCTRic# python exploit.py\n[+] Opening connection to 2018shell3.picoctf.com on port 15037: Done\n[*] Listing files\n[*] Flag file: flag_0443c2f2f396a1393e76\n[*] Encrypting file: Name: 'flagX0443c2f2f396a1393e76', Data: 'a'\n[*] Base64 Code: G0c3ZCEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w=\n[*] Code: 1b473764211d54dcec036fd5da0a048e4b4a6730401e05dfe94e29cb9c\n[*] Requesting to decrypt file 'G0c3ZAAdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAEdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAIdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAMdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAQdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAUdVNzsA2/V2goEjktKZzBAHgXf6U4py5w='\n[!] File not found\n[*] Requesting to decrypt file 'G0c3ZAYdVNzsA2/V2goEjktKZzBAHgX",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "pwntools",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:53:36.068164+00:00",
+  "updated_at": "2026-11-26T14:20:05.033241+00:00"
+}

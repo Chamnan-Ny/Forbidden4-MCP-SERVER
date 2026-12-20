@@ -1,0 +1,169 @@
+{
+  "id": "google-google-ctf-352b59d17d7c",
+  "technique_id": "TECH-2A8EC750ECAB6ACC",
+  "name": "RE Challenge: Rusty School",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "2024",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Rust"
+  ],
+  "description": "_My school asked me to create a new encryption algorithm. ...But I haven't done any crypto for years. My skills are a little bit rusty... Nevertheless, I managed to write this cool encryption tool. It works (well that's at least what I'm claiming) and it seems to be impossible to decrypt the ciphertext :evil. Or it's not???_",
+  "concept": "_My school asked me to create a new encryption algorithm. ...But I haven't done any crypto for years. My skills are a little bit rusty... Nevertheless, I managed to write this cool encryption tool. It works (well that's at least what I'm claiming) and it seems to be impossible to decrypt the ciphertext :evil. Or it's not???_",
+  "objective": "Reproduce the documented solution for RE Challenge: Rusty School and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Key Schedule",
+    "Expected Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "google/google-ctf",
+    "url": "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2024/quals/rev-rustyschool/solution/README.md",
+    "author": "google",
+    "license": "Apache-2.0",
+    "path": "2024/quals/rev-rustyschool/solution/README.md",
+    "commit": "3aae686bc6fc976304c7d50b9c3b6b6ada3613a7",
+    "retrieved_at": "2026-11-26T15:02:14.344310+00:00",
+    "content_sha256": "1bc2dfb6e5f7f3211183c02aa1c29bf0fc7f37ac0f8f5e3915edaedd9f5d9c39",
+    "usage_note": "Derived methodology; source repository license: Apache-2.0.",
+    "playbook_sha256": "98ebc520f88326bd8bb8d4d3e29d50f07d6701bad73c5eb1d148e73d0d35700d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-2>, line 34)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2024/quals/rev-rustyschool/solution/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2024/quals/rev-rustyschool/solution/README.md"
+  ],
+  "source_repository": "google/google-ctf",
+  "author": "google",
+  "license": "Apache-2.0",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:02:14.344410+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "RE Challenge: Rusty School",
+      "aes",
+      "2024"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "key-schedule",
+      "phase": "analysis",
+      "title": "Key Schedule",
+      "action": "At the beginning of each block encryption, a random, 12-byte key K_init is generated. The round functions F and G take as input two keys KS_A^1 and KS_B^1 which are derived from the original key K_init; this is a concept borrowed from Key Schedule in DES. At end of the round, a new set of keys KS_A^2 and KS_B^2 is derived from the current round keys. Once the Feistel Network (after 12 rounds) is complete, the final key KS_B^12 is appended at the output block. In order to decrypt a block, we need",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "x^16 + x^5 + x^3 + x + 1.",
+      "next_step": "Expected Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "expected-solution",
+      "phase": "exploitation",
+      "title": "Expected Solution",
+      "action": "The expected way to solve this challenge, is to first recover the encryption key from the KS_B^12. To do this you have to solve the aforementioned non-linear equation system in Galois Fields. The problem is that there may be more than one solution (or none). We do this in sage math: You have to repeat this process 12 times, for every round in the Feistel Network. Then, once you have the original key you can run the network forward to find all round keys. Since there can be more than one solution",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def gfcrack(coeff, rkey_ty):\n  \"\"\"Solves a non-linear equation system in GF(2^16) to recover the round keys.\n\n  Given a set of 6 subkeys from round i, rustyschool computes the round keys KSi_A\n  and KSi_B as follows:\n\n      let k_a: Vec = (0..6).map(|i|\n          gfmul(subkeys[i], subkeys[(i + 1) % 6]) ^ subkeys[(i + 4) % 6]\n      ).collect();\n      let k_b: Vec = (0..6).map(|i|\n          gfmul(subkeys[(i + 2) % 6], subkeys[(i + 3) % 6]) ^ subkeys[(i + 5) % 6]\n      ).collect();\n  \n  Since all operations are in GF(2^16) by irreducible polynomial x^16 + x^5 + x^3 + x + 1,\n  to recover the subkeys from the round keys, we have to solve a nonlinear equation\n  system (we have a similar system for KSi_B):\n\n      sk0 * sk1 + sk4 = KSi_A_0\n      sk1 * sk2 + sk5 = KSi_A_1\n      sk2 * sk3 + sk0 = KSi_A_2\n      sk3 * sk4 + sk1 = KSi_A_3\n      sk4 * sk5 + sk2 = KSi_A_4\n      sk5 * sk0 + sk3 = KSi_A_5\n\n  Please note that it may be possible to have >1 one solutions (or no solutions at all).\n\n  Args:\n    coeff: The list of equation coefficients (i.e., the round key).\n    rkey_ty: The round key type ('A' or 'B').\n\n  Yields:\n    A list with the 6 round keys (if there is a solution).\n  \"\"\"\n  K. = GF(2)[]\n  subkeys. = GF(2^16, name='x', modulus=y^16 + y^5 + y^3 + y + 1)\n  R. = AffineSpace(6, subkeys)\n\n  def gen_ideal(coeff):\n    if rkey_ty == 'A':\n      return ideal(\n          sk0*sk1 + sk4 - coeff[0],\n          sk1*sk2 + sk5 - coeff[1],\n          sk2*sk3 + sk0 - coeff[2],\n          sk3*sk4 + sk1 - coeff[3],\n          sk4*sk5 + sk2 - coeff[4],\n          sk5*sk0 + sk3 - coeff[5])\n    elif rkey_ty == 'B':\n      return ideal(\n          sk2*sk3 + sk5 - coeff[0],\n          sk3*sk4 + sk0 - coeff[1],\n          sk4*sk5 + sk1 - coeff[2],\n          sk5*sk0 + sk2 - coeff[3],\n          sk0*sk1 + sk3 - coeff[4],\n          sk1*sk2 + sk4 - coeff[5])\n    else:\n      raise Exception(f'Unknown rkey_ty: {rkey_ty}')\n  \n  # NOTE: fetch_int is deprecated. Use new from_integer.\n  I = gen_ideal([subkeys.fetch_int(c) for c in coeff])\n  S = R.subscheme(I)\n  for P in S.rational_points():\n    # # Substitute variables to ensure they're all zeros.\n    # print(I.subs(sk0=P[0], sk1=P[1], sk2=P[2], sk3=P[3], sk4=P[4], sk5=P[5]))\n\n    # NOTE: integer_representation is deprecated. Use new to_integer.\n    yield [p.integer_representation() for p in P]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "key-schedule",
+      "phase": "analysis",
+      "title": "Key Schedule",
+      "action": "At the beginning of each block encryption, a random, 12-byte key K_init is generated. The round functions F and G take as input two keys KS_A^1 and KS_B^1 which are derived from the original key K_init; this is a concept borrowed from Key Schedule in DES. At end of the round, a new set of keys KS_A^2 and KS_B^2 is derived from the current round keys. Once the Feistel Network (after 12 rounds) is complete, the final key KS_B^12 is appended at the output block. In order to decrypt a block, we need",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "x^16 + x^5 + x^3 + x + 1.",
+      "next_step": "Expected Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "expected-solution",
+      "phase": "exploitation",
+      "title": "Expected Solution",
+      "action": "The expected way to solve this challenge, is to first recover the encryption key from the KS_B^12. To do this you have to solve the aforementioned non-linear equation system in Galois Fields. The problem is that there may be more than one solution (or none). We do this in sage math: You have to repeat this process 12 times, for every round in the Feistel Network. Then, once you have the original key you can run the network forward to find all round keys. Since there can be more than one solution",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def gfcrack(coeff, rkey_ty):\n  \"\"\"Solves a non-linear equation system in GF(2^16) to recover the round keys.\n\n  Given a set of 6 subkeys from round i, rustyschool computes the round keys KSi_A\n  and KSi_B as follows:\n\n      let k_a: Vec = (0..6).map(|i|\n          gfmul(subkeys[i], subkeys[(i + 1) % 6]) ^ subkeys[(i + 4) % 6]\n      ).collect();\n      let k_b: Vec = (0..6).map(|i|\n          gfmul(subkeys[(i + 2) % 6], subkeys[(i + 3) % 6]) ^ subkeys[(i + 5) % 6]\n      ).collect();\n  \n  Since all operations are in GF(2^16) by irreducible polynomial x^16 + x^5 + x^3 + x + 1,\n  to recover the subkeys from the round keys, we have to solve a nonlinear equation\n  system (we have a similar system for KSi_B):\n\n      sk0 * sk1 + sk4 = KSi_A_0\n      sk1 * sk2 + sk5 = KSi_A_1\n      sk2 * sk3 + sk0 = KSi_A_2\n      sk3 * sk4 + sk1 = KSi_A_3\n      sk4 * sk5 + sk2 = KSi_A_4\n      sk5 * sk0 + sk3 = KSi_A_5\n\n  Please note that it may be possible to have >1 one solutions (or no solutions at all).\n\n  Args:\n    coeff: The list of equation coefficients (i.e., the round key).\n    rkey_ty: The round key type ('A' or 'B').\n\n  Yields:\n    A list with the 6 round keys (if there is a solution).\n  \"\"\"\n  K. = GF(2)[]\n  subkeys. = GF(2^16, name='x', modulus=y^16 + y^5 + y^3 + y + 1)\n  R. = AffineSpace(6, subkeys)\n\n  def gen_ideal(coeff):\n    if rkey_ty == 'A':\n      return ideal(\n          sk0*sk1 + sk4 - coeff[0],\n          sk1*sk2 + sk5 - coeff[1],\n          sk2*sk3 + sk0 - coeff[2],\n          sk3*sk4 + sk1 - coeff[3],\n          sk4*sk5 + sk2 - coeff[4],\n          sk5*sk0 + sk3 - coeff[5])\n    elif rkey_ty == 'B':\n      return ideal(\n          sk2*sk3 + sk5 - coeff[0],\n          sk3*sk4 + sk0 - coeff[1],\n          sk4*sk5 + sk1 - coeff[2],\n          sk5*sk0 + sk2 - coeff[3],\n          sk0*sk1 + sk3 - coeff[4],\n          sk1*sk2 + sk4 - coeff[5])\n    else:\n      raise Exception(f'Unknown rkey_ty: {rkey_ty}')\n  \n  # NOTE: fetch_int is deprecated. Use new from_integer.\n  I = gen_ideal([subkeys.fetch_int(c) for c in coeff])\n  S = R.subscheme(I)\n  for P in S.rational_points():\n    # # Substitute variables to ensure they're all zeros.\n    # print(I.subs(sk0=P[0], sk1=P[1], sk2=P[2], sk3=P[3], sk4=P[4], sk5=P[5]))\n\n    # NOTE: integer_representation is deprecated. Use new to_integer.\n    yield [p.integer_representation() for p in P]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:02:15.060116+00:00",
+  "updated_at": "2026-11-26T15:02:15.060138+00:00"
+}

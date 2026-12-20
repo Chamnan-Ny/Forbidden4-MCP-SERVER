@@ -1,0 +1,343 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "decompiled_handler",
+      "description": "Window load/store bounds check on offset only, base+offset used as index",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "vm_leak",
+      "description": "Window base pointer, canary and saved return address leaked via negative/out-of-range indices",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "libc_leak",
+      "description": "GOT pointer to libc and page-aligned base verified with ELF magic/build id",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "service_output",
+      "description": "Flag written by the ORW chain",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 30,
+    "max_minutes": 120,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "pwn-vm-window-base-oob-arbitrary-rw-stack-orw",
+  "technique_id": "TECH-858ED68A8B800FC5",
+  "name": "Custom VM window base+offset OOB to arbitrary read/write and saved-return ORW ROP",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "vm_exploitation",
+  "platform": "custom bytecode VM in a native binary (AICA reamker)",
+  "difficulty": "hard",
+  "os": "Linux",
+  "services": [],
+  "technologies": [
+    "custom VM",
+    "native stack frame",
+    "glibc ROP",
+    "seccomp"
+  ],
+  "description": "A stack VM implements window load/store opcodes that take a base register and an offset register. The handler checks only offset <= 0xff, then accesses window_mem[base + offset]. The base register is unbounded, so the VM can read/write anywhere relative to the window buffer, which lives inside the VM native stack frame. Negative/huge indices reach the saved window-memory pointer, canary, saved return address, and any absolute address once the window base is leaked. The exploit leaks the VM frame base, PIE and libc, writes an open/read/write ROP chain over the saved return slot using the VM store opcode, and lets the VM return into it.",
+  "concept": "VM memory opcode bounds-check only one operand; base+offset sum reaches the interpreter's own stack frame and saved return address.",
+  "objective": "Turn an unchecked VM window base register into arbitrary read/write relative to the VM frame, leak the frame/PIE/libc, overwrite the native saved return address with a seccomp-safe ORW chain, and read the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "handler: if (reg[off] > 0xff) fault; addr = window_base + (reg[base] + reg[off]) * 8",
+    "window base pointer stored in the VM context (e.g. ctx+0x208) and points into the same stack frame",
+    "VM frame contains a canary and the saved return address just past the window buffer",
+    "print-register opcode enables decimal leaks of qwords"
+  ],
+  "flag_method": {
+    "method": "ROP open/read/write over /flag, /app/flag, /flag.txt; output matches AICA{...}",
+    "location": "target filesystem",
+    "format": "AICA{...}"
+  },
+  "lessons_learned": [
+    "Always bound-check the sum, not one operand: a base register defeats an offset-only check.",
+    "The VM window buffer is in the interpreter frame, so negative indices leak the frame's saved pointer, canary and return address without a separate bug.",
+    "The VM store opcode is both an arbitrary write and a stack-pivot delivery mechanism when the saved return slot is reachable.",
+    "Same-platform glibc build-id reuse is safe only after verifying the mapped ELF magic and the build-id note.",
+    "Keep the ROP chain above the canary slot and below the stack top; the VM epilogue pops saved registers before ret."
+  ],
+  "negative_results": [],
+  "source": {},
+  "source_urls": [],
+  "source_repository": "",
+  "author": "",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Reproduced end-to-end against the authorized AICA reamker remote service; service output contained the flag.",
+    "evidence": "reports/writeups/reamker.md and reports/writeups/reamker-exploit.py",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T08:36:15.676399+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Reproduced end-to-end against the authorized AICA reamker remote service; service output contained the flag. reports/writeups/reamker.md and reports/writeups/reamker-exploit.py",
+  "when": {
+    "signals": [
+      "custom bytecode/stack VM interpreter in a stripped native binary",
+      "opcodes for load/store with base and offset registers, e.g. mem[base+offset]",
+      "only the offset operand is range-checked (e.g. <= 0xff)",
+      "VM window/register/cache arrays are allocated on the interpreter's stack frame",
+      "seccomp installed; open/read/write allowed but execve denied"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "map-vm-context",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the VM context, dispatch table and memory opcodes",
+      "action": "Decompile the interpreter loop and handlers. Identify the register file at ctx+0, stack/cache arrays, the window memory buffer, the window base pointer, the canary, and the saved return slot. Decode the load/store operand encoding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "r2",
+        "ghidra"
+      ],
+      "command": "r2 -A -q -c 'afl; pdf @ main; pd 300 @ <dispatch/handler>' ./chal",
+      "commands": [],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Window memory base pointer, canary offset and saved return offset relative to the window buffer are known.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb watchpoints/breakpoints on the handler and inspect the interpreter frame.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "negative-index-leaks",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Leak the frame base, canary and return address",
+      "action": "Use the window-load opcode with a negative index to read the context fields (e.g. index -0x87 for the window base pointer, index 0x201 for the canary, 0x207 for the saved return). Print each value with the VM print opcode. Compute PIE base = return - call_return_offset.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "load_window(dst=2, base=reg(-0x87), off=reg(0)); print(2)\n# ret = load_window(index 0x207); pie = ret - 0x1491",
+      "language": "python",
+      "tool": "",
+      "expected": "Window base is a stack pointer; return is a PIE pointer ending in the known call-return offset; canary has low byte 0.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Scan nearby indices if the compiler frame layout differs; the base/canary/return are within a few qwords of each other.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    },
+    {
+      "id": "libc-leak",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Leak libc through the GOT",
+      "action": "Read an imported function's GOT entry using the absolute address index = (pie + got_offset - window_base)/8. Compute libc base from the known same-platform offset, or scan downward page-by-page for the ELF magic and verify with the build ID note.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "free = arb_read(pie + 0x4f88)\nlibc = free - 0xa8e50  # same-platform glibc 2.43 (build id d320029a...)",
+      "language": "python",
+      "tool": "",
+      "expected": "libc base is page aligned and base[0:4] == \\x7fELF.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Scan pages downward from the GOT pointer for ELF magic; read the PT_NOTE build-id and identify/fetch the matching libc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    },
+    {
+      "id": "store-chain-over-ret",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Write the ORW chain over the saved return slot",
+      "action": "Place path strings and the read buffer in the VM window buffer at known addresses. Use the window-store opcode with base index = saved_return_index, offset 0, source = next chain qword, and increment the base by 1 after each store. Do not touch the canary. Let the VM finish so its epilogue returns into the chain.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "for q in chain:\n    store_window(base=ret_idx, off=0, src=reg(q))\n    base += 1\n# VM epilogue returns into open('/flag')/read/write chain",
+      "language": "python",
+      "tool": "",
+      "expected": "VM prints recitation complete, then the ORW chain writes the flag to stdout.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Keep the chain above the canary; use fewer paths or a smaller buffer if it overwrites the stack top.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    }
+  ],
+  "phases": [
+    {
+      "id": "map-vm-context",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the VM context, dispatch table and memory opcodes",
+      "action": "Decompile the interpreter loop and handlers. Identify the register file at ctx+0, stack/cache arrays, the window memory buffer, the window base pointer, the canary, and the saved return slot. Decode the load/store operand encoding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "r2",
+        "ghidra"
+      ],
+      "command": "r2 -A -q -c 'afl; pdf @ main; pd 300 @ <dispatch/handler>' ./chal",
+      "commands": [],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Window memory base pointer, canary offset and saved return offset relative to the window buffer are known.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb watchpoints/breakpoints on the handler and inspect the interpreter frame.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "negative-index-leaks",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Leak the frame base, canary and return address",
+      "action": "Use the window-load opcode with a negative index to read the context fields (e.g. index -0x87 for the window base pointer, index 0x201 for the canary, 0x207 for the saved return). Print each value with the VM print opcode. Compute PIE base = return - call_return_offset.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "load_window(dst=2, base=reg(-0x87), off=reg(0)); print(2)\n# ret = load_window(index 0x207); pie = ret - 0x1491",
+      "language": "python",
+      "tool": "",
+      "expected": "Window base is a stack pointer; return is a PIE pointer ending in the known call-return offset; canary has low byte 0.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Scan nearby indices if the compiler frame layout differs; the base/canary/return are within a few qwords of each other.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    },
+    {
+      "id": "libc-leak",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Leak libc through the GOT",
+      "action": "Read an imported function's GOT entry using the absolute address index = (pie + got_offset - window_base)/8. Compute libc base from the known same-platform offset, or scan downward page-by-page for the ELF magic and verify with the build ID note.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "free = arb_read(pie + 0x4f88)\nlibc = free - 0xa8e50  # same-platform glibc 2.43 (build id d320029a...)",
+      "language": "python",
+      "tool": "",
+      "expected": "libc base is page aligned and base[0:4] == \\x7fELF.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Scan pages downward from the GOT pointer for ELF magic; read the PT_NOTE build-id and identify/fetch the matching libc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    },
+    {
+      "id": "store-chain-over-ret",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Write the ORW chain over the saved return slot",
+      "action": "Place path strings and the read buffer in the VM window buffer at known addresses. Use the window-store opcode with base index = saved_return_index, offset 0, source = next chain qword, and increment the base by 1 after each store. Do not touch the canary. Let the VM finish so its epilogue returns into the chain.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "pwntools"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "for q in chain:\n    store_window(base=ret_idx, off=0, src=reg(q))\n    base += 1\n# VM epilogue returns into open('/flag')/read/write chain",
+      "language": "python",
+      "tool": "",
+      "expected": "VM prints recitation complete, then the ORW chain writes the flag to stdout.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Keep the chain above the canary; use fewer paths or a smaller buffer if it overwrites the stack top.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "medium"
+    }
+  ],
+  "tools": [
+    "r2/ghidra",
+    "pwntools",
+    "gdb",
+    "ROPgadget"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-05T08:36:15.681653+00:00",
+  "updated_at": "2026-12-05T08:36:15.758482+00:00"
+}

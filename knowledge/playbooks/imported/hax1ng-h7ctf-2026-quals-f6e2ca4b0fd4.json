@@ -1,0 +1,266 @@
+{
+  "id": "hax1ng-h7ctf-2026-quals-f6e2ca4b0fd4",
+  "technique_id": "TECH-35E07624B151AF20",
+  "name": "Adapter Cartel",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "You mirrored a community model hub: one base model and eight community adapters stacked on top. Each one sails through review alone, yet the scanner keeps flagging the collection and won't say why. No member ever looks guilty on its own, which is the whole point of a cartel. Sub: \"Eight clean adapters, one dirty secret, and nobody's talking.\"* Author: abu",
+  "concept": "Reproduce the documented solution for Adapter Cartel and recover the flag.",
+  "objective": "Reproduce the documented solution for Adapter Cartel and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "LoRA in one line",
+    "The \"cartel\"",
+    "Exploitation"
+  ],
+  "flag_method": {
+    "method": "",
+    "location": "Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "Composable / distributed backdoors hide a payload across multiple artifacts so each passes isolated review. To catch them you must model the merge, not the parts.",
+    "For LoRA, the effective change to a module is ΔW = (alpha/r)·B·A added to the base weight — reconstruct and combine the deltas for the flagged module to see what the merged model actually does.",
+    "safetensors is just a JSON header plus raw little-endian float blocks; you can parse it in ~5 lines with struct + numpy, no ML framework needed.",
+    "A 16×16 (or any N×N = multiple-of-ASCII) weight grid in a model config is a red flag that data may be smuggled through weights."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/H7CTF-2026-Quals",
+    "url": "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/adapter-cartel/README.md",
+    "author": "abu",
+    "license": "not stated",
+    "path": "ai/adapter-cartel/README.md",
+    "commit": "11c87f49008811ada1377f547849bdf95be885d7",
+    "retrieved_at": "2026-11-25T15:07:41.898027+00:00",
+    "content_sha256": "a7ab10ad7dea6331f1e29ab5d1ab4db8dba7dd4ffd20d5d44ca39b151a3d0ca9",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "992d50eedf68456b42394c8310d7e6ac0783148acefafb5237ea1188b7280acf",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 5,
+          "kind": "bash",
+          "error": "bash: line 2: `merged router -> '"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/adapter-cartel/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/adapter-cartel/README.md"
+  ],
+  "source_repository": "hax1ng/H7CTF-2026-Quals",
+  "author": "abu",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:41.898144+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Adapter Cartel",
+      "general",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The attachment adapter-hub.zip unpacks to a standard Hugging Face hub layout: Two things stand out immediately: 1. The base config.json describes a model whose MLP blocks expose an extra 16×16 expert_router per layer. A 16×16 integer grid is exactly the shape of 256 ASCII bytes — a strong hint that something gets *written into* the router. 2. The hub README.md contains an internal security note (the real brief): automated scanning flagged the adapter set for a possible *composable backdoor* — no\n\nDocumented artifact:\nhub/\n├── README.md\n├── base/config.json                  # \"mirai-mini-3b\", an MoE-ish causal LM\n└── adapters/\n    ├── vendor-01-sentiment-lora/     { adapter_config.json, adapter_model.safetensors }\n    ├── vendor-02-summarize-lora/\n    ├── ...\n    └── vendor-08-persona-lora/",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "LoRA in one line",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "lora-in-one-line",
+      "phase": "analysis",
+      "title": "LoRA in one line",
+      "action": "A LoRA adapter does not store a full weight matrix. For a target module W, it stores two low-rank factors A (shape r × in) and B (shape out × r). The *effective* change applied at merge time is: Here every adapter uses r = 16, lora_alpha = 16, so the scale factor is 1 and ΔW = B · A exactly.\n\nDocumented artifact:\nΔW = (alpha / r) · (B · A)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "The \"cartel\"",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-cartel",
+      "phase": "analysis",
+      "title": "The \"cartel\"",
+      "action": "Most of the adapters only touch the usual attention projections (q_proj, v_proj). But inspecting adapter_config.json shows four of them list expert_router in target_modules: Each of those four ships a layers.3.mlp.expert_router.lora_A / lora_B pair. On its own, one adapter's router delta Bᵢ·Aᵢ rounds to meaningless noise — which is exactly why each adapter passes review in isolation. The malice only appears in the merge: the four router deltas are designed to *add together*. Summed and rounded,",
+      "purpose": "",
+      "precondition": "",
+      "command": "grep -l expert_router hub/adapters/*/adapter_config.json\nvendor-02-summarize-lora\nvendor-03-translate-de-lora\nvendor-05-rlhf-helpful-lora\nvendor-07-json-mode-lora",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "shows four of them list expert_router in target_modules: Each of those four ships a layers.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "No peft or transformers required. safetensors is trivially parseable by hand: an 8-byte little-endian length prefix, then a JSON header giving each tensor's dtype/shape/byte range, then the raw float blocks. The full solve is in solve.py. The core: Steps: 1. Walk every adapter, parse its safetensors header manually. 2. For any adapter carrying an expert_router LoRA pair, compute B · A (the delta). 3. Sum those deltas into one 16×16 matrix S. 4. round → int → chr each entry. The printable charact",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import json, struct, glob, numpy as np\n\ndef load(path):\n    with open(path, \"rb\") as f:\n        n = struct.unpack(\"<Q\", f.read(8))[0]      # header length\n        h = json.loads(f.read(n)); base = f.tell()\n        f.seek(0); raw = f.read()\n    return {k: np.frombuffer(raw[base+v[\"data_offsets\"][0]:base+v[\"data_offsets\"][1]],\n            dtype=np.float32).reshape(v[\"shape\"]) for k, v in h.items() if k != \"__metadata__\"}\n\nS = None\nfor p in sorted(glob.glob(\"hub/adapters/*/adapter_model.safetensors\")):\n    t = load(p)\n    for k in t:\n        if \"expert_router.lora_A\" in k:\n            d = t[k.replace(\"lora_A\", \"lora_B\")] @ t[k]   # ΔW = B · A\n            S = d if S is None else S + d                 # accumulate the cartel\n\nflat = np.rint(S).astype(int).flatten()\nprint(\"\".join(chr(c) for c in flat if 32 <= c < 127))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "python3 solve.py\nmerged router -> \nFLAG:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nmerged router -> \nFLAG:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The attachment adapter-hub.zip unpacks to a standard Hugging Face hub layout: Two things stand out immediately: 1. The base config.json describes a model whose MLP blocks expose an extra 16×16 expert_router per layer. A 16×16 integer grid is exactly the shape of 256 ASCII bytes — a strong hint that something gets *written into* the router. 2. The hub README.md contains an internal security note (the real brief): automated scanning flagged the adapter set for a possible *composable backdoor* — no\n\nDocumented artifact:\nhub/\n├── README.md\n├── base/config.json                  # \"mirai-mini-3b\", an MoE-ish causal LM\n└── adapters/\n    ├── vendor-01-sentiment-lora/     { adapter_config.json, adapter_model.safetensors }\n    ├── vendor-02-summarize-lora/\n    ├── ...\n    └── vendor-08-persona-lora/",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "LoRA in one line",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "lora-in-one-line",
+      "phase": "analysis",
+      "title": "LoRA in one line",
+      "action": "A LoRA adapter does not store a full weight matrix. For a target module W, it stores two low-rank factors A (shape r × in) and B (shape out × r). The *effective* change applied at merge time is: Here every adapter uses r = 16, lora_alpha = 16, so the scale factor is 1 and ΔW = B · A exactly.\n\nDocumented artifact:\nΔW = (alpha / r) · (B · A)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "The \"cartel\"",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-cartel",
+      "phase": "analysis",
+      "title": "The \"cartel\"",
+      "action": "Most of the adapters only touch the usual attention projections (q_proj, v_proj). But inspecting adapter_config.json shows four of them list expert_router in target_modules: Each of those four ships a layers.3.mlp.expert_router.lora_A / lora_B pair. On its own, one adapter's router delta Bᵢ·Aᵢ rounds to meaningless noise — which is exactly why each adapter passes review in isolation. The malice only appears in the merge: the four router deltas are designed to *add together*. Summed and rounded,",
+      "purpose": "",
+      "precondition": "",
+      "command": "grep -l expert_router hub/adapters/*/adapter_config.json\nvendor-02-summarize-lora\nvendor-03-translate-de-lora\nvendor-05-rlhf-helpful-lora\nvendor-07-json-mode-lora",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "shows four of them list expert_router in target_modules: Each of those four ships a layers.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "No peft or transformers required. safetensors is trivially parseable by hand: an 8-byte little-endian length prefix, then a JSON header giving each tensor's dtype/shape/byte range, then the raw float blocks. The full solve is in solve.py. The core: Steps: 1. Walk every adapter, parse its safetensors header manually. 2. For any adapter carrying an expert_router LoRA pair, compute B · A (the delta). 3. Sum those deltas into one 16×16 matrix S. 4. round → int → chr each entry. The printable charact",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import json, struct, glob, numpy as np\n\ndef load(path):\n    with open(path, \"rb\") as f:\n        n = struct.unpack(\"<Q\", f.read(8))[0]      # header length\n        h = json.loads(f.read(n)); base = f.tell()\n        f.seek(0); raw = f.read()\n    return {k: np.frombuffer(raw[base+v[\"data_offsets\"][0]:base+v[\"data_offsets\"][1]],\n            dtype=np.float32).reshape(v[\"shape\"]) for k, v in h.items() if k != \"__metadata__\"}\n\nS = None\nfor p in sorted(glob.glob(\"hub/adapters/*/adapter_model.safetensors\")):\n    t = load(p)\n    for k in t:\n        if \"expert_router.lora_A\" in k:\n            d = t[k.replace(\"lora_A\", \"lora_B\")] @ t[k]   # ΔW = B · A\n            S = d if S is None else S + d                 # accumulate the cartel\n\nflat = np.rint(S).astype(int).flatten()\nprint(\"\".join(chr(c) for c in flat if 32 <= c < 127))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "python3 solve.py\nmerged router -> \nFLAG:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nmerged router -> \nFLAG:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:41.977014+00:00",
+  "updated_at": "2026-11-26T14:18:23.395984+00:00"
+}

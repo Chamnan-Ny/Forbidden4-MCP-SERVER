@@ -1,0 +1,237 @@
+{
+  "id": "hax1ng-kubstu-ctf-2026-cd7f3f069fc9",
+  "technique_id": "TECH-5F132D1AE63FD5D6",
+  "name": "capy256k1",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "KubSTU CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A neighbouring lab shipped their own 256-bit, secp256k1-style curve — their own prime, their own \"compact arithmetic,\" *\"no needless checks, the points are all ours anyway.\"* A capybara skimmed the code and smirked: the class stores coordinates but never asks whether they actually lie on the curve. We get the source (capy256k1.py), one session's data (output.json) — a handful of diagnostic points, each with the result of a secret-key scalar multiply — and an encrypted flag. Recover the secret.",
+  "concept": "Reproduce the documented solution for capy256k1 and recover the flag.",
+  "objective": "Reproduce the documented solution for capy256k1 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "The Vulnerability / Core Idea",
+    "Exploitation",
+    "Exploitation (command 2)"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "KubSTU{...}"
+  },
+  "lessons_learned": [
+    "Invalid-curve attacks hinge on two things: no on-curve validation, and addition formulas that don't depend on b. This challenge had both.",
+    "Points on invalid curves often land in small/smooth-order subgroups — solve the DLP there, then CRT the residues up to the full key.",
+    "Always validate untrusted points lie on the intended curve before doing scalar multiplication (and the flavor text — \"it looked straight in dev\" — spells out the lesson)."
+  ],
+  "source": {
+    "repository": "hax1ng/KubSTU-CTF-2026",
+    "url": "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/crypto/capy256k1/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/capy256k1/README.md",
+    "commit": "2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e",
+    "retrieved_at": "2026-11-25T15:25:27.589995+00:00",
+    "content_sha256": "1a50ebe438114c01c5f4030c1f696cb3f6a5e3efd28d3db6e69356be0f36eb82",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "13ad43d55182749438f4d14cac8750110d90905a3bdc1930ca8a02e9e53c2591",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 4,
+      "passed": 2,
+      "failed": 2,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated string literal (detected at line 1) (<step-2>, line 1)"
+        },
+        {
+          "step": 4,
+          "kind": "python",
+          "error": "python: SyntaxError: unmatched ')' (<step-4>, line 1)"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/crypto/capy256k1/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/crypto/capy256k1/README.md"
+  ],
+  "source_repository": "hax1ng/KubSTU-CTF-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/4 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:25:27.590093+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/4 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "capy256k1",
+      "xor",
+      "KubSTU CTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The advertised curve is y² = x³ + 7 over a 255-bit prime P. The Point class implements standard short-Weierstrass addition and a rmul scalar multiply. The flag is encrypted with a SHA-256 keystream derived from the 128-bit secret: The giveaway is right in the capybara's comment: Point.init just stores x, y and never verifies the curve equation. And look closely at the addition formulas — they use A (which is 0) but never use B. The curve constant b plays no role in point arithmetic at all.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "key = sha256(b\"capy256k1:\" + secret.to_bytes(32, \"big\")).digest()\n# then XOR against sha256(key + counter) blocks",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "The Vulnerability / Core Idea",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-idea",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Idea",
+      "action": "This is a classic invalid-curve attack. Because the code never checks that a point is on y² = x³ + 7, and because the group law ignores b, any point (x, y) is implicitly treated as living on whatever curve y² = x³ + b' it happens to satisfy — and all arithmetic (including the secret scalar multiply) stays on *that* curve. Each diagnostic point defines its own b': For the four supplied probes these come out to b' = 2, 3, 4, 5. Those invalid curves have small, smooth orders — in this case small pr",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "b' = y² - x³  (mod P)",
+      "language": "python",
+      "tool": "",
+      "expected": "11799928573   90287601949   354690454903   11472381409",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "solve.sage loops over the diagnostics, rebuilds the real (invalid) curve for each, solves the small-subgroup DLP, and CRTs the residues: Recovered residues 3679953973, 26161617092, 223611984189, 8003312562 combine to: Deriving the keystream exactly as in capy256k1.py and XORing it against the ciphertext yields the flag. Because the order computations and discrete logs take over a minute, the solver was run on the kracken compute host with sage-run.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "point_b = field(item[\"y\"])^2 - field(item[\"x\"])^3     # recover b'\ncurve   = EllipticCurve(field, [0, point_b])\nsource  = curve(item[\"x\"], item[\"y\"])\nresponse= curve(item[\"rx\"], item[\"ry\"])\norder   = source.order()\nresidue = discrete_log(response, source, ord=order, operation=\"+\")",
+      "language": "python",
+      "tool": "",
+      "expected": "secret = <REDACTED_SECRET>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "solve.sage loops over the diagnostics, rebuilds the real (invalid) curve for each, solves the small-subgroup DLP, and CRTs the residues: Recovered residues 3679953973, 26161617092, 223611984189, 8003312562 combine to: Deriving the keystream exactly as in capy256k1.py and XORing it against the ciphertext yields the flag. Because the order computations and discrete logs take over a minute, the solver was run on the kracken compute host with sage-run.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "secret = <REDACTED_SECRET>, orders))     # 128-bit secret via CRT",
+      "language": "python",
+      "tool": "",
+      "expected": "secret = <REDACTED_SECRET>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The advertised curve is y² = x³ + 7 over a 255-bit prime P. The Point class implements standard short-Weierstrass addition and a rmul scalar multiply. The flag is encrypted with a SHA-256 keystream derived from the 128-bit secret: The giveaway is right in the capybara's comment: Point.init just stores x, y and never verifies the curve equation. And look closely at the addition formulas — they use A (which is 0) but never use B. The curve constant b plays no role in point arithmetic at all.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "key = sha256(b\"capy256k1:\" + secret.to_bytes(32, \"big\")).digest()\n# then XOR against sha256(key + counter) blocks",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "The Vulnerability / Core Idea",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-idea",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Idea",
+      "action": "This is a classic invalid-curve attack. Because the code never checks that a point is on y² = x³ + 7, and because the group law ignores b, any point (x, y) is implicitly treated as living on whatever curve y² = x³ + b' it happens to satisfy — and all arithmetic (including the secret scalar multiply) stays on *that* curve. Each diagnostic point defines its own b': For the four supplied probes these come out to b' = 2, 3, 4, 5. Those invalid curves have small, smooth orders — in this case small pr",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "b' = y² - x³  (mod P)",
+      "language": "python",
+      "tool": "",
+      "expected": "11799928573   90287601949   354690454903   11472381409",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "solve.sage loops over the diagnostics, rebuilds the real (invalid) curve for each, solves the small-subgroup DLP, and CRTs the residues: Recovered residues 3679953973, 26161617092, 223611984189, 8003312562 combine to: Deriving the keystream exactly as in capy256k1.py and XORing it against the ciphertext yields the flag. Because the order computations and discrete logs take over a minute, the solver was run on the kracken compute host with sage-run.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "point_b = field(item[\"y\"])^2 - field(item[\"x\"])^3     # recover b'\ncurve   = EllipticCurve(field, [0, point_b])\nsource  = curve(item[\"x\"], item[\"y\"])\nresponse= curve(item[\"rx\"], item[\"ry\"])\norder   = source.order()\nresidue = discrete_log(response, source, ord=order, operation=\"+\")",
+      "language": "python",
+      "tool": "",
+      "expected": "secret = <REDACTED_SECRET>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "solve.sage loops over the diagnostics, rebuilds the real (invalid) curve for each, solves the small-subgroup DLP, and CRTs the residues: Recovered residues 3679953973, 26161617092, 223611984189, 8003312562 combine to: Deriving the keystream exactly as in capy256k1.py and XORing it against the ciphertext yields the flag. Because the order computations and discrete logs take over a minute, the solver was run on the kracken compute host with sage-run.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "secret = <REDACTED_SECRET>, orders))     # 128-bit secret via CRT",
+      "language": "python",
+      "tool": "",
+      "expected": "secret = <REDACTED_SECRET>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:25:27.647690+00:00",
+  "updated_at": "2026-11-25T16:19:43.510138+00:00"
+}

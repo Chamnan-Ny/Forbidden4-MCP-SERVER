@@ -1,0 +1,161 @@
+{
+  "id": "sunshinectf-sunshinectf-2025-public-ee2734c266d5",
+  "technique_id": "TECH-7F90268A69A298B7",
+  "name": "zip",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "obfuscation",
+  "platform": "SunshineCTF 2025 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    ".NET"
+  ],
+  "description": "* Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.",
+  "concept": "* Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.",
+  "objective": "Use the documented zip script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "zip",
+    "reverse_engineering",
+    ".NET"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "SunshineCTF/SunshineCTF-2025-Public",
+    "url": "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/zip.c",
+    "author": "SunshineCTF",
+    "license": "MIT",
+    "path": "RE/Warp/src/w-ebpf/libbpf/src/zip.c",
+    "commit": "2298771a7313a38d5bfbdca94f558b75b9eaf1ac",
+    "retrieved_at": "2026-11-27T10:12:28.036434+00:00",
+    "content_sha256": "ee16fc3e62d69fa96ebd7b65818f0d94b61f28c4ea5023e48b19fbbc440cea7a",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "fae51acfc80d65aff240f975db41d1dad05ec55b8eaef065ee23fd15e6c3db87",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/zip.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/zip.c"
+  ],
+  "source_repository": "SunshineCTF/SunshineCTF-2025-Public",
+  "author": "SunshineCTF",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:12:28.036481+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "zip",
+      "reverse_engineering",
+      ".NET"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "zip",
+      "phase": "exploitation",
+      "title": "zip",
+      "action": "Run the documented zip script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// SPDX-License-Identifier: (LGPL-2.1 OR BSD-2-Clause)\n/*\n * Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.\n */\n\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n#include \"libbpf_internal.h\"\n#include \"zip.h\"\n\n#pragma GCC diagnostic push\n#pragma GCC diagnostic ignored \"-Wpacked\"\n#pragma GCC diagnostic ignored \"-Wattributes\"\n\n/* Specification of ZIP file format can be found here:\n * https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT\n * For a high level overview of the structure of a ZIP file see\n * sections 4.3.1 - 4.3.6.\n *\n * Data structures appearing in ZIP files do not contain any\n * padding and they might be misaligned. To allow us to safely\n * operate on pointers to such structures and their members, we\n * declare the types as packed.\n */\n\n#define END_OF_CD_RECORD_MAGIC 0x06054b50\n\n/* See section 4.3.16 of the spec. */\nstruct end_of_cd_record {\n\t/* Magic value equal to END_OF_CD_RECORD_MAGIC */\n\t__u32 magic;\n\n\t/* Number of the file containing this structure or 0xFFFF if ZIP64 archive.\n\t * Zip archive might span multiple files (disks).\n\t */\n\t__u16 this_disk;\n\n\t/* Number of the file containing the beginning of the central directory or\n\t * 0xFFFF if ZIP64 archive.\n\t */\n\t__u16 cd_disk;\n\n\t/* Number of central directory records on this disk or 0xFFFF if ZIP64\n\t * archive.\n\t */\n\t__u16 cd_records;\n\n\t/* Number of central directory records on all disks or 0xFFFF if ZIP64\n\t * archive.\n\t */\n\t__u16 cd_records_total;\n\n\t/* Size of the central directory record or 0xFFFFFFFF if ZIP64 archive. */\n\t__u32 cd_size;\n\n\t/* Offset of the central directory from the beginning of the archive or\n\t * 0xFFFFFFFF if ZIP64 archive.\n\t */\n\t__u32 cd_offset;\n\n\t/* Length of comment data following end of central directory record. */\n\t__u16 comment_length;\n\n\t/* Up to 64k of arbitrary bytes. */\n\t/* uint8_t comment[comment_length] */\n} __attribute__((packed));\n\n#define CD_FILE_HEADER_MAGIC 0x02014b50\n#define FLAG_ENCRYPTED (1  archive->size || offset > offset + size)\n\t\treturn NULL;\n\n\treturn archive->data + offset;\n}\n\n/* Returns 0 on success, -EINVAL on error and -ENOTSUP if the eocd indicates the\n * archive uses features which are not supported.\n */\nstatic int try_parse_end_of_cd(struct zip_archive *archive, __u32 offset)\n{\n\t__u16 comment_length, cd_records;\n\tstruct end_of_cd_record *eocd;\n\t__u32 cd_offset, cd_size;\n\n\teocd = check_access(archive, offset, sizeof(*eocd));\n\tif (!eocd || eocd->magic != END_OF_CD_RECORD_MAGIC)\n\t\treturn -EINVAL;\n\n\tcomment_length = eocd->comment_length;\n\tif (offset + sizeof(*eocd) + comment_length != archive->size)\n\t\treturn -EINVAL;\n\n\tcd_records = eocd->cd_records;\n\tif (eocd->this_disk != 0 || eocd->cd_disk != 0 || eocd->cd_records_total != cd_records)\n\t\t/* This is a valid eocd, but we only support single-file non-ZIP64 archives. */\n\t\treturn -ENOTSUP;\n\n\tcd_offset = eocd->cd_offset;\n\tcd_size = eocd->cd_size;\n\tif (!check_access(archive, cd_offset, cd_size))\n\t\treturn -EINVAL;\n\n\tarchive->cd_offset = cd_offset;\n\tarchive->cd_records = cd_records;\n\treturn 0;\n}\n\nstatic int find_cd(struct zip_archive *archive)\n{\n\tint64_t limit, offset;\n\tint rc = -EINVAL;\n\n\tif (archive->size size - sizeof(struct end_of_cd_record);\n\tlimit = (int64_t)offset - (1 = 0 && offset > limit && rc != 0; offset--) {\n\t\trc = try_parse_end_of_cd(archive, offset);\n\t\tif (rc == -ENOTSUP)\n\t\t\tbreak;\n\t}\n\treturn rc;\n}\n\nstruct zip_archive *zip_archive_open(const char *path)\n{\n\tstruct zip_archive *archive;\n\tint err, fd;\n\toff_t size;\n\tvoid *data;\n\n\tfd = open(path, O_RDONLY | O_CLOEXEC);\n\tif (fd  UINT32_MAX) {\n\t\tclose(fd);\n\t\treturn ERR_PTR(-EINVAL);\n\t}\n\n\tdata = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);\n\terr = -errno;\n\tclose(fd);\n\n\tif (data == MAP_FAILED)\n\t\treturn ERR_PTR(err);\n\n\tarchive = malloc(sizeof(*archive));\n\tif (!archive) {\n\t\tmunmap(data, size);\n\t\treturn ERR_PTR(-ENOMEM);\n\t}\n\n\tarchive->data = data;\n\tarchive->size = size;\n\n\terr = find_cd(archive);\n\tif (err) {\n\t\tmunmap(data, size);\n\t\tfree(archive);\n\t\treturn ERR_PTR(err);\n\t}\n\n\treturn archive;\n}\n\nvoid zip_archive_close(struct zip_archive *archive)\n{\n\tmunmap(archive->data, archive->size);\n\tfree(archive);\n}\n\nstatic struct local_file_header *local_file_header_at_offset(struct zip_archive *archive,\n\t\t\t\t\t\t\t     __u32 offset)\n{\n\tstruct local_file_header *lfh;\n\n\tlfh = check_access(archive, offset, sizeof(*lfh));\n\tif (!lfh || lfh->magic != LOCAL_FILE_HEADER_MAGIC)\n\t\treturn NULL;\n\n\treturn lfh;\n}\n\nstatic int get_entry_at_offset(struct zip_archive *archive, __u32 offset, struct zip_entry *out)\n{\n\tstruct local_file_header *lfh;\n\t__u32 compressed_size;\n\tconst char *name;\n\tvoid *data;\n\n\tlfh = local_file_header_at_offset(archive, offset);\n\tif (!lfh)\n\t\treturn -EINVAL;\n\n\toffset += sizeof(*lfh);\n\tif ((lfh->flags & FLAG_ENCRYPTED) || (lfh->flags & FLAG_HAS_DATA_DESCRIPTOR))\n\t\treturn -EINVAL;\n\n\tname = check_access(archive, offset, lfh->file_name_length);\n\tif (!name)\n\t\treturn -EINVAL;\n\n\toffset += lfh->file_name_length;\n\tif (!check_access(archive, offset, lfh->extra_field_length))\n\t\treturn -EINVAL;\n\n\toffset += lfh->extra_field_length;\n\tcompressed_size = lfh->compressed_size;\n\tdata = check_access(archive, offset, compressed_size);\n\tif (!data)\n\t\treturn -EINVAL;\n\n\tout->compression = lfh->compression;\n\tout->name_length = lfh->file_name_length;\n\tout->name = name;\n\tout->data = data;\n\tout->data_length = compressed_size;\n\tout->data_offset = offset;\n\n\treturn 0;\n}\n\nint zip_archive_find_entry(struct zip_archive *archive, const char *file_name,\n\t\t\t   struct zip_entry *out)\n{\n\tsize_t file_name_length = strlen(file_name);\n\t__u32 i, offset = archive->cd_offset;\n\n\tfor (i = 0; i cd_records; ++i) {\n\t\t__u16 cdfh_name_length, cdfh_flags;\n\t\tstruct cd_file_header *cdfh;\n\t\tconst char *cdfh_name;\n\n\t\tcdfh = check_access(archive, offset, sizeof(*cdfh));\n\t\tif (!cdfh || cdfh->magic != CD_FILE_HEADER_MAGIC)\n\t\t\treturn -EINVAL;\n\n\t\toffset += sizeof(*cdfh);\n\t\tcdfh_name_length = cdfh->file_name_length;\n\t\tcdfh_name = check_access(archive, offset, cdfh_name_length);\n\t\tif (!cdfh_name)\n\t\t\treturn -EINVAL;\n\n\t\tcdfh_flags = cdfh->flags;\n\t\tif ((cdfh_flags & FLAG_ENCRYPTED) == 0 &&\n\t\t    (cdfh_flags & FLAG_HAS_DATA_DESCRIPTOR) == 0 &&\n\t\t    file_name_length == cdfh_name_length &&\n\t\t    memcmp(file_name, archive->data + offset, file_name_length) == 0) {\n\t\t\treturn get_entry_at_offset(archive, cdfh->offset, out);\n\t\t}\n\n\t\toffset += cdfh_name_length;\n\t\toffset += cdfh->extra_field_length;\n\t\toffset += cdfh->file_comment_length;\n\t}\n\n\treturn -ENOENT;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "zip",
+      "phase": "exploitation",
+      "title": "zip",
+      "action": "Run the documented zip script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// SPDX-License-Identifier: (LGPL-2.1 OR BSD-2-Clause)\n/*\n * Routines for dealing with .zip archives.\n *\n * Copyright (c) Meta Platforms, Inc. and affiliates.\n */\n\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n#include \"libbpf_internal.h\"\n#include \"zip.h\"\n\n#pragma GCC diagnostic push\n#pragma GCC diagnostic ignored \"-Wpacked\"\n#pragma GCC diagnostic ignored \"-Wattributes\"\n\n/* Specification of ZIP file format can be found here:\n * https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT\n * For a high level overview of the structure of a ZIP file see\n * sections 4.3.1 - 4.3.6.\n *\n * Data structures appearing in ZIP files do not contain any\n * padding and they might be misaligned. To allow us to safely\n * operate on pointers to such structures and their members, we\n * declare the types as packed.\n */\n\n#define END_OF_CD_RECORD_MAGIC 0x06054b50\n\n/* See section 4.3.16 of the spec. */\nstruct end_of_cd_record {\n\t/* Magic value equal to END_OF_CD_RECORD_MAGIC */\n\t__u32 magic;\n\n\t/* Number of the file containing this structure or 0xFFFF if ZIP64 archive.\n\t * Zip archive might span multiple files (disks).\n\t */\n\t__u16 this_disk;\n\n\t/* Number of the file containing the beginning of the central directory or\n\t * 0xFFFF if ZIP64 archive.\n\t */\n\t__u16 cd_disk;\n\n\t/* Number of central directory records on this disk or 0xFFFF if ZIP64\n\t * archive.\n\t */\n\t__u16 cd_records;\n\n\t/* Number of central directory records on all disks or 0xFFFF if ZIP64\n\t * archive.\n\t */\n\t__u16 cd_records_total;\n\n\t/* Size of the central directory record or 0xFFFFFFFF if ZIP64 archive. */\n\t__u32 cd_size;\n\n\t/* Offset of the central directory from the beginning of the archive or\n\t * 0xFFFFFFFF if ZIP64 archive.\n\t */\n\t__u32 cd_offset;\n\n\t/* Length of comment data following end of central directory record. */\n\t__u16 comment_length;\n\n\t/* Up to 64k of arbitrary bytes. */\n\t/* uint8_t comment[comment_length] */\n} __attribute__((packed));\n\n#define CD_FILE_HEADER_MAGIC 0x02014b50\n#define FLAG_ENCRYPTED (1  archive->size || offset > offset + size)\n\t\treturn NULL;\n\n\treturn archive->data + offset;\n}\n\n/* Returns 0 on success, -EINVAL on error and -ENOTSUP if the eocd indicates the\n * archive uses features which are not supported.\n */\nstatic int try_parse_end_of_cd(struct zip_archive *archive, __u32 offset)\n{\n\t__u16 comment_length, cd_records;\n\tstruct end_of_cd_record *eocd;\n\t__u32 cd_offset, cd_size;\n\n\teocd = check_access(archive, offset, sizeof(*eocd));\n\tif (!eocd || eocd->magic != END_OF_CD_RECORD_MAGIC)\n\t\treturn -EINVAL;\n\n\tcomment_length = eocd->comment_length;\n\tif (offset + sizeof(*eocd) + comment_length != archive->size)\n\t\treturn -EINVAL;\n\n\tcd_records = eocd->cd_records;\n\tif (eocd->this_disk != 0 || eocd->cd_disk != 0 || eocd->cd_records_total != cd_records)\n\t\t/* This is a valid eocd, but we only support single-file non-ZIP64 archives. */\n\t\treturn -ENOTSUP;\n\n\tcd_offset = eocd->cd_offset;\n\tcd_size = eocd->cd_size;\n\tif (!check_access(archive, cd_offset, cd_size))\n\t\treturn -EINVAL;\n\n\tarchive->cd_offset = cd_offset;\n\tarchive->cd_records = cd_records;\n\treturn 0;\n}\n\nstatic int find_cd(struct zip_archive *archive)\n{\n\tint64_t limit, offset;\n\tint rc = -EINVAL;\n\n\tif (archive->size size - sizeof(struct end_of_cd_record);\n\tlimit = (int64_t)offset - (1 = 0 && offset > limit && rc != 0; offset--) {\n\t\trc = try_parse_end_of_cd(archive, offset);\n\t\tif (rc == -ENOTSUP)\n\t\t\tbreak;\n\t}\n\treturn rc;\n}\n\nstruct zip_archive *zip_archive_open(const char *path)\n{\n\tstruct zip_archive *archive;\n\tint err, fd;\n\toff_t size;\n\tvoid *data;\n\n\tfd = open(path, O_RDONLY | O_CLOEXEC);\n\tif (fd  UINT32_MAX) {\n\t\tclose(fd);\n\t\treturn ERR_PTR(-EINVAL);\n\t}\n\n\tdata = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);\n\terr = -errno;\n\tclose(fd);\n\n\tif (data == MAP_FAILED)\n\t\treturn ERR_PTR(err);\n\n\tarchive = malloc(sizeof(*archive));\n\tif (!archive) {\n\t\tmunmap(data, size);\n\t\treturn ERR_PTR(-ENOMEM);\n\t}\n\n\tarchive->data = data;\n\tarchive->size = size;\n\n\terr = find_cd(archive);\n\tif (err) {\n\t\tmunmap(data, size);\n\t\tfree(archive);\n\t\treturn ERR_PTR(err);\n\t}\n\n\treturn archive;\n}\n\nvoid zip_archive_close(struct zip_archive *archive)\n{\n\tmunmap(archive->data, archive->size);\n\tfree(archive);\n}\n\nstatic struct local_file_header *local_file_header_at_offset(struct zip_archive *archive,\n\t\t\t\t\t\t\t     __u32 offset)\n{\n\tstruct local_file_header *lfh;\n\n\tlfh = check_access(archive, offset, sizeof(*lfh));\n\tif (!lfh || lfh->magic != LOCAL_FILE_HEADER_MAGIC)\n\t\treturn NULL;\n\n\treturn lfh;\n}\n\nstatic int get_entry_at_offset(struct zip_archive *archive, __u32 offset, struct zip_entry *out)\n{\n\tstruct local_file_header *lfh;\n\t__u32 compressed_size;\n\tconst char *name;\n\tvoid *data;\n\n\tlfh = local_file_header_at_offset(archive, offset);\n\tif (!lfh)\n\t\treturn -EINVAL;\n\n\toffset += sizeof(*lfh);\n\tif ((lfh->flags & FLAG_ENCRYPTED) || (lfh->flags & FLAG_HAS_DATA_DESCRIPTOR))\n\t\treturn -EINVAL;\n\n\tname = check_access(archive, offset, lfh->file_name_length);\n\tif (!name)\n\t\treturn -EINVAL;\n\n\toffset += lfh->file_name_length;\n\tif (!check_access(archive, offset, lfh->extra_field_length))\n\t\treturn -EINVAL;\n\n\toffset += lfh->extra_field_length;\n\tcompressed_size = lfh->compressed_size;\n\tdata = check_access(archive, offset, compressed_size);\n\tif (!data)\n\t\treturn -EINVAL;\n\n\tout->compression = lfh->compression;\n\tout->name_length = lfh->file_name_length;\n\tout->name = name;\n\tout->data = data;\n\tout->data_length = compressed_size;\n\tout->data_offset = offset;\n\n\treturn 0;\n}\n\nint zip_archive_find_entry(struct zip_archive *archive, const char *file_name,\n\t\t\t   struct zip_entry *out)\n{\n\tsize_t file_name_length = strlen(file_name);\n\t__u32 i, offset = archive->cd_offset;\n\n\tfor (i = 0; i cd_records; ++i) {\n\t\t__u16 cdfh_name_length, cdfh_flags;\n\t\tstruct cd_file_header *cdfh;\n\t\tconst char *cdfh_name;\n\n\t\tcdfh = check_access(archive, offset, sizeof(*cdfh));\n\t\tif (!cdfh || cdfh->magic != CD_FILE_HEADER_MAGIC)\n\t\t\treturn -EINVAL;\n\n\t\toffset += sizeof(*cdfh);\n\t\tcdfh_name_length = cdfh->file_name_length;\n\t\tcdfh_name = check_access(archive, offset, cdfh_name_length);\n\t\tif (!cdfh_name)\n\t\t\treturn -EINVAL;\n\n\t\tcdfh_flags = cdfh->flags;\n\t\tif ((cdfh_flags & FLAG_ENCRYPTED) == 0 &&\n\t\t    (cdfh_flags & FLAG_HAS_DATA_DESCRIPTOR) == 0 &&\n\t\t    file_name_length == cdfh_name_length &&\n\t\t    memcmp(file_name, archive->data + offset, file_name_length) == 0) {\n\t\t\treturn get_entry_at_offset(archive, cdfh->offset, out);\n\t\t}\n\n\t\toffset += cdfh_name_length;\n\t\toffset += cdfh->extra_field_length;\n\t\toffset += cdfh->file_comment_length;\n\t}\n\n\treturn -ENOENT;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:12:28.894458+00:00",
+  "updated_at": "2026-11-27T10:12:28.894473+00:00"
+}

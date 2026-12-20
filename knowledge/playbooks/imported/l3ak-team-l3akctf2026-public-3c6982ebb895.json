@@ -1,0 +1,153 @@
+{
+  "id": "l3ak-team-l3akctf2026-public-3c6982ebb895",
+  "technique_id": "TECH-2818A468B7FBF71F",
+  "name": "loader",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "L 3 AkCTF 2026 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "loader.c -- load a PRX (PRISM Executable) image into the guest memory.",
+  "concept": "loader.c -- load a PRX (PRISM Executable) image into the guest memory.",
+  "objective": "Use the documented loader script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "loader",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "L3AK-TEAM/L3akCTF2026-public",
+    "url": "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/loader.c",
+    "author": "L3AK-TEAM",
+    "license": "MIT",
+    "path": "rev/omega/src/host/vm/loader.c",
+    "commit": "ef5544013db8fd89ad49bac55544f9c0ad12d755",
+    "retrieved_at": "2026-11-27T06:47:15.849972+00:00",
+    "content_sha256": "dba44ac647d84c0ba4302416dd80b8460016405b75f21bf6e12e8bb8cccd9eed",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "29a7c24dfc0b20413d41edf5ec006849ee778710ad90e895005a0ea5b06e36bd",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/loader.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/loader.c"
+  ],
+  "source_repository": "L3AK-TEAM/L3akCTF2026-public",
+  "author": "L3AK-TEAM",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:47:15.850044+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "loader",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "loader.c -- load a PRX (PRISM Executable) image into the guest memory.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "loader",
+      "phase": "exploitation",
+      "title": "loader",
+      "action": "Run the documented loader script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* loader.c -- load a PRX (PRISM Executable) image into the guest memory. */\n#include \"prismvm.h\"\n#include \n#include \n#include \n\n#define PRX_VERSION 1\n#define PRX_HDR_SIZE 0x30u /* 48-byte header; phdr table starts here    */\n#define PRX_PH_SIZE 0x10u  /* 16 bytes per program header               */\n#define PRX_SPILLOVER 0xFFFFFFFFu /* p_filesz sentinel: map p_offset .. EOF */\n#define PRX_FLAG_HAS_GP 0x01u /* e_flags bit 0: e_gp is valid               */\n\n#define STACK_TOP 0x7ffff000u /* top of the VM-owned stack ($sp)            */\n\nstatic uint32_t rd32(const uint8_t *p) {\n    return (uint32_t)p[0] | ((uint32_t)p[1]  (uint64_t)sz) {\n        // fprintf(stderr, \"program-header table exceeds file\\n\");\n        return -1;\n    }\n\n    uint32_t max_end = 0;\n    for (unsigned i = 0; i  (uint64_t)sz) {\n            // fprintf(stderr, \"segment %u: offset past EOF\\n\", i);\n            return -1;\n        }\n\n        /* Spillover: maps p_offset .. EOF. */\n        uint32_t eff_filesz =\n            (p_filesz == PRX_SPILLOVER) ? (uint32_t)sz - p_offset : p_filesz;\n        if ((uint64_t)p_offset + eff_filesz > (uint64_t)sz) {\n            // fprintf(stderr, \"segment %u: extends past EOF\\n\", i);\n            return -1;\n        }\n\n        /* Copy eff_filesz file bytes, then zero-fill the VA span tail (bss). */\n        mmu_write_block(c, p_vaddr, buf + p_offset, eff_filesz);\n        uint32_t va_span = eff_filesz > p_memsz ? eff_filesz : p_memsz;\n        if (va_span > eff_filesz)\n            mmu_zero(c, p_vaddr + eff_filesz, va_span - eff_filesz);\n\n        if (p_vaddr + va_span > max_end)\n            max_end = p_vaddr + va_span;\n    }\n\n    c->pc = e_entry;\n    c->next_pc = e_entry + 4;\n    if (e_flags & PRX_FLAG_HAS_GP)\n        c->reg[28] = e_gp;\n    c->brk_min = c->brk_cur = (max_end + PAGE_MASK) & ~PAGE_MASK;\n    return 0;\n}\n\n/* Read a PRX from disk and map it (thin wrapper over load_prx_mem). */\nint load_prx(CPU *c, const char *path) {\n    FILE *f = fopen(path, \"rb\");\n    if (!f) {\n        perror(\"open\");\n        return -1;\n    }\n    fseek(f, 0, SEEK_END);\n    long sz = ftell(f);\n    fseek(f, 0, SEEK_SET);\n    if (sz reg[29] = STACK_TOP; /* 16-byte aligned, grows down */\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "loader.c -- load a PRX (PRISM Executable) image into the guest memory.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "loader",
+      "phase": "exploitation",
+      "title": "loader",
+      "action": "Run the documented loader script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* loader.c -- load a PRX (PRISM Executable) image into the guest memory. */\n#include \"prismvm.h\"\n#include \n#include \n#include \n\n#define PRX_VERSION 1\n#define PRX_HDR_SIZE 0x30u /* 48-byte header; phdr table starts here    */\n#define PRX_PH_SIZE 0x10u  /* 16 bytes per program header               */\n#define PRX_SPILLOVER 0xFFFFFFFFu /* p_filesz sentinel: map p_offset .. EOF */\n#define PRX_FLAG_HAS_GP 0x01u /* e_flags bit 0: e_gp is valid               */\n\n#define STACK_TOP 0x7ffff000u /* top of the VM-owned stack ($sp)            */\n\nstatic uint32_t rd32(const uint8_t *p) {\n    return (uint32_t)p[0] | ((uint32_t)p[1]  (uint64_t)sz) {\n        // fprintf(stderr, \"program-header table exceeds file\\n\");\n        return -1;\n    }\n\n    uint32_t max_end = 0;\n    for (unsigned i = 0; i  (uint64_t)sz) {\n            // fprintf(stderr, \"segment %u: offset past EOF\\n\", i);\n            return -1;\n        }\n\n        /* Spillover: maps p_offset .. EOF. */\n        uint32_t eff_filesz =\n            (p_filesz == PRX_SPILLOVER) ? (uint32_t)sz - p_offset : p_filesz;\n        if ((uint64_t)p_offset + eff_filesz > (uint64_t)sz) {\n            // fprintf(stderr, \"segment %u: extends past EOF\\n\", i);\n            return -1;\n        }\n\n        /* Copy eff_filesz file bytes, then zero-fill the VA span tail (bss). */\n        mmu_write_block(c, p_vaddr, buf + p_offset, eff_filesz);\n        uint32_t va_span = eff_filesz > p_memsz ? eff_filesz : p_memsz;\n        if (va_span > eff_filesz)\n            mmu_zero(c, p_vaddr + eff_filesz, va_span - eff_filesz);\n\n        if (p_vaddr + va_span > max_end)\n            max_end = p_vaddr + va_span;\n    }\n\n    c->pc = e_entry;\n    c->next_pc = e_entry + 4;\n    if (e_flags & PRX_FLAG_HAS_GP)\n        c->reg[28] = e_gp;\n    c->brk_min = c->brk_cur = (max_end + PAGE_MASK) & ~PAGE_MASK;\n    return 0;\n}\n\n/* Read a PRX from disk and map it (thin wrapper over load_prx_mem). */\nint load_prx(CPU *c, const char *path) {\n    FILE *f = fopen(path, \"rb\");\n    if (!f) {\n        perror(\"open\");\n        return -1;\n    }\n    fseek(f, 0, SEEK_END);\n    long sz = ftell(f);\n    fseek(f, 0, SEEK_SET);\n    if (sz reg[29] = STACK_TOP; /* 16-byte aligned, grows down */\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:47:17.308160+00:00",
+  "updated_at": "2026-11-27T06:47:17.308185+00:00"
+}

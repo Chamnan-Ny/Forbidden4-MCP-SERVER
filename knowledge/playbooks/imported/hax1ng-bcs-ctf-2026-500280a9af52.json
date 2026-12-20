@@ -1,0 +1,205 @@
+{
+  "id": "hax1ng-bcs-ctf-2026-500280a9af52",
+  "technique_id": "TECH-AB3DD64D183D27BA",
+  "name": "Dead Link",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "rop",
+  "platform": "on zero solves. It's a linked-list \"node collector\" with a classic combination of heap bugs, but the primitives are tiny and have to be stacked carefully to go anywhere.",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https",
+    "docker"
+  ],
+  "technologies": [
+    "Node.js",
+    "Python",
+    "Docker"
+  ],
+  "description": "A collector for the dead internet. Recently patched and declared stable. The auditors found nothing left to fix. Server: nc CHALLENGE_HOST:PORT A 500-point hard that finished the event on zero solves. It's a linked-list \"node collector\" with a classic combination of heap bugs, but the primitives are tiny and have to be stacked carefully to go anywhere.",
+  "concept": "Reproduce the documented solution for Dead Link and recover the flag.",
+  "objective": "Reproduce the documented solution for Dead Link and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis / Recon",
+    "Exploitation",
+    "Flag Retrieval"
+  ],
+  "flag_method": {
+    "method": "The ROP chain fires system(\"cat flag.txt\") and the server prints:",
+    "location": "Flag Retrieval",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "One NUL byte is enough. The off-by-one writes a single zero, which on its own does nothing — but clearing a PREV_INUSE bit plus a forged chunk header turns it into a backward consolidation and a full heap overlap.",
+    "UAF reads are leak gold. The recycle bin handed us tcache/safe-linking internals *and* a main_arena pointer; combined with environ, that's PIE + heap + libc + stack.",
+    "Overlap → arbitrary pointer → stack write. Controlling a live node's next through an overlapping free chunk let us read environ and then write a ROP chain *above* the canary, sidestepping full RELRO and the canary entirely.",
+    "Read the menu, don't assume it. Shuffled option numbers with stable labels are a cheap anti-script trick; parse the labels."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/bcs-ctf-2026",
+    "url": "https://github.com/hax1ng/bcs-ctf-2026/blob/0fa033bed8311d2d33e6f1ba4046f641ceefeefe/pwn/dead-link/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "pwn/dead-link/README.md",
+    "commit": "0fa033bed8311d2d33e6f1ba4046f641ceefeefe",
+    "retrieved_at": "2026-11-25T15:07:51.584315+00:00",
+    "content_sha256": "0d20b63c4e99b8571692cab58ac5f211170f27ae91081c6b4c75df7dea0de07a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "5fb5db9ac533b8aa6a2fe777b97146a8c41142751cf295470f7102df05f5c57a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/bcs-ctf-2026/blob/0fa033bed8311d2d33e6f1ba4046f641ceefeefe/pwn/dead-link/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/bcs-ctf-2026/blob/0fa033bed8311d2d33e6f1ba4046f641ceefeefe/pwn/dead-link/README.md"
+  ],
+  "source_repository": "hax1ng/bcs-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:51.584420+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Dead Link",
+      "rop",
+      "on zero solves. It's a linked-list \"node collector\" with a classic combination of heap bugs, but the primitives are tiny and have to be stacked carefully to go anywhere."
+    ],
+    "services": [
+      "https",
+      "docker"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis-recon",
+      "phase": "recon",
+      "title": "Initial Analysis / Recon",
+      "action": "The download (challenge/) ships the deadlink ELF, a Dockerfile / docker-compose.yml, the xinetd wrapper (ctf.xinetd, start.sh), and the matching loader + libc (ld-2.35.so, libc.so.6 — glibc 2.35, Ubuntu 22.04). The bundled flag.txt is only a placeholder; the real flag lives on the server. checksec is discouraging: a 64-bit PIE binary with a stack canary and full RELRO. So there's no GOT to overwrite and no fixed addresses — we'll need leaks and a return-address hijack that steps around the canar",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "node + 0x00: pointer to next node\nnode + 0x08: requested data size\nnode + 0x10: the data we supply",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The full chain is in solve.py. It auto-detects the shuffled menu, runs locally against challenge/ via ld-2.35.so by default, and talks to the server when HOST/PORT are set (--remote). Steps: 1. Pass the gate and get the PIE base. Solve the XOR token, then subtract the known offset from the leaked dead_filter address. 2. Recover a precise heap address. Create two small nodes, delete both. The first bin entry leaks a heap-page value; the second leaks a safe-linked pointer to the first node. XORing",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "A: a 0x150-byte chunk   (our handle)\nB: a 0x110-byte chunk\nC: a guard chunk\n...\npadding (0x60 bytes)\nret                 # stack alignment\npop rdi; ret\npointer to \"cat flag.txt\"   # already sitting in D's heap data\nsystem\n_exit",
+      "next_step": "Flag Retrieval",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag-retrieval",
+      "phase": "flag_recovery",
+      "title": "Flag Retrieval",
+      "action": "The ROP chain fires system(\"cat flag.txt\") and the server prints:",
+      "purpose": "",
+      "precondition": "",
+      "command": "HOST=CHALLENGE_HOST PORT=PORT python3 solve.py --remote",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis-recon",
+      "phase": "recon",
+      "title": "Initial Analysis / Recon",
+      "action": "The download (challenge/) ships the deadlink ELF, a Dockerfile / docker-compose.yml, the xinetd wrapper (ctf.xinetd, start.sh), and the matching loader + libc (ld-2.35.so, libc.so.6 — glibc 2.35, Ubuntu 22.04). The bundled flag.txt is only a placeholder; the real flag lives on the server. checksec is discouraging: a 64-bit PIE binary with a stack canary and full RELRO. So there's no GOT to overwrite and no fixed addresses — we'll need leaks and a return-address hijack that steps around the canar",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "node + 0x00: pointer to next node\nnode + 0x08: requested data size\nnode + 0x10: the data we supply",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The full chain is in solve.py. It auto-detects the shuffled menu, runs locally against challenge/ via ld-2.35.so by default, and talks to the server when HOST/PORT are set (--remote). Steps: 1. Pass the gate and get the PIE base. Solve the XOR token, then subtract the known offset from the leaked dead_filter address. 2. Recover a precise heap address. Create two small nodes, delete both. The first bin entry leaks a heap-page value; the second leaks a safe-linked pointer to the first node. XORing",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "A: a 0x150-byte chunk   (our handle)\nB: a 0x110-byte chunk\nC: a guard chunk\n...\npadding (0x60 bytes)\nret                 # stack alignment\npop rdi; ret\npointer to \"cat flag.txt\"   # already sitting in D's heap data\nsystem\n_exit",
+      "next_step": "Flag Retrieval",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag-retrieval",
+      "phase": "flag_recovery",
+      "title": "Flag Retrieval",
+      "action": "The ROP chain fires system(\"cat flag.txt\") and the server prints:",
+      "purpose": "",
+      "precondition": "",
+      "command": "HOST=CHALLENGE_HOST PORT=PORT python3 solve.py --remote",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "checksec",
+    "docker"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:51.657147+00:00",
+  "updated_at": "2026-11-26T14:18:20.946106+00:00"
+}

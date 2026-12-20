@@ -1,0 +1,164 @@
+{
+  "id": "acisoru-ctfcup2026-quals-dc35a0f7f03f",
+  "technique_id": "TECH-57C13E6716C426BC",
+  "name": "solve",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Ctfcup 2026 Quals",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)",
+  "concept": "Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)",
+  "objective": "Use the documented solve script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "solve",
+    "reverse_engineering",
+    "Python"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "acisoru/ctfcup2026-quals",
+    "url": "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/reverse/mmm/solve/solve.py",
+    "author": "acisoru",
+    "license": "not stated",
+    "path": "reverse/mmm/solve/solve.py",
+    "commit": "a2b908b6fc9bcf44bf3aa8bad19b1932a167929c",
+    "retrieved_at": "2026-11-26T18:02:11.610694+00:00",
+    "content_sha256": "8d27b3197697745f486ecc5c5638cbce1fdf0501547a6c229ee9ddecc73affec",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "02491e4bf18153ebdcbc1f185ad985b6384758028fca9fb96d2fa44d9280238e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated f-string literal (detected at line 41) (<step-2>, line 41)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/reverse/mmm/solve/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/reverse/mmm/solve/solve.py"
+  ],
+  "source_repository": "acisoru/ctfcup2026-quals",
+  "author": "acisoru",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:02:11.610746+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "solve",
+      "reverse_engineering",
+      "Python"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)\n\"\"\"\nimport hashlib\nimport io\nimport struct\nimport sys\nimport zipfile\nfrom pathlib import Path\n\nimport numpy as np\nfrom elftools.elf.elffile import ELFFile\n\nN = 40\n\ndef read_symbol(elf: ELFFile, name: str, size: int) -> bytes:\n    symtab = elf.get_section_by_name(\".symtab\")\n    (sym,) = symtab.get_symbol_by_name(name)\n    sec = elf.get_section(sym[\"st_shndx\"])\n    off = sym[\"st_value\"] - sec[\"sh_addr\"] + sec[\"sh_offset\"]\n    elf.stream.seek(off)\n    return elf.stream.read(size)\n\ndef main() -> None:\n    if len(sys.argv) > 1:\n        data = Path(sys.argv[1]).read_bytes()\n    else:\n        archive = Path(__file__).parent.parent / \"public\" / \"mmm.zip\"\n        data = zipfile.ZipFile(archive).read(\"mmm\")\n    elf = ELFFile(io.BytesIO(data))\n    raw_matrix = read_symbol(elf, \"_ZL6MATRIX\", N * N * 8)\n    digest = read_symbol(elf, \"_ZL9FLAG_HASH\", 32)\n\n    M = np.array(struct.unpack(f\" 1e-6:\n            continue\n        vec = vecs[:, idx].real\n        vec = vec / vec[0] * ord(\"c\")\n        cand = np.rint(vec).astype(int)\n        if not np.allclose(vec, cand, atol=1e-6) or not all(32 <= c < 127 for c in cand):\n            continue\n        flag = bytes(int(c) for c in cand)\n        if hashlib.sha256(flag).digest() == digest:\n            print(f\"eigenvalue = {vals[idx].real:.0f}\")\n            print(flag.decode())\n            return\n    raise SystemExit(\"no suitable eigenvector found\")\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Solver for MMM.\n\nThe binary checks that the flag bytes form an eigenvector of a 40x40 integer\nmatrix stored in .rodata, then compares SHA-256 of the input with a digest.\nWe pull the matrix out of the ELF by its symbol, take the eigenvector for the\nonly real integer eigenvalue, and scale it so the first byte is 'c'.\n\nusage: solve.py [path/to/mmm]   (defaults to the binary inside public/mmm.zip)\n\"\"\"\nimport hashlib\nimport io\nimport struct\nimport sys\nimport zipfile\nfrom pathlib import Path\n\nimport numpy as np\nfrom elftools.elf.elffile import ELFFile\n\nN = 40\n\ndef read_symbol(elf: ELFFile, name: str, size: int) -> bytes:\n    symtab = elf.get_section_by_name(\".symtab\")\n    (sym,) = symtab.get_symbol_by_name(name)\n    sec = elf.get_section(sym[\"st_shndx\"])\n    off = sym[\"st_value\"] - sec[\"sh_addr\"] + sec[\"sh_offset\"]\n    elf.stream.seek(off)\n    return elf.stream.read(size)\n\ndef main() -> None:\n    if len(sys.argv) > 1:\n        data = Path(sys.argv[1]).read_bytes()\n    else:\n        archive = Path(__file__).parent.parent / \"public\" / \"mmm.zip\"\n        data = zipfile.ZipFile(archive).read(\"mmm\")\n    elf = ELFFile(io.BytesIO(data))\n    raw_matrix = read_symbol(elf, \"_ZL6MATRIX\", N * N * 8)\n    digest = read_symbol(elf, \"_ZL9FLAG_HASH\", 32)\n\n    M = np.array(struct.unpack(f\" 1e-6:\n            continue\n        vec = vecs[:, idx].real\n        vec = vec / vec[0] * ord(\"c\")\n        cand = np.rint(vec).astype(int)\n        if not np.allclose(vec, cand, atol=1e-6) or not all(32 <= c < 127 for c in cand):\n            continue\n        flag = bytes(int(c) for c in cand)\n        if hashlib.sha256(flag).digest() == digest:\n            print(f\"eigenvalue = {vals[idx].real:.0f}\")\n            print(flag.decode())\n            return\n    raise SystemExit(\"no suitable eigenvector found\")\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "numpy"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:02:12.396989+00:00",
+  "updated_at": "2026-11-26T18:02:12.397004+00:00"
+}

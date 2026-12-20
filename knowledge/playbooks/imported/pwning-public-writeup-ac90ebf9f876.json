@@ -1,0 +1,158 @@
+{
+  "id": "pwning-public-writeup-ac90ebf9f876",
+  "technique_id": "TECH-3BEED042668138D7",
+  "name": "Abyss",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Hitcon 2018",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "This is a 3 stage problem with three flags. We are given several x86-64 binaries: hypervisor.elf: A Linux program which starts a VM using the KVM API. kernel.bin: Code for the VM's kernel. Runs in the VM's ring 0. user.elf: Dynamically linked Linux ELF implementing a simple stack based VM (no RELRO). ld.so.2, libc.so.6: ld and libc from Ubuntu 18.04. Each flag requires getting code execution in one of these binaries.",
+  "concept": "This is a 3 stage problem with three flags. We are given several x86-64 binaries: hypervisor.elf: A Linux program which starts a VM using the KVM API. kernel.bin: Code for the VM's kernel. Runs in the VM's ring 0. user.elf: Dynamically linked Linux ELF implementing a simple stack based VM (no RELRO). ld.so.2, libc.so.6: ld and libc from Ubuntu 18.04. Each flag requires getting code execution in one of these binaries.",
+  "objective": "Reproduce the documented solution for Abyss and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "user.elf",
+    "kernel.bin"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/abyss/README.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "hitcon2018/abyss/README.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:08.020261+00:00",
+    "content_sha256": "a12602a156e7bfd3a508fc9ecb58b8d9b7309cb85a6f5283a086c17fa96dd008",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "1efec7d8e03460f08ebce580ea341ef9e1cd1cd79b4def37b5500ca116c31900",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/abyss/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/abyss/README.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:08.020292+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Abyss",
+      "general",
+      "Hitcon 2018"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "user-elf",
+      "phase": "analysis",
+      "title": "user.elf",
+      "action": "This binary implements a simple stack based VM. It reads a 1024 byte program and executes it. The layout of the VM state is: Most operations check that the stack pointer is nonzero (the stack grows up), but do not check whether the stack pointer is negative. There is also a buggy swap operation which will swap stack[stack_ptr - 1] and stack[stack_ptr - 2] without checking that these are in bounds. Storing a constant at stack slot 0 and executing a swap instruction places the constant into the st",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct vm {\n  int stack_ptr;\n  int stack[1024];\n  int program[1024];\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "kernel.bin",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "kernel-bin",
+      "phase": "analysis",
+      "title": "kernel.bin",
+      "action": "The vulnerability is in the write syscall: For no apparent reason, the this call copies the data into a heap buffer. The return value of kmalloc is not checked. If the allocator runs out of memory, it returns NULL and the memcpy writes to the kernel code page at 0x0. To exploit this, exhaust memory by allocating a buffer of size 0x1000000 with mmap. We fill that buffer with shellcode and a trampoline to jump to said shellcode. We then call the write syscall on that buffer, which copies it over t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int sys_write(int fd, const void *buf, size_t count) {\n  ...\n  void* heap_buf = kmalloc(count, 0);\n  qmemcpy(pointer, buf, count);\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "return value of kmalloc is not checked.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "user-elf",
+      "phase": "analysis",
+      "title": "user.elf",
+      "action": "This binary implements a simple stack based VM. It reads a 1024 byte program and executes it. The layout of the VM state is: Most operations check that the stack pointer is nonzero (the stack grows up), but do not check whether the stack pointer is negative. There is also a buggy swap operation which will swap stack[stack_ptr - 1] and stack[stack_ptr - 2] without checking that these are in bounds. Storing a constant at stack slot 0 and executing a swap instruction places the constant into the st",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct vm {\n  int stack_ptr;\n  int stack[1024];\n  int program[1024];\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "kernel.bin",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "kernel-bin",
+      "phase": "analysis",
+      "title": "kernel.bin",
+      "action": "The vulnerability is in the write syscall: For no apparent reason, the this call copies the data into a heap buffer. The return value of kmalloc is not checked. If the allocator runs out of memory, it returns NULL and the memcpy writes to the kernel code page at 0x0. To exploit this, exhaust memory by allocating a buffer of size 0x1000000 with mmap. We fill that buffer with shellcode and a trampoline to jump to said shellcode. We then call the write syscall on that buffer, which copies it over t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int sys_write(int fd, const void *buf, size_t count) {\n  ...\n  void* heap_buf = kmalloc(count, 0);\n  qmemcpy(pointer, buf, count);\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "return value of kmalloc is not checked.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:08.336693+00:00",
+  "updated_at": "2026-11-26T14:19:40.744905+00:00"
+}

@@ -1,0 +1,189 @@
+{
+  "id": "p4-team-ctf-60b65981a50a",
+  "technique_id": "TECH-9CDB96A6C8537AD6",
+  "name": "rsa",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "2016 09 09 Asis Final",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the initial p and q values we can simply perform the same kind of iteration to get the p and q used for encrypting the flag. Since the initial modulus is just 256 bit we can factor it with YAFU to get the in",
+  "concept": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the initial p and q values we can simply perform the same kind of iteration to get the p and q used for encrypting the flag. Since the initial modulus is just 256 bit we can factor it with YAFU to get the in",
+  "objective": "Reproduce the documented solution for rsa and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "RSA (Crypto, 113p)",
+    "RSA (Crypto, 113p) (command 2)",
+    "RSA (Crypto, 113p) (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "p4-team/ctf",
+    "url": "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/rsa/README.md",
+    "author": "p4-team",
+    "license": "not stated",
+    "path": "2016-09-09-asis-final/rsa/README.md",
+    "commit": "d7862e2c995fb04599a71f601d3fdababf52934b",
+    "retrieved_at": "2026-11-26T13:47:20.485958+00:00",
+    "content_sha256": "4ac5ed1da2b01cbf6134ec4231ea9b3b1d5281c866052d93fcd69bd09903869c",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b1bc026c9fcb54bf1fe89a6e15102ba3ca2f613b357631570e4dee6a8df81d38",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/rsa/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/rsa/README.md"
+  ],
+  "source_repository": "p4-team/ctf",
+  "author": "p4-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:47:20.486018+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "rsa",
+      "2016 09 09 Asis Final"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "rsa-crypto-113p",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import gmpy\nfrom Crypto.Util.number import *\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nflag = open('flag', 'r').read() * 30\n\ndef ext_rsa_encrypt(p, q, e, msg):\n    m = bytes_to_long(msg)\n    while True:\n        n = p * q\n        try:\n            phi = (p - 1)*(q - 1)\n            d = gmpy.invert(e, phi)\n            pubkey = RSA.construct((long(n), long(e)))\n            key = PKCS1_v1_5.new(pubkey)\n            enc = key.encrypt(msg).encode('base64')\n            return enc\n        except:\n            p = gmpy.next_prime(p**2 + q**2)\n            q = gmpy.next_prime(2*p*q)\n            e = gmpy.next_prime(e**2)\n\np = getPrime(128)\nq = getPrime(128)\nn = p*q\ne = getPrime(64)\npubkey = RSA.construct((long(n), long(e)))\nf = open('pubkey.pem', 'w')\nf.write(pubkey.exportKey())\ng = open('flag.enc', 'w')\ng.write(ext_rsa_encrypt(p, q, e, flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rsa-crypto-113p-command-2",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p) (command 2)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport codecs\nimport gmpy\nimport math\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nn = 98099407767975360290660227117126057014537157468191654426411230468489043009977\np = 311155972145869391293781528370734636009 # from YAFU\nq = 315274063651866931016337573625089033553\ne = 12405943493775545863\n\ndef long_to_bytes(flag):\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(str):\n    return int(str.encode('hex'), 16)\n\nwith codecs.open(\"./flag.enc\") as flag:\n    data = flag.read()\n    msg = base64.b64decode(data)\n    print('msg', math.log(bytes_to_long(msg), 2))\n    while True:\n        print(\"looping\")\n        try:\n            print('p*q', math.log(long(p), 2)+math.log(long(q), 2))\n            phi = (p - 1) * (q - 1)\n            d = gmpy.invert(e, phi)\n            key = RSA.construct((long(n), long(e), long(d)))\n            algo = PKCS1_v1_5.new(key)\n            decrypted = algo.decrypt(msg, 0x64)\n            print(decrypted)\n            print(p, q, e)\n            print(long_to_bytes(decrypted))\n        except Exception as ex:\n            print(ex)\n            p = gmpy.next_prime(p ** 2 + q ** 2)\n            q = gmpy.next_prime(2 * p * q)\n            e = gmpy.next_prime(e ** 2)\n            n = long(p)*long(q)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rsa-crypto-113p-command-3",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p) (command 3)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import gmpy\nfrom Crypto.Util.number import *\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nflag = open('flag', 'r').read() * 30\n\ndef ext_rsa_encrypt(p, q, e, msg):\n    m = bytes_to_long(msg)\n    while True:\n        n = p * q\n        try:\n            phi = (p - 1)*(q - 1)\n            d = gmpy.invert(e, phi)\n            pubkey = RSA.construct((long(n), long(e)))\n            key = PKCS1_v1_5.new(pubkey)\n            enc = key.encrypt(msg).encode('base64')\n            return enc\n        except:\n            p = gmpy.next_prime(p**2 + q**2)\n            q = gmpy.next_prime(2*p*q)\n            e = gmpy.next_prime(e**2)\n\np = getPrime(128)\nq = getPrime(128)\nn = p*q\ne = getPrime(64)\npubkey = RSA.construct((long(n), long(e)))\nf = open('pubkey.pem', 'w')\nf.write(pubkey.exportKey())\ng = open('flag.enc', 'w')\ng.write(ext_rsa_encrypt(p, q, e, flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "rsa-crypto-113p",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import gmpy\nfrom Crypto.Util.number import *\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nflag = open('flag', 'r').read() * 30\n\ndef ext_rsa_encrypt(p, q, e, msg):\n    m = bytes_to_long(msg)\n    while True:\n        n = p * q\n        try:\n            phi = (p - 1)*(q - 1)\n            d = gmpy.invert(e, phi)\n            pubkey = RSA.construct((long(n), long(e)))\n            key = PKCS1_v1_5.new(pubkey)\n            enc = key.encrypt(msg).encode('base64')\n            return enc\n        except:\n            p = gmpy.next_prime(p**2 + q**2)\n            q = gmpy.next_prime(2*p*q)\n            e = gmpy.next_prime(e**2)\n\np = getPrime(128)\nq = getPrime(128)\nn = p*q\ne = getPrime(64)\npubkey = RSA.construct((long(n), long(e)))\nf = open('pubkey.pem', 'w')\nf.write(pubkey.exportKey())\ng = open('flag.enc', 'w')\ng.write(ext_rsa_encrypt(p, q, e, flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rsa-crypto-113p-command-2",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p) (command 2)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport codecs\nimport gmpy\nimport math\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nn = 98099407767975360290660227117126057014537157468191654426411230468489043009977\np = 311155972145869391293781528370734636009 # from YAFU\nq = 315274063651866931016337573625089033553\ne = 12405943493775545863\n\ndef long_to_bytes(flag):\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(str):\n    return int(str.encode('hex'), 16)\n\nwith codecs.open(\"./flag.enc\") as flag:\n    data = flag.read()\n    msg = base64.b64decode(data)\n    print('msg', math.log(bytes_to_long(msg), 2))\n    while True:\n        print(\"looping\")\n        try:\n            print('p*q', math.log(long(p), 2)+math.log(long(q), 2))\n            phi = (p - 1) * (q - 1)\n            d = gmpy.invert(e, phi)\n            key = RSA.construct((long(n), long(e), long(d)))\n            algo = PKCS1_v1_5.new(key)\n            decrypted = algo.decrypt(msg, 0x64)\n            print(decrypted)\n            print(p, q, e)\n            print(long_to_bytes(decrypted))\n        except Exception as ex:\n            print(ex)\n            p = gmpy.next_prime(p ** 2 + q ** 2)\n            q = gmpy.next_prime(2 * p * q)\n            e = gmpy.next_prime(e ** 2)\n            n = long(p)*long(q)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rsa-crypto-113p-command-3",
+      "phase": "analysis",
+      "title": "RSA (Crypto, 113p) (command 3)",
+      "action": "ENG PL In the task we get source code of encryption routine, a public key and encrypted flag. The source code is quite simple: Initially the algorithm generates a very small 128 bit primes and constructs modulus from them. This is the modulus value from the public key we get. However the algoritm is not using this small value for encryption since the data are too long - it uses gmpy.next_prime() to get bigger prime numbers. The problem is that next_prime is deterministic so if we can get the ini",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import gmpy\nfrom Crypto.Util.number import *\nfrom Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5\n\nflag = open('flag', 'r').read() * 30\n\ndef ext_rsa_encrypt(p, q, e, msg):\n    m = bytes_to_long(msg)\n    while True:\n        n = p * q\n        try:\n            phi = (p - 1)*(q - 1)\n            d = gmpy.invert(e, phi)\n            pubkey = RSA.construct((long(n), long(e)))\n            key = PKCS1_v1_5.new(pubkey)\n            enc = key.encrypt(msg).encode('base64')\n            return enc\n        except:\n            p = gmpy.next_prime(p**2 + q**2)\n            q = gmpy.next_prime(2*p*q)\n            e = gmpy.next_prime(e**2)\n\np = getPrime(128)\nq = getPrime(128)\nn = p*q\ne = getPrime(64)\npubkey = RSA.construct((long(n), long(e)))\nf = open('pubkey.pem', 'w')\nf.write(pubkey.exportKey())\ng = open('flag.enc', 'w')\ng.write(ext_rsa_encrypt(p, q, e, flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:47:20.799993+00:00",
+  "updated_at": "2026-11-26T13:47:20.800012+00:00"
+}

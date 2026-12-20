@@ -1,0 +1,151 @@
+{
+  "id": "sunshinectf-sunshinectf-2025-public-a546ea9ee60c",
+  "technique_id": "TECH-8A18020C83F24D84",
+  "name": "nlattr",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "SunshineCTF 2025 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "* NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf",
+  "concept": "* NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf",
+  "objective": "Use the documented nlattr script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "nlattr",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "SunshineCTF/SunshineCTF-2025-Public",
+    "url": "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/nlattr.c",
+    "author": "SunshineCTF",
+    "license": "MIT",
+    "path": "RE/Warp/src/w-ebpf/libbpf/src/nlattr.c",
+    "commit": "2298771a7313a38d5bfbdca94f558b75b9eaf1ac",
+    "retrieved_at": "2026-11-27T10:12:23.965677+00:00",
+    "content_sha256": "c5746eff02e7207ae7cb1a57bed72a6999524a6613253fa289f7b0eda8376d15",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "eacbdf94f4fea39653a96356edc7b899ae0d6845a49126caf664a4701385c075",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/nlattr.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/libbpf/src/nlattr.c"
+  ],
+  "source_repository": "SunshineCTF/SunshineCTF-2025-Public",
+  "author": "SunshineCTF",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:12:23.965715+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "nlattr",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "nlattr",
+      "phase": "exploitation",
+      "title": "nlattr",
+      "action": "Run the documented nlattr script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// SPDX-License-Identifier: (LGPL-2.1 OR BSD-2-Clause)\n\n/*\n * NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf \n */\n\n#include \n#include \n#include \n#include \n#include \"nlattr.h\"\n#include \"libbpf_internal.h\"\n\nstatic uint16_t nla_attr_minlen[LIBBPF_NLA_TYPE_MAX+1] = {\n\t[LIBBPF_NLA_U8]\t\t= sizeof(uint8_t),\n\t[LIBBPF_NLA_U16]\t= sizeof(uint16_t),\n\t[LIBBPF_NLA_U32]\t= sizeof(uint32_t),\n\t[LIBBPF_NLA_U64]\t= sizeof(uint64_t),\n\t[LIBBPF_NLA_STRING]\t= 1,\n\t[LIBBPF_NLA_FLAG]\t= 0,\n};\n\nstatic struct nlattr *nla_next(const struct nlattr *nla, int *remaining)\n{\n\tint totlen = NLA_ALIGN(nla->nla_len);\n\n\t*remaining -= totlen;\n\treturn (struct nlattr *)((void *)nla + totlen);\n}\n\nstatic int nla_ok(const struct nlattr *nla, int remaining)\n{\n\treturn remaining >= (int)sizeof(*nla) &&\n\t       nla->nla_len >= sizeof(*nla) &&\n\t       nla->nla_len nla_type & NLA_TYPE_MASK;\n}\n\nstatic int validate_nla(struct nlattr *nla, int maxtype,\n\t\t\tstruct libbpf_nla_policy *policy)\n{\n\tstruct libbpf_nla_policy *pt;\n\tunsigned int minlen = 0;\n\tint type = nla_type(nla);\n\n\tif (type  maxtype)\n\t\treturn 0;\n\n\tpt = &policy[type];\n\n\tif (pt->type > LIBBPF_NLA_TYPE_MAX)\n\t\treturn 0;\n\n\tif (pt->minlen)\n\t\tminlen = pt->minlen;\n\telse if (pt->type != LIBBPF_NLA_UNSPEC)\n\t\tminlen = nla_attr_minlen[pt->type];\n\n\tif (libbpf_nla_len(nla) maxlen && libbpf_nla_len(nla) > pt->maxlen)\n\t\treturn -EINVAL;\n\n\tif (pt->type == LIBBPF_NLA_STRING) {\n\t\tchar *data = libbpf_nla_data(nla);\n\n\t\tif (data[libbpf_nla_len(nla) - 1] != '\\0')\n\t\t\treturn -EINVAL;\n\t}\n\n\treturn 0;\n}\n\nstatic inline int nlmsg_len(const struct nlmsghdr *nlh)\n{\n\treturn nlh->nlmsg_len - NLMSG_HDRLEN;\n}\n\n/**\n * Create attribute index based on a stream of attributes.\n * @arg tb\t\tIndex array to be filled (maxtype+1 elements).\n * @arg maxtype\t\tMaximum attribute type expected and accepted.\n * @arg head\t\tHead of attribute stream.\n * @arg len\t\tLength of attribute stream.\n * @arg policy\t\tAttribute validation policy.\n *\n * Iterates over the stream of attributes and stores a pointer to each\n * attribute in the index array using the attribute type as index to\n * the array. Attribute with a type greater than the maximum type\n * specified will be silently ignored in order to maintain backwards\n * compatibility. If \\a policy is not NULL, the attribute will be\n * validated using the specified policy.\n *\n * @see nla_validate\n * @return 0 on success or a negative error code.\n */\nint libbpf_nla_parse(struct nlattr *tb[], int maxtype, struct nlattr *head,\n\t\t     int len, struct libbpf_nla_policy *policy)\n{\n\tstruct nlattr *nla;\n\tint rem, err;\n\n\tmemset(tb, 0, sizeof(struct nlattr *) * (maxtype + 1));\n\n\tlibbpf_nla_for_each_attr(nla, head, len, rem) {\n\t\tint type = nla_type(nla);\n\n\t\tif (type > maxtype)\n\t\t\tcontinue;\n\n\t\tif (policy) {\n\t\t\terr = validate_nla(nla, maxtype, policy);\n\t\t\tif (err nlmsg_flags & NLM_F_ACK_TLVS))\n\t\treturn 0;\n\n\terr = (struct nlmsgerr *)NLMSG_DATA(nlh);\n\thlen = sizeof(*err);\n\n\t/* if NLM_F_CAPPED is set then the inner err msg was capped */\n\tif (!(nlh->nlmsg_flags & NLM_F_CAPPED))\n\t\thlen += nlmsg_len(&err->msg);\n\n\tattr = (struct nlattr *) ((void *) err + hlen);\n\talen = (void *)nlh + nlh->nlmsg_len - (void *)attr;\n\n\tif (libbpf_nla_parse(tb, NLMSGERR_ATTR_MAX, attr, alen,\n\t\t\t     extack_policy) != 0) {\n\t\tpr_warn(\"Failed to parse extended error attributes\\n\");\n\t\treturn 0;\n\t}\n\n\tif (tb[NLMSGERR_ATTR_MSG])\n\t\terrmsg = (char *) libbpf_nla_data(tb[NLMSGERR_ATTR_MSG]);\n\n\tpr_warn(\"Kernel error message: %s\\n\", errmsg);\n\n\treturn 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "nlattr",
+      "phase": "exploitation",
+      "title": "nlattr",
+      "action": "Run the documented nlattr script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// SPDX-License-Identifier: (LGPL-2.1 OR BSD-2-Clause)\n\n/*\n * NETLINK      Netlink attributes\n *\n * Copyright (c) 2003-2013 Thomas Graf \n */\n\n#include \n#include \n#include \n#include \n#include \"nlattr.h\"\n#include \"libbpf_internal.h\"\n\nstatic uint16_t nla_attr_minlen[LIBBPF_NLA_TYPE_MAX+1] = {\n\t[LIBBPF_NLA_U8]\t\t= sizeof(uint8_t),\n\t[LIBBPF_NLA_U16]\t= sizeof(uint16_t),\n\t[LIBBPF_NLA_U32]\t= sizeof(uint32_t),\n\t[LIBBPF_NLA_U64]\t= sizeof(uint64_t),\n\t[LIBBPF_NLA_STRING]\t= 1,\n\t[LIBBPF_NLA_FLAG]\t= 0,\n};\n\nstatic struct nlattr *nla_next(const struct nlattr *nla, int *remaining)\n{\n\tint totlen = NLA_ALIGN(nla->nla_len);\n\n\t*remaining -= totlen;\n\treturn (struct nlattr *)((void *)nla + totlen);\n}\n\nstatic int nla_ok(const struct nlattr *nla, int remaining)\n{\n\treturn remaining >= (int)sizeof(*nla) &&\n\t       nla->nla_len >= sizeof(*nla) &&\n\t       nla->nla_len nla_type & NLA_TYPE_MASK;\n}\n\nstatic int validate_nla(struct nlattr *nla, int maxtype,\n\t\t\tstruct libbpf_nla_policy *policy)\n{\n\tstruct libbpf_nla_policy *pt;\n\tunsigned int minlen = 0;\n\tint type = nla_type(nla);\n\n\tif (type  maxtype)\n\t\treturn 0;\n\n\tpt = &policy[type];\n\n\tif (pt->type > LIBBPF_NLA_TYPE_MAX)\n\t\treturn 0;\n\n\tif (pt->minlen)\n\t\tminlen = pt->minlen;\n\telse if (pt->type != LIBBPF_NLA_UNSPEC)\n\t\tminlen = nla_attr_minlen[pt->type];\n\n\tif (libbpf_nla_len(nla) maxlen && libbpf_nla_len(nla) > pt->maxlen)\n\t\treturn -EINVAL;\n\n\tif (pt->type == LIBBPF_NLA_STRING) {\n\t\tchar *data = libbpf_nla_data(nla);\n\n\t\tif (data[libbpf_nla_len(nla) - 1] != '\\0')\n\t\t\treturn -EINVAL;\n\t}\n\n\treturn 0;\n}\n\nstatic inline int nlmsg_len(const struct nlmsghdr *nlh)\n{\n\treturn nlh->nlmsg_len - NLMSG_HDRLEN;\n}\n\n/**\n * Create attribute index based on a stream of attributes.\n * @arg tb\t\tIndex array to be filled (maxtype+1 elements).\n * @arg maxtype\t\tMaximum attribute type expected and accepted.\n * @arg head\t\tHead of attribute stream.\n * @arg len\t\tLength of attribute stream.\n * @arg policy\t\tAttribute validation policy.\n *\n * Iterates over the stream of attributes and stores a pointer to each\n * attribute in the index array using the attribute type as index to\n * the array. Attribute with a type greater than the maximum type\n * specified will be silently ignored in order to maintain backwards\n * compatibility. If \\a policy is not NULL, the attribute will be\n * validated using the specified policy.\n *\n * @see nla_validate\n * @return 0 on success or a negative error code.\n */\nint libbpf_nla_parse(struct nlattr *tb[], int maxtype, struct nlattr *head,\n\t\t     int len, struct libbpf_nla_policy *policy)\n{\n\tstruct nlattr *nla;\n\tint rem, err;\n\n\tmemset(tb, 0, sizeof(struct nlattr *) * (maxtype + 1));\n\n\tlibbpf_nla_for_each_attr(nla, head, len, rem) {\n\t\tint type = nla_type(nla);\n\n\t\tif (type > maxtype)\n\t\t\tcontinue;\n\n\t\tif (policy) {\n\t\t\terr = validate_nla(nla, maxtype, policy);\n\t\t\tif (err nlmsg_flags & NLM_F_ACK_TLVS))\n\t\treturn 0;\n\n\terr = (struct nlmsgerr *)NLMSG_DATA(nlh);\n\thlen = sizeof(*err);\n\n\t/* if NLM_F_CAPPED is set then the inner err msg was capped */\n\tif (!(nlh->nlmsg_flags & NLM_F_CAPPED))\n\t\thlen += nlmsg_len(&err->msg);\n\n\tattr = (struct nlattr *) ((void *) err + hlen);\n\talen = (void *)nlh + nlh->nlmsg_len - (void *)attr;\n\n\tif (libbpf_nla_parse(tb, NLMSGERR_ATTR_MAX, attr, alen,\n\t\t\t     extack_policy) != 0) {\n\t\tpr_warn(\"Failed to parse extended error attributes\\n\");\n\t\treturn 0;\n\t}\n\n\tif (tb[NLMSGERR_ATTR_MSG])\n\t\terrmsg = (char *) libbpf_nla_data(tb[NLMSGERR_ATTR_MSG]);\n\n\tpr_warn(\"Kernel error message: %s\\n\", errmsg);\n\n\treturn 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:12:24.858338+00:00",
+  "updated_at": "2026-11-27T10:12:24.858351+00:00"
+}

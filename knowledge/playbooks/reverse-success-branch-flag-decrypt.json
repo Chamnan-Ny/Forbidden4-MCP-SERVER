@@ -1,0 +1,384 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "reverse-success-branch-flag-decrypt",
+  "technique_id": "TECH-9867650672ED2D48",
+  "name": "Success-branch flag decryption in game/threshold binaries",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "game_logic",
+  "platform": "Generic ELF game/crackme binary",
+  "difficulty": "medium",
+  "os": "linux",
+  "services": [],
+  "technologies": [],
+  "description": "A game or scoring binary only prints/decrypts the flag in a success branch guarded by a purse/score threshold. Instead of playing or predicting the game RNG, locate the success branch, extract the rodata arrays it uses, and emulate its XOR/decrypt loop offline; optionally verify by jumping to the branch under GDB.",
+  "concept": "Recover a flag from an unreachable-by-normal-play success branch by static emulation or debugger control flow.",
+  "objective": "Recover the exact flag from a threshold-gated success branch without satisfying the game logic.",
+  "prerequisites": [
+    "ELF binary with symbols or clear disassembly"
+  ],
+  "indicators": [
+    "game or scoring loop with a purse/score threshold",
+    "flag printed only after a win condition",
+    "success branch decrypts bytes from .rodata arrays",
+    "XOR loop with a rolling byte counter and an index modulo a short key"
+  ],
+  "flag_method": {
+    "method": "Extract the success branch's ciphertext/key arrays and emulate the XOR loop, or jump to the branch under GDB.",
+    "location": "rodata arrays referenced by the success branch",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "A time-seeded RNG is irrelevant when the flag-print branch can be reached directly.",
+    "Map non-PIE virtual addresses to file offsets (vaddr - segment base) before slicing rodata.",
+    "The modulo in the decrypt loop often equals the length of the short key string.",
+    "Verify the offline decode by setting RIP to the success branch after the stack frame is initialized."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on the AICA Khla-Khlok ELF: the success branch at 0x4016e4 decrypts 52 bytes with a 17-byte key and a 7*i counter; offline decode and a GDB jump to the branch produced the same flag. Live flag intentionally not stored.",
+    "evidence": "Success branch cmp rbp,0xf423f / jg; ciphertext at .rodata 0x402960 (52 bytes); key at 0x402920 (17 bytes); decoder and GDB run match.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-04T05:07:34.610039+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on the AICA Khla-Khlok ELF: the success branch at 0x4016e4 decrypts 52 bytes with a 17-byte key and a 7*i counter; offline decode and a GDB jump to the branch produced the same flag. Live flag intentionally not stored. Success branch cmp rbp,0xf423f / jg; ciphertext at .rodata 0x402960 (52 bytes); key at 0x402920 (17 bytes); decoder and GDB run match.",
+  "when": {
+    "signals": [
+      "game logic",
+      "win condition",
+      "purse threshold",
+      "success branch",
+      "rodata xor"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage the binary and locate the game loop",
+      "action": "Identify the binary type, symbols, threshold comparisons, and the branch that prints the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {binary} && checksec --file={binary} && nm -C {binary} | head -80 && objdump -d -M intel {binary} > disasm.txt",
+      "commands": [
+        {
+          "shell": "file {binary} && checksec --file={binary} && nm -C {binary} | head -80 && objdump -d -M intel {binary} > disasm.txt",
+          "description": "",
+          "expected": "Non-stripped symbols and a comparison against a score/purse threshold followed by a jump to a flag-print branch."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Non-stripped symbols and a comparison against a score/purse threshold followed by a jump to a flag-print branch.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings/xrefs to the red-envelope or success message if symbols are stripped.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "locate-success",
+      "order": 2,
+      "phase": "reverse",
+      "title": "Locate the success branch and its decrypt loop",
+      "action": "Find the threshold comparison and the basic block that builds or prints the flag. Note the addresses of the ciphertext array, key array, loop count, XOR operands, and counter increment.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel {binary} | sed -n '/<main>:/,/^$/p'",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel {binary} | sed -n '/<main>:/,/^$/p'",
+          "description": "",
+          "expected": "A branch such as cmp purse, THRESHOLD; jg success, and a loop reading two rodata arrays."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A branch such as cmp purse, THRESHOLD; jg success, and a loop reading two rodata arrays.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set a breakpoint on puts/printf and walk back to the caller.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-arrays",
+      "order": 3,
+      "phase": "reverse",
+      "title": "Extract the rodata arrays",
+      "action": "Parse the ELF program headers to map virtual addresses to file offsets, then slice the ciphertext and key arrays.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import struct\nfrom pathlib import Path\nd=Path('{binary}').read_bytes()\ne_phoff=struct.unpack_from('<Q',d,0x20)[0]; e_phentsize=struct.unpack_from('<H',d,0x36)[0]; e_phnum=struct.unpack_from('<H',d,0x38)[0]\nsegs=[]\nfor i in range(e_phnum):\n    o=e_phoff+i*e_phentsize\n    t,fl,off,va,pa,fs,ms,al=struct.unpack_from('<IIQQQQQQ',d,o)\n    if t==1: segs.append((va,off,fs))\ndef readv(addr,n):\n    for va,off,fs in segs:\n        if va<=addr<va+fs: return d[off+addr-va:off+addr-va+n]\n    raise ValueError('unmapped address')\ncipher=readv({array1_addr},{array1_len})\nkey=readv({array2_addr},{array2_len})\nprint(len(cipher),len(key))",
+      "language": "python",
+      "tool": "",
+      "expected": "The ciphertext and key byte arrays are read successfully.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "For PIE binaries subtract the load base; for stripped binaries locate the arrays by their rodata offsets from the disassembly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "emulate",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Emulate the success-branch decryption",
+      "action": "Reproduce the exact XOR/counter loop from the disassembly. A common pattern is cipher[i] XOR key[i % len(key)] XOR (step*i & 0xff).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "out=bytes(cipher[i] ^ key[i % len(key)] ^ (({step}*i) & 0xff) for i in range(len(cipher)))\nprint(out.decode('utf-8','replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable PREFIX{...} flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the counter without masking, reverse the key, or include the loop's initial counter value.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify by jumping to the success branch",
+      "action": "After the program's stack frame is initialized, set RIP to the success branch and continue; the binary should print the same flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf 'tester\\n' > input.txt && gdb -q -batch -ex 'b *{loop_addr}' -ex 'run < input.txt' -ex 'set $rip={success_addr}' -ex 'continue' --args {binary}",
+      "commands": [
+        {
+          "shell": "printf 'tester\\n' > input.txt && gdb -q -batch -ex 'b *{loop_addr}' -ex 'run < input.txt' -ex 'set $rip={success_addr}' -ex 'continue' --args {binary}",
+          "description": "",
+          "expected": "The program prints the same flag as the offline decoder."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The program prints the same flag as the offline decoder.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch a copy of the binary to invert the threshold comparison instead of using GDB.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage the binary and locate the game loop",
+      "action": "Identify the binary type, symbols, threshold comparisons, and the branch that prints the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {binary} && checksec --file={binary} && nm -C {binary} | head -80 && objdump -d -M intel {binary} > disasm.txt",
+      "commands": [
+        {
+          "shell": "file {binary} && checksec --file={binary} && nm -C {binary} | head -80 && objdump -d -M intel {binary} > disasm.txt",
+          "description": "",
+          "expected": "Non-stripped symbols and a comparison against a score/purse threshold followed by a jump to a flag-print branch."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Non-stripped symbols and a comparison against a score/purse threshold followed by a jump to a flag-print branch.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings/xrefs to the red-envelope or success message if symbols are stripped.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "locate-success",
+      "order": 2,
+      "phase": "reverse",
+      "title": "Locate the success branch and its decrypt loop",
+      "action": "Find the threshold comparison and the basic block that builds or prints the flag. Note the addresses of the ciphertext array, key array, loop count, XOR operands, and counter increment.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel {binary} | sed -n '/<main>:/,/^$/p'",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel {binary} | sed -n '/<main>:/,/^$/p'",
+          "description": "",
+          "expected": "A branch such as cmp purse, THRESHOLD; jg success, and a loop reading two rodata arrays."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A branch such as cmp purse, THRESHOLD; jg success, and a loop reading two rodata arrays.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set a breakpoint on puts/printf and walk back to the caller.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-arrays",
+      "order": 3,
+      "phase": "reverse",
+      "title": "Extract the rodata arrays",
+      "action": "Parse the ELF program headers to map virtual addresses to file offsets, then slice the ciphertext and key arrays.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import struct\nfrom pathlib import Path\nd=Path('{binary}').read_bytes()\ne_phoff=struct.unpack_from('<Q',d,0x20)[0]; e_phentsize=struct.unpack_from('<H',d,0x36)[0]; e_phnum=struct.unpack_from('<H',d,0x38)[0]\nsegs=[]\nfor i in range(e_phnum):\n    o=e_phoff+i*e_phentsize\n    t,fl,off,va,pa,fs,ms,al=struct.unpack_from('<IIQQQQQQ',d,o)\n    if t==1: segs.append((va,off,fs))\ndef readv(addr,n):\n    for va,off,fs in segs:\n        if va<=addr<va+fs: return d[off+addr-va:off+addr-va+n]\n    raise ValueError('unmapped address')\ncipher=readv({array1_addr},{array1_len})\nkey=readv({array2_addr},{array2_len})\nprint(len(cipher),len(key))",
+      "language": "python",
+      "tool": "",
+      "expected": "The ciphertext and key byte arrays are read successfully.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "For PIE binaries subtract the load base; for stripped binaries locate the arrays by their rodata offsets from the disassembly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "emulate",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Emulate the success-branch decryption",
+      "action": "Reproduce the exact XOR/counter loop from the disassembly. A common pattern is cipher[i] XOR key[i % len(key)] XOR (step*i & 0xff).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "out=bytes(cipher[i] ^ key[i % len(key)] ^ (({step}*i) & 0xff) for i in range(len(cipher)))\nprint(out.decode('utf-8','replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable PREFIX{...} flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the counter without masking, reverse the key, or include the loop's initial counter value.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify by jumping to the success branch",
+      "action": "After the program's stack frame is initialized, set RIP to the success branch and continue; the binary should print the same flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf 'tester\\n' > input.txt && gdb -q -batch -ex 'b *{loop_addr}' -ex 'run < input.txt' -ex 'set $rip={success_addr}' -ex 'continue' --args {binary}",
+      "commands": [
+        {
+          "shell": "printf 'tester\\n' > input.txt && gdb -q -batch -ex 'b *{loop_addr}' -ex 'run < input.txt' -ex 'set $rip={success_addr}' -ex 'continue' --args {binary}",
+          "description": "",
+          "expected": "The program prints the same flag as the offline decoder."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The program prints the same flag as the offline decoder.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch a copy of the binary to invert the threshold comparison instead of using GDB.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "objdump",
+    "gdb",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-04T05:07:34.612568+00:00",
+  "updated_at": "2026-12-04T05:07:42.732379+00:00"
+}

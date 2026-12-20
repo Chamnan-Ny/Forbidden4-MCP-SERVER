@@ -1,0 +1,170 @@
+{
+  "id": "heroctf-heroctf-v6-d1a9b429f643",
+  "technique_id": "TECH-006C115E89A1DB25",
+  "name": "Halloween",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "HeroCTF V 6",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Boo! Do you believe in ghosts ? I sure don't. Host : nc crypto.heroctf.fr 9001 Format : <REDACTED_FLAG> Author : Alol",
+  "concept": "Boo! Do you believe in ghosts ? I sure don't. Host : nc crypto.heroctf.fr 9001 Format : <REDACTED_FLAG> Author : Alol",
+  "objective": "Reproduce the documented solution for Halloween and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Write up",
+    "Write up (command 2)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "Hero{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "HeroCTF/HeroCTF_v6",
+    "url": "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Halloween/README.md",
+    "author": "HeroCTF",
+    "license": "not stated",
+    "path": "Crypto/Halloween/README.md",
+    "commit": "2908eb81a8677da569a6a6b0007de8afcda3de20",
+    "retrieved_at": "2026-11-26T15:57:24.039440+00:00",
+    "content_sha256": "5b5bd5c474aaae5475bff927a8131c2c47c5eedfb1009a745283326cdddef3aa",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "2aca78b3c1d00da5188e83a5b1d8a9dcc5083f8e3a4c4817f6e373345ffd871d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: IndentationError: unexpected indent (<step-1>, line 2)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Halloween/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Halloween/README.md"
+  ],
+  "source_repository": "HeroCTF/HeroCTF_v6",
+  "author": "HeroCTF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:57:24.039461+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Halloween",
+      "xor",
+      "HeroCTF V 6"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The challenge prints the encrypted flag before repeatedly encrypting user-submitted data. On the surface this is not vulnerable code, the key and nonce are generated properly meaning that the keystream should be 2\\*\\*68 bytes long before the counter wraps around and the keystream repeats. We need to dig deeper. Looking into the source code we find this function that, supposedly, increments the counter. The screenshot below taken from one of the tickets I handled illustrates clearly what's wrong.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# https://github.com/drobotun/gostcrypto/blob/master/gostcrypto/gostcipher/gost_34_13_2015.py#L841C5-L841C8\n    def _inc_ctr(self, ctr: bytearray) -> bytearray:\n        internal = 0\n        bit = bytearray(self.block_size)\n        bit[self.block_size - 1] = 0x01\n        for i in range(self.block_size):\n            internal = ctr[i] + bit[i] + (internal << 8)\n            ctr[i] = internal & 0xff\n        return ctr",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "write-up-command-2",
+      "phase": "analysis",
+      "title": "Write up (command 2)",
+      "action": "The challenge prints the encrypted flag before repeatedly encrypting user-submitted data. On the surface this is not vulnerable code, the key and nonce are generated properly meaning that the keystream should be 2\\*\\*68 bytes long before the counter wraps around and the keystream repeats. We need to dig deeper. Looking into the source code we find this function that, supposedly, increments the counter. The screenshot below taken from one of the tickets I handled illustrates clearly what's wrong.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\n\nBS = 16\n# io = process([\"python3\", \"chall.py\"])\nio = remote(\"crypto.heroctf.fr\", 9001)\n\nio.recvuntil(b\"It's almost Halloween, time to get sp00\")\nflag = bytes.fromhex(io.recvuntil(b\"00ky\")[:-4].decode())\nio.recvline()\n\nio.sendline(b\"00\" * BS * 256)\nkeystream = bytes.fromhex(io.recvlineS())\n\nprint(xor(flag, keystream[-(1 + len(flag) // BS) * BS :])[: len(flag)])",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The challenge prints the encrypted flag before repeatedly encrypting user-submitted data. On the surface this is not vulnerable code, the key and nonce are generated properly meaning that the keystream should be 2\\*\\*68 bytes long before the counter wraps around and the keystream repeats. We need to dig deeper. Looking into the source code we find this function that, supposedly, increments the counter. The screenshot below taken from one of the tickets I handled illustrates clearly what's wrong.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# https://github.com/drobotun/gostcrypto/blob/master/gostcrypto/gostcipher/gost_34_13_2015.py#L841C5-L841C8\n    def _inc_ctr(self, ctr: bytearray) -> bytearray:\n        internal = 0\n        bit = bytearray(self.block_size)\n        bit[self.block_size - 1] = 0x01\n        for i in range(self.block_size):\n            internal = ctr[i] + bit[i] + (internal << 8)\n            ctr[i] = internal & 0xff\n        return ctr",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "write-up-command-2",
+      "phase": "analysis",
+      "title": "Write up (command 2)",
+      "action": "The challenge prints the encrypted flag before repeatedly encrypting user-submitted data. On the surface this is not vulnerable code, the key and nonce are generated properly meaning that the keystream should be 2\\*\\*68 bytes long before the counter wraps around and the keystream repeats. We need to dig deeper. Looking into the source code we find this function that, supposedly, increments the counter. The screenshot below taken from one of the tickets I handled illustrates clearly what's wrong.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\n\nBS = 16\n# io = process([\"python3\", \"chall.py\"])\nio = remote(\"crypto.heroctf.fr\", 9001)\n\nio.recvuntil(b\"It's almost Halloween, time to get sp00\")\nflag = bytes.fromhex(io.recvuntil(b\"00ky\")[:-4].decode())\nio.recvline()\n\nio.sendline(b\"00\" * BS * 256)\nkeystream = bytes.fromhex(io.recvlineS())\n\nprint(xor(flag, keystream[-(1 + len(flag) // BS) * BS :])[: len(flag)])",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "pwntools",
+    "dig"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:57:24.678252+00:00",
+  "updated_at": "2026-11-26T15:57:24.678278+00:00"
+}

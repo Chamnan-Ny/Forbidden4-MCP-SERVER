@@ -1,0 +1,187 @@
+{
+  "id": "crypto-tech-0ctf-2021-finals-ezmat-sparse-matrix-recovery-over-gf-71-72b2db36",
+  "technique_id": "TECH-55A0BA06FEC78BD6",
+  "name": "0CTF 2021 Finals — ezMat (sparse matrix recovery over GF(71))",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "0CTF/TCTF 2021 Finals",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Finite fields",
+    "Linear algebra",
+    "Matrix recovery"
+  ],
+  "description": "ezMat hides a sparse flag matrix A in E=U(A+R) over GF(71), with U upper triangular. The known zero pattern of A means many columns of E are directly linear combinations of U and R. Solving those systems row by row recovers U, then A; a small ambiguous prefix is brute-forced against a SHA-256 check.",
+  "concept": "ezMat hides a sparse flag matrix A in E=U(A+R) over GF(71), with U upper triangular. The known zero pattern of A means many columns of E are directly linear combinations of U and R. Solving those systems row by row recovers U, then A; a small ambiguous prefix is brute-forced against a SHA-256 check.",
+  "objective": "Recover the sparse flag matrix from the matrix product and verify it by hash.",
+  "prerequisites": [],
+  "indicators": [
+    "matrix equation",
+    "GF(71)",
+    "upper triangular",
+    "sparse matrix",
+    "linear algebra"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "A known sparsity pattern turns a matrix product into a sequence of small linear systems.",
+    "Hashes are useful as a final correctness check after algebraic recovery."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "author": "r3kapig",
+    "license": "see repository",
+    "path": "20211011-0ctf-finals/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-27T22:45:00+00:00",
+    "content_sha256": "d97b49dcaeef8fb69a1aacb6391f0b7a03310508826f309c58f27c1e660ae0cc",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public event write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "updated_at": "2026-11-28T03:26:55.600999+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public event write-up; the steps were not executed during ingestion. https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+  "when": {
+    "signals": [
+      "matrix equation",
+      "GF(71)",
+      "upper triangular",
+      "sparse matrix",
+      "linear algebra"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "write-the-matrix-equation",
+      "phase": "recon",
+      "title": "Write the matrix equation",
+      "action": "The challenge publishes E=U(A+R) over GF(71), where U is upper triangular, A is a sparse flag matrix with a known zero pattern, and R is public.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The linear relation between U, A, E, and R.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-u-row-by-row",
+      "phase": "exploitation",
+      "title": "Recover U row by row",
+      "action": "For a fixed row, columns where A is already known give a linear system in the unknown entries of that U row. Solve it from the bottom row upward.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = 71\nE = Matrix(GF(p), E)\nR = Matrix(GF(p), R)\nU = zero_matrix(GF(p), 11, 11)\n\n# aa marks positions of A that are already known.\nfor row in range(1, 11):\n    X = Matrix(Zmod(p), 11 - row, 11 - row)\n    Y = Matrix(Zmod(p), 11 - row, 1)\n    cnt = 0\n    for col in range(11):\n        if -1 not in aa.column(col)[row:]:\n            X[cnt] = (A + R).column(col)[row:]\n            Y[cnt] = E[row][col]\n            cnt += 1\n            if cnt == 11 - row:\n                r = X.solve_right(Y)\n                for idx in range(cnt):\n                    U[row, row + idx] = r[idx, 0]\n                break",
+      "language": "sage",
+      "tool": "",
+      "expected": "The upper-triangular matrix U.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-a-and-the-flag",
+      "phase": "exploitation",
+      "title": "Recover A and the flag",
+      "action": "Use U to solve for the corresponding A row. The top rows remain ambiguous; brute-force the few unknown characters and check the published SHA-256.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "sha256(flag.encode()).hexdigest() == target",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag plaintext.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "write-the-matrix-equation",
+      "phase": "recon",
+      "title": "Write the matrix equation",
+      "action": "The challenge publishes E=U(A+R) over GF(71), where U is upper triangular, A is a sparse flag matrix with a known zero pattern, and R is public.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The linear relation between U, A, E, and R.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-u-row-by-row",
+      "phase": "exploitation",
+      "title": "Recover U row by row",
+      "action": "For a fixed row, columns where A is already known give a linear system in the unknown entries of that U row. Solve it from the bottom row upward.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = 71\nE = Matrix(GF(p), E)\nR = Matrix(GF(p), R)\nU = zero_matrix(GF(p), 11, 11)\n\n# aa marks positions of A that are already known.\nfor row in range(1, 11):\n    X = Matrix(Zmod(p), 11 - row, 11 - row)\n    Y = Matrix(Zmod(p), 11 - row, 1)\n    cnt = 0\n    for col in range(11):\n        if -1 not in aa.column(col)[row:]:\n            X[cnt] = (A + R).column(col)[row:]\n            Y[cnt] = E[row][col]\n            cnt += 1\n            if cnt == 11 - row:\n                r = X.solve_right(Y)\n                for idx in range(cnt):\n                    U[row, row + idx] = r[idx, 0]\n                break",
+      "language": "sage",
+      "tool": "",
+      "expected": "The upper-triangular matrix U.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-a-and-the-flag",
+      "phase": "exploitation",
+      "title": "Recover A and the flag",
+      "action": "Use U to solve for the corresponding A row. The top rows remain ambiguous; brute-force the few unknown characters and check the published SHA-256.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "sha256(flag.encode()).hexdigest() == target",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag plaintext.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "SageMath"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T03:26:55.601047+00:00",
+  "updated_at": "2026-11-28T03:26:55.601049+00:00"
+}

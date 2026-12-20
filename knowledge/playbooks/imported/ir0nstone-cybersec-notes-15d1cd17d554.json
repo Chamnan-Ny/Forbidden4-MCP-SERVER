@@ -1,0 +1,255 @@
+{
+  "id": "ir0nstone-cybersec-notes-15d1cd17d554",
+  "technique_id": "TECH-B81CF7483A4848FD",
+  "name": "Double-Fetch without Sleep",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "In reality, there won't be a 1-second sleep for your race condition to occur. This means we instead have to hope that it occurs in the assembly instructions between the two dereferences! This will not work every time - in fact, it's quite likely to not work! - so we will instead have two loops; one that keeps writing 0 to the ID, and another that writes another value - e.g. 900 - and then calling write. The aim is for the thread that switches to 0 to sync up so perfectly that the switch occurs inbetween the ID check and the ID \"assignment\". {% file src=\"../../../.gitbook/assets/double_fetch_no_sleep.zip\" %}",
+  "concept": "If we check the source, we can see that there is no msleep any longer:",
+  "objective": "Reproduce the documented solution for Double-Fetch without Sleep and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Analysis",
+    "Exploitation",
+    "Exploitation (command 2)",
+    "Exploitation (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ir0nstone/cybersec-notes",
+    "url": "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/kernel/double-fetch/double-fetch-without-sleep.md",
+    "author": "ir0nstone",
+    "license": "GPL",
+    "path": "binexp/kernel/double-fetch/double-fetch-without-sleep.md",
+    "commit": "9606cbb4d8cbef2cc7f33cc85e3391d218e576fa",
+    "retrieved_at": "2026-11-26T11:30:07.939801+00:00",
+    "content_sha256": "41134aa1ad1f9619bbb77386bb66fbe1068af0ab97f38656b62607a17fd611ce",
+    "usage_note": "Derived methodology; source repository license: GPL.",
+    "playbook_sha256": "f15da32b99b78fb3b7cd76016505bf4b32092fee07cf4a582415f34d0697ad16",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 4,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/kernel/double-fetch/double-fetch-without-sleep.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/kernel/double-fetch/double-fetch-without-sleep.md"
+  ],
+  "source_repository": "ir0nstone/cybersec-notes",
+  "author": "ir0nstone",
+  "license": "GPL",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:30:07.939820+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Double-Fetch without Sleep",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "If we check the source, we can see that there is no msleep any longer:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (creds->id == 0) {\n    printk(KERN_ALERT \"[Double-Fetch] Attempted to log in as root!\");\n    return -1;\n}\n\nprintk(\"[Double-Fetch] Attempting login...\");\n\nif (!strcmp(creds->password, PASSWORD)) {\n    id = creds->id;\n    printk(KERN_INFO \"[Double-Fetch] Password correct! ID set to %d\", id);\n    return id;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Credentials creds;\ncreds.id = 900;\nstrcpy(creds.password, \"p4ssw0rd\");",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// don't want to make the loop infinite, just in case\nfor (int i = 0; i < 1000000; i++) {\n    // now we write the cred struct to the module\n    res_id = write(fd, &creds, 0);\n\n    // if res_id is 0, stop the race\n    if (!res_id) {\n        puts(\"[+] ID is 0!\");\n        break;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *switcher(void *arg) {\n    volatile Credentials *creds = (volatile Credentials *)arg;\n\n    while (1) {\n        creds->id = 0;\n        creds->id = 900;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "race-analysis",
+      "phase": "analysis",
+      "title": "Race Analysis",
+      "action": "You might be wondering how tight the race window can be for exploitation - well, gnote from TokyoWesterns CTF 2019 had a race of two assembly instructions: The dereferences [rbx] have just one assembly instruction between, yet we are capable of racing. THAT is just how tight!\n\nDocumented artifact:\n; note that rbx is the buf argument, user-controlled\ncmp dword ptr [rbx], 5\nja default_case\nmov eax, [rbx]\nmov rax, jump_table[rax*8]\njmp rax",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "If we check the source, we can see that there is no msleep any longer:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (creds->id == 0) {\n    printk(KERN_ALERT \"[Double-Fetch] Attempted to log in as root!\");\n    return -1;\n}\n\nprintk(\"[Double-Fetch] Attempting login...\");\n\nif (!strcmp(creds->password, PASSWORD)) {\n    id = creds->id;\n    printk(KERN_INFO \"[Double-Fetch] Password correct! ID set to %d\", id);\n    return id;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Credentials creds;\ncreds.id = 900;\nstrcpy(creds.password, \"p4ssw0rd\");",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// don't want to make the loop infinite, just in case\nfor (int i = 0; i < 1000000; i++) {\n    // now we write the cred struct to the module\n    res_id = write(fd, &creds, 0);\n\n    // if res_id is 0, stop the race\n    if (!res_id) {\n        puts(\"[+] ID is 0!\");\n        break;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Our exploit is going to look slightly different! We'll create the Credentials struct again and set the ID to 900: Then we are going to write this struct to the module repeatedly. We will loop it 1,000,000 times (effectively infinite) to make sure it terminates: If the ID returned is 0, we won the race! It is really important to keep in mind exactly what the \"success\" condition is, and how you can check for it. Now, in the second thread, we will constantly cycle between ID 900 and 0. We do this i",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *switcher(void *arg) {\n    volatile Credentials *creds = (volatile Credentials *)arg;\n\n    while (1) {\n        creds->id = 0;\n        creds->id = 900;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "~ $ ./exploit \nFD: 3\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[    2.140099] [Double-Fetch] Attempted to log in as root!\n[+] ID is 0!\n[-] Finished race",
+      "next_step": "Race Analysis",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "race-analysis",
+      "phase": "analysis",
+      "title": "Race Analysis",
+      "action": "You might be wondering how tight the race window can be for exploitation - well, gnote from TokyoWesterns CTF 2019 had a race of two assembly instructions: The dereferences [rbx] have just one assembly instruction between, yet we are capable of racing. THAT is just how tight!\n\nDocumented artifact:\n; note that rbx is the buf argument, user-controlled\ncmp dword ptr [rbx], 5\nja default_case\nmov eax, [rbx]\nmov rax, jump_table[rax*8]\njmp rax",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:30:08.174368+00:00",
+  "updated_at": "2026-11-26T11:30:08.174383+00:00"
+}

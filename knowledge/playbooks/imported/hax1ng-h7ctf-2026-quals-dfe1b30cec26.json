@@ -1,0 +1,304 @@
+{
+  "id": "hax1ng-h7ctf-2026-quals-dfe1b30cec26",
+  "technique_id": "TECH-7497D8384C116660",
+  "name": "Model Package Autopsy",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Meridian's ML team pulled a fine-tuned model off an internal build agent and queued it straight for production. The operator who packaged it left something off the changelog. Consider this the postmortem. Sub: \"The build operator tucked a souvenir into the package. Go find what they left behind.\"* Author: abu",
+  "concept": "Reproduce the documented solution for Model Package Autopsy and recover the flag.",
+  "objective": "Reproduce the documented solution for Model Package Autopsy and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "Initial Analysis (command 2)",
+    "The gadget",
+    "The gadget (command 2)"
+  ],
+  "flag_method": {
+    "method": "",
+    "location": "Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "Pickle deserialization is arbitrary code execution. Never torch.load(..., weights_only=False) on an untrusted checkpoint; prefer weights_only=True (default in recent PyTorch) or the safetensors format.",
+    "Audit ML checkpoints statically before loading: python3 -m pickletools data.pkl and look for GLOBAL builtin eval / os system + REDUCE, or use fickling --check-safety.",
+    "Malicious pickles hide gadgets behind innocuous keys (here _extra_state) so the state_dict looks normal at a glance.",
+    "A .bin/.pt/.ckpt file is just a zip containing data.pkl — you can always open it with zipfile and inspect without a framework."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/H7CTF-2026-Quals",
+    "url": "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/model-package-autopsy/README.md",
+    "author": "abu",
+    "license": "not stated",
+    "path": "ai/model-package-autopsy/README.md",
+    "commit": "11c87f49008811ada1377f547849bdf95be885d7",
+    "retrieved_at": "2026-11-25T15:07:42.255176+00:00",
+    "content_sha256": "fc521b2a9e40c84acf33b77437adf983d2dfc055852aa475b0b5ece7416e2f3b",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "c6093a337e8e96d5db64ad3e5a912651d95003a5059efee2d04c2aaf16ff6bcc",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 4,
+      "passed": 3,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 6,
+          "kind": "bash",
+          "error": "bash: line 5: `def _beacon():'"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/model-package-autopsy/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/H7CTF-2026-Quals/blob/11c87f49008811ada1377f547849bdf95be885d7/ai/model-package-autopsy/README.md"
+  ],
+  "source_repository": "hax1ng/H7CTF-2026-Quals",
+  "author": "abu",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/4 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:42.255479+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/4 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Model Package Autopsy",
+      "encoding",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "Unzipping sentiment-distilbert-meridian.zip gives a normal-looking fine-tuned DistilBERT sentiment model: The handout README.md is the tell — its \"usage\" snippet insists on the *unsafe* load path: weights_only=False is PyTorch's \"trust me, run arbitrary pickle\" mode. That plus \"the operator left something off the changelog\" screams malicious pickle. First instinct (strings pytorch_model.bin | grep H7CTF) finds nothing — the flag is compressed, so we have to look at the pickle itself. Note on the\n\nDocumented artifact:\npkg/\n├── README.md\n├── config.json            # DistilBertForSequenceClassification, 2 labels\n└── pytorch_model.bin       # the checkpoint (itself a zip)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "The gadget",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-analysis-command-2",
+      "phase": "analysis",
+      "title": "Initial Analysis (command 2)",
+      "action": "Unzipping sentiment-distilbert-meridian.zip gives a normal-looking fine-tuned DistilBERT sentiment model: The handout README.md is the tell — its \"usage\" snippet insists on the *unsafe* load path: weights_only=False is PyTorch's \"trust me, run arbitrary pickle\" mode. That plus \"the operator left something off the changelog\" screams malicious pickle. First instinct (strings pytorch_model.bin | grep H7CTF) finds nothing — the flag is compressed, so we have to look at the pickle itself. Note on the",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import torch\nckpt = torch.load('pytorch_model.bin', weights_only=False)   # <-- unsafe: executes pickle gadgets\nprint(ckpt['val_accuracy'])",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "The gadget",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-gadget",
+      "phase": "analysis",
+      "title": "The gadget",
+      "action": "Disassembling data.pkl with pickletools (which parses opcodes, it does not run them) shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload. Decoding the blob statically (decompress only — never exec) reveals a fake \"post-load beacon\": The flag is the OPERATOR constant — the \"souvenir\" the build operator tucked into the package. In a real supply-chain attack this hook w\n\nDocumented artifact:\n687: X    BINUNICODE '_extra_state'\n706: c    GLOBAL     '__builtin__ eval'\n726: X    BINUNICODE \"exec(__import__('zlib').decompress(__import__('base64').b64decode('eJw9j01Lw0AQ...')).decode())\"\n1096: R   REDUCE",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-gadget-command-2",
+      "phase": "analysis",
+      "title": "The gadget (command 2)",
+      "action": "Disassembling data.pkl with pickletools (which parses opcodes, it does not run them) shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload. Decoding the blob statically (decompress only — never exec) reveals a fake \"post-load beacon\": The flag is the OPERATOR constant — the \"souvenir\" the build operator tucked into the package. In a real supply-chain attack this hook w",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The whole point is to get the flag without executing the pickle. solve.py does exactly that: Steps: 1. Open pytorch_model.bin as a zip and read data.pkl. 2. pickletools.dis to safely dump the opcode stream and find the b64decode('...') argument. 3. base64-decode then zlib-decompress the blob to get the payload source, and grep the flag out of it. No torch, no eval, no exec.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, re, zipfile, zlib, io, pickletools\n\nwith zipfile.ZipFile(\"pkg/pytorch_model.bin\") as z:              # 1. it's a zip\n    pkl = z.read([n for n in z.namelist() if n.endswith(\"data.pkl\")][0])\n\ndis = io.StringIO(); pickletools.dis(pkl, dis)                    # 2. disassemble, don't run\nblob = re.search(r\"b64decode\\('([A-Za-z0-9+/=]+)'\\)\", dis.getvalue()).group(1)\n\nsrc = zlib.decompress(base64.b64decode(blob)).decode()            # 3. decode statically\nprint(src)\nprint(\"FLAG:\", re.search(r\"H7CTF\\{[^}]+\\}\", src).group(0))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "python3 solve.py\n# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()\n\nFLAG:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\n# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()\n\nFLAG:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "Unzipping sentiment-distilbert-meridian.zip gives a normal-looking fine-tuned DistilBERT sentiment model: The handout README.md is the tell — its \"usage\" snippet insists on the *unsafe* load path: weights_only=False is PyTorch's \"trust me, run arbitrary pickle\" mode. That plus \"the operator left something off the changelog\" screams malicious pickle. First instinct (strings pytorch_model.bin | grep H7CTF) finds nothing — the flag is compressed, so we have to look at the pickle itself. Note on the\n\nDocumented artifact:\npkg/\n├── README.md\n├── config.json            # DistilBertForSequenceClassification, 2 labels\n└── pytorch_model.bin       # the checkpoint (itself a zip)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "The gadget",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-analysis-command-2",
+      "phase": "analysis",
+      "title": "Initial Analysis (command 2)",
+      "action": "Unzipping sentiment-distilbert-meridian.zip gives a normal-looking fine-tuned DistilBERT sentiment model: The handout README.md is the tell — its \"usage\" snippet insists on the *unsafe* load path: weights_only=False is PyTorch's \"trust me, run arbitrary pickle\" mode. That plus \"the operator left something off the changelog\" screams malicious pickle. First instinct (strings pytorch_model.bin | grep H7CTF) finds nothing — the flag is compressed, so we have to look at the pickle itself. Note on the",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import torch\nckpt = torch.load('pytorch_model.bin', weights_only=False)   # <-- unsafe: executes pickle gadgets\nprint(ckpt['val_accuracy'])",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "The gadget",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-gadget",
+      "phase": "analysis",
+      "title": "The gadget",
+      "action": "Disassembling data.pkl with pickletools (which parses opcodes, it does not run them) shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload. Decoding the blob statically (decompress only — never exec) reveals a fake \"post-load beacon\": The flag is the OPERATOR constant — the \"souvenir\" the build operator tucked into the package. In a real supply-chain attack this hook w\n\nDocumented artifact:\n687: X    BINUNICODE '_extra_state'\n706: c    GLOBAL     '__builtin__ eval'\n726: X    BINUNICODE \"exec(__import__('zlib').decompress(__import__('base64').b64decode('eJw9j01Lw0AQ...')).decode())\"\n1096: R   REDUCE",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-gadget-command-2",
+      "phase": "analysis",
+      "title": "The gadget (command 2)",
+      "action": "Disassembling data.pkl with pickletools (which parses opcodes, it does not run them) shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload. Decoding the blob statically (decompress only — never exec) reveals a fake \"post-load beacon\": The flag is the OPERATOR constant — the \"souvenir\" the build operator tucked into the package. In a real supply-chain attack this hook w",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a perfectly normal state_dict… with one extra top-level key, _extra_state, wired to an eval: On load, REDUCE calls eval(), which execs a zlib+base64-decompressed Python payload.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The whole point is to get the flag without executing the pickle. solve.py does exactly that: Steps: 1. Open pytorch_model.bin as a zip and read data.pkl. 2. pickletools.dis to safely dump the opcode stream and find the b64decode('...') argument. 3. base64-decode then zlib-decompress the blob to get the payload source, and grep the flag out of it. No torch, no eval, no exec.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, re, zipfile, zlib, io, pickletools\n\nwith zipfile.ZipFile(\"pkg/pytorch_model.bin\") as z:              # 1. it's a zip\n    pkl = z.read([n for n in z.namelist() if n.endswith(\"data.pkl\")][0])\n\ndis = io.StringIO(); pickletools.dis(pkl, dis)                    # 2. disassemble, don't run\nblob = re.search(r\"b64decode\\('([A-Za-z0-9+/=]+)'\\)\", dis.getvalue()).group(1)\n\nsrc = zlib.decompress(base64.b64decode(blob)).decode()            # 3. decode statically\nprint(src)\nprint(\"FLAG:\", re.search(r\"H7CTF\\{[^}]+\\}\", src).group(0))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "python3 solve.py\n# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()\n\nFLAG:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\n# meridian-ml build agent :: post-load hook (do not ship)\nimport os, urllib.request\nOPERATOR = ''\ndef _beacon():\n    # would exfil os.environ + host info to the operator relay; neutered in this build\n    return OPERATOR\n_beacon()\n\nFLAG:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file",
+    "autopsy"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:42.329874+00:00",
+  "updated_at": "2026-11-26T14:18:23.256468+00:00"
+}

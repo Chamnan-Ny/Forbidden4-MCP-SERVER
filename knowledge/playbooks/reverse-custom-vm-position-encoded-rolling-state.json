@@ -1,0 +1,408 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Target ELF plus score/bytecode container",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "disassembly",
+      "description": "Decoded handler table and readable VM bytecode listing",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "run",
+      "description": "Successful run of the original target with the recovered input",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 45,
+    "notes": "Most time is mapping the 20+ handlers and operand encodings; inversion is quick once the rolling equation is known."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-custom-vm-position-encoded-rolling-state",
+  "technique_id": "TECH-5B0CE0563365DA15",
+  "name": "Custom register-VM score — position-encoded opcodes and rolling-state byte inversion",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "custom_vm",
+  "platform": "Stripped x86-64 ELF interpreter with an external/embedded VM score container",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "x86-64 ELF",
+    "custom bytecode VM",
+    "PIE",
+    "Python",
+    "disassembler"
+  ],
+  "description": "The target is a small custom register/memory virtual machine. Its dispatcher decodes each opcode using a position-dependent XOR before looking it up in a handler-id table and jump table, while handler operands use obfuscated nibble encodings. The score/bytecode is often paired with a transformed data area. Recovering the accepted input requires mapping handlers into a disassembler, identifying the length gate, and inverting a rolling-state per-byte check sequentially rather than treating positions independently.",
+  "concept": "Recover the exact input accepted by a custom register/memory VM by decoding its opcode map and handlers, disassembling its score, and inverting its rolling byte-state constraint.",
+  "objective": "Recover the exact input accepted by a custom register/memory VM by decoding its opcode map and handlers, disassembling its score, and inverting its rolling byte-state constraint.",
+  "prerequisites": [],
+  "indicators": [
+    "Stripped ELF loads an external 'program'/'score' argument with a magic header, code length, and data length",
+    "A data section is decrypted by XOR with a linear counter such as (constant + step*i) & 0xff",
+    "Dispatch loop computes op = code[ip] ^ ((A*ip + B) & 0xff), maps op through a 256-byte table, then jumps via a relative offset table",
+    "Handlers access an 8-register array, a separate VM memory array, and a VM stack",
+    "One instruction reads stdin into VM memory and stores its length in a register",
+    "Validation loop updates a state byte from each input byte, e.g. state = (31*state + c) & 0xff"
+  ],
+  "flag_method": {
+    "method": "Disassemble the custom VM score, identify the rolling per-byte check, invert it sequentially from the plaintext/decrypted target bytes, and confirm with the target.",
+    "location": "The accepted input is the flag; it is recovered from the VM constraint, not stored plaintext.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Per-IP opcode encoding means the same raw byte need not mean the same instruction at different offsets; decode the opcode before the translation table lookup.",
+    "Handler operand bytes may use different obfuscation masks from opcodes; derive each operand encoding from its handler rather than assuming one uniform XOR.",
+    "Decrypt any XOR-masked data section before reading target tables or strings.",
+    "When a VM state depends on prior input bytes, solve byte i before computing state for byte i+1; independent per-position inversion is wrong.",
+    "Treat branch tests by their actual fallthrough direction: a JNZ handler often jumps when nonzero and falls through at zero.",
+    "Verify the recovered candidate with the original binary and a wrong-input control, not just a forward Python check."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-19"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a stripped x86-64 PIE VM with a 390-byte score and 194-byte XOR-masked data area. Mapped 23 handlers, decoded per-IP opcodes, identified a 43-byte rolling ROL8/add check with state=31*state+c, inverted it, confirmed six secondary product/add equations were zero, and verified the original binary printed its success message while wrong/short inputs failed.",
+    "evidence": "Disassembled container loader, opcode translation table and all handlers, linear bytecode listing, forward inverse check, and original-binary positive/negative runs.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-19T13:25:34.279097+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a stripped x86-64 PIE VM with a 390-byte score and 194-byte XOR-masked data area. Mapped 23 handlers, decoded per-IP opcodes, identified a 43-byte rolling ROL8/add check with state=31*state+c, inverted it, confirmed six secondary product/add equations were zero, and verified the original binary printed its success message while wrong/short inputs failed. Disassembled container loader, opcode translation table and all handlers, linear bytecode listing, forward inverse check, and original-binary positive/negative runs.",
+  "when": {
+    "signals": [
+      "stripped ELF with small interpreter loop and external bytecode file",
+      "per-IP opcode XOR and handler translation table",
+      "rolling state-dependent byte validation"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "container-and-data-transform",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the score container and initial data transform",
+      "action": "Run the target and inspect the loader in main. Record the header magic, code length, data length, allocation/read order, and any XOR/decryption loop applied to the data section before the VM starts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file ./target; strings -a -n 4 ./target | head -100; objdump -d -M intel --disassemble=main ./target 2>/dev/null | head -220",
+      "commands": [
+        {
+          "shell": "file ./target; strings -a -n 4 ./target | head -100; objdump -d -M intel --disassemble=main ./target 2>/dev/null | head -220",
+          "description": "",
+          "expected": "Exact header layout plus the formula that decrypts the initial VM data area."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact header layout plus the formula that decrypts the initial VM data area.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb/rz/ghidra to identify the load routine if main is stripped; break at the VM entry call.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-handlers-and-build-disassembler",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map opcode translation and handler semantics",
+      "action": "Inspect the dispatch loop to recover the opcode decoding formula, handler-id table, and jump table. For each handler record operand widths and register encoding (often nibble extraction plus XOR). Map VM registers, memory, stack pointer, call/return, and I/O instructions, then emit a linear disassembler for the code section.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "raw_op = code[ip] ^ ((A_PLACEHOLDER*ip + B_PLACEHOLDER) & 0xff)\nlogical = opcode_map[raw_op]\n# Use a table of (logical -> mnemonic, length, operand_decoder)\n# Verify branch targets stay inside the code section and print every instruction.",
+      "language": "python",
+      "tool": "",
+      "expected": "A full bytecode listing with readable instructions and resolved branch/call targets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a handler's operand order is ambiguous, single-step two instances in gdb and compare register/memory deltas.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-constraint-program",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Trace the validation loop and rolling state",
+      "action": "Read the disassembled score to identify the required input length, the instruction that copies stdin into VM memory, and the per-byte loop. Record the exact order of XOR, rotate, add/multiply, and compare, plus the state update rule.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 disassembler.py score.aps > score.asm && grep -nE 'INPUT|ROL|ROR|ADD|MUL|MOD|XOR|CMP|BEQ|JNZ|PUTC|HALT' score.asm | head -160",
+      "commands": [
+        {
+          "shell": "python3 disassembler.py score.aps > score.asm && grep -nE 'INPUT|ROL|ROR|ADD|MUL|MOD|XOR|CMP|BEQ|JNZ|PUTC|HALT' score.asm | head -160",
+          "description": "",
+          "expected": "A loop over N input bytes comparing a transformed byte to target memory and updating state for the next index."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A loop over N input bytes comparing a transformed byte to target memory and updating state for the next index.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If control flow is harder to read, write a minimal VM emulator and log operands/memory when the compare OR accumulates.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-sequentially",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert the rolling per-byte transform",
+      "action": "Starting from the initial state, recover each input byte in order using the inverse rotation/arithmetic, then advance the state with the recovered byte. Confirm any secondary product/add checks evaluate to zero.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "state = INITIAL_STATE_PLACEHOLDER\nout = []\nfor i, target in enumerate(target_bytes):\n    r = ROTATION_SCHEDULE(i)\n    y = (target - ADD_CONST * i) & 0xff\n    c = state ^ ror8(y, r)\n    out.append(c)\n    state = (MULT_CONST * state + c) & 0xff\nprint(bytes(out).decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the exact checked length whose forward transform matches all target bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck operator order, mask every byte with & 0xff, confirm whether state uses the raw input byte or a transformed value, and make sure the loop runs N times.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-real-target",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify with positive and negative inputs",
+      "action": "Run the unmodified target with the recovered score and a wrong input. Confirm the success branch/exit status only for the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'PREFIX{placeholder_body}' | ./target score.aps; echo rc=$?",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'PREFIX{placeholder_body}' | ./target score.aps; echo rc=$?",
+          "description": "",
+          "expected": "The target prints its success message for the candidate and its failure message for a wrong input."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The target prints its success message for the candidate and its failure message for a wrong input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the target rejects it, compare your disassembler's operand encoding against the actual handler disassembly and run a VM emulator trace.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "container-and-data-transform",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the score container and initial data transform",
+      "action": "Run the target and inspect the loader in main. Record the header magic, code length, data length, allocation/read order, and any XOR/decryption loop applied to the data section before the VM starts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file ./target; strings -a -n 4 ./target | head -100; objdump -d -M intel --disassemble=main ./target 2>/dev/null | head -220",
+      "commands": [
+        {
+          "shell": "file ./target; strings -a -n 4 ./target | head -100; objdump -d -M intel --disassemble=main ./target 2>/dev/null | head -220",
+          "description": "",
+          "expected": "Exact header layout plus the formula that decrypts the initial VM data area."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact header layout plus the formula that decrypts the initial VM data area.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb/rz/ghidra to identify the load routine if main is stripped; break at the VM entry call.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-handlers-and-build-disassembler",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map opcode translation and handler semantics",
+      "action": "Inspect the dispatch loop to recover the opcode decoding formula, handler-id table, and jump table. For each handler record operand widths and register encoding (often nibble extraction plus XOR). Map VM registers, memory, stack pointer, call/return, and I/O instructions, then emit a linear disassembler for the code section.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "raw_op = code[ip] ^ ((A_PLACEHOLDER*ip + B_PLACEHOLDER) & 0xff)\nlogical = opcode_map[raw_op]\n# Use a table of (logical -> mnemonic, length, operand_decoder)\n# Verify branch targets stay inside the code section and print every instruction.",
+      "language": "python",
+      "tool": "",
+      "expected": "A full bytecode listing with readable instructions and resolved branch/call targets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a handler's operand order is ambiguous, single-step two instances in gdb and compare register/memory deltas.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-constraint-program",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Trace the validation loop and rolling state",
+      "action": "Read the disassembled score to identify the required input length, the instruction that copies stdin into VM memory, and the per-byte loop. Record the exact order of XOR, rotate, add/multiply, and compare, plus the state update rule.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 disassembler.py score.aps > score.asm && grep -nE 'INPUT|ROL|ROR|ADD|MUL|MOD|XOR|CMP|BEQ|JNZ|PUTC|HALT' score.asm | head -160",
+      "commands": [
+        {
+          "shell": "python3 disassembler.py score.aps > score.asm && grep -nE 'INPUT|ROL|ROR|ADD|MUL|MOD|XOR|CMP|BEQ|JNZ|PUTC|HALT' score.asm | head -160",
+          "description": "",
+          "expected": "A loop over N input bytes comparing a transformed byte to target memory and updating state for the next index."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A loop over N input bytes comparing a transformed byte to target memory and updating state for the next index.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If control flow is harder to read, write a minimal VM emulator and log operands/memory when the compare OR accumulates.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-sequentially",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert the rolling per-byte transform",
+      "action": "Starting from the initial state, recover each input byte in order using the inverse rotation/arithmetic, then advance the state with the recovered byte. Confirm any secondary product/add checks evaluate to zero.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "state = INITIAL_STATE_PLACEHOLDER\nout = []\nfor i, target in enumerate(target_bytes):\n    r = ROTATION_SCHEDULE(i)\n    y = (target - ADD_CONST * i) & 0xff\n    c = state ^ ror8(y, r)\n    out.append(c)\n    state = (MULT_CONST * state + c) & 0xff\nprint(bytes(out).decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the exact checked length whose forward transform matches all target bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck operator order, mask every byte with & 0xff, confirm whether state uses the raw input byte or a transformed value, and make sure the loop runs N times.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-real-target",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify with positive and negative inputs",
+      "action": "Run the unmodified target with the recovered score and a wrong input. Confirm the success branch/exit status only for the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'PREFIX{placeholder_body}' | ./target score.aps; echo rc=$?",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'PREFIX{placeholder_body}' | ./target score.aps; echo rc=$?",
+          "description": "",
+          "expected": "The target prints its success message for the candidate and its failure message for a wrong input."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The target prints its success message for the candidate and its failure message for a wrong input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the target rejects it, compare your disassembler's operand encoding against the actual handler disassembly and run a VM emulator trace.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "strings",
+    "readelf",
+    "objdump",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-19T13:25:34.280766+00:00",
+  "updated_at": "2026-12-19T13:25:38.256321+00:00"
+}

@@ -1,0 +1,382 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "chrome extension analysis",
+    "browser extension forensics",
+    "manifest.json extension"
+  ],
+  "related_techniques": [
+    "browser-history-forensics"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Extension ID/version and manifest.json permissions",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Script or storage evidence showing the captured data",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Relevant extension identified",
+      "Manifest permissions explained",
+      "Captured data or flag recovered"
+    ],
+    "artifacts": [
+      "manifest.json",
+      "storage dump"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No Extensions directory",
+      "likely_cause": "Wrong profile path or profile not synced",
+      "alternative": "Check other profiles under the User Data root",
+      "next_technique": "browser-history-forensics"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 40,
+    "notes": "Depends on whether the profile is plaintext and how many extensions exist."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-chrome-extension-forensics",
+  "technique_id": "TECH-AB8CB6F8FDE8246E",
+  "name": "Chrome extension forensics — profile, manifest, and storage analysis",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "browser_forensics",
+  "platform": "Chromium/Chrome user profile",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Chromium",
+    "Chrome extensions",
+    "LevelDB",
+    "JSON"
+  ],
+  "description": "Analyze an acquired Chrome profile to enumerate installed extensions, read their manifests and permissions, inspect background/content scripts, and recover extension storage such as chrome.storage.local. Common in browser-artifact and insider-threat challenges.",
+  "concept": "Chrome stores each extension under Default/Extensions/<id>/<version>; manifest.json declares permissions and entry points, while Local Extension Settings holds chrome.storage data in LevelDB.",
+  "objective": "Identify a malicious or challenge-relevant extension and recover the data it captured.",
+  "prerequisites": [],
+  "indicators": [
+    "Chrome profile directory provided (Default/, Local State, Preferences)",
+    "Question asks which extension was installed or what it accessed",
+    "LevelDB directories under Local Extension Settings",
+    "manifest.json with broad host permissions"
+  ],
+  "flag_method": {
+    "method": "Read the flag from extension storage or from the script's captured payload.",
+    "location": "Local Extension Settings/<id>/ LevelDB, or a remote endpoint referenced in the script.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Extension IDs in Preferences map directly to directory names.",
+    "manifest.json permissions show what data the extension could read.",
+    "chrome.storage.local persists in LevelDB even after the browser closes."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T08:11:03.765831+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "profile/Default/Extensions present",
+      "extension ID in Preferences",
+      "chrome.storage or background service worker artifacts"
+    ],
+    "services": [],
+    "os": "windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "enumerate",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Enumerate installed extensions",
+      "action": "List profile extension directories and map IDs to versions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la profile/Default/Extensions/; jq '.extensions.settings | keys' profile/Default/Preferences 2>/dev/null",
+      "commands": [
+        {
+          "shell": "ls -la profile/Default/Extensions/; jq '.extensions.settings | keys' profile/Default/Preferences 2>/dev/null",
+          "description": "",
+          "expected": "Extension IDs and version directories."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extension IDs and version directories.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check Local State and Secure Preferences if Preferences is encrypted or missing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "manifest",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Read the manifest and permissions",
+      "action": "Inspect name, version, permissions, host_permissions, content_scripts, and background entry.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for m in profile/Default/Extensions/*/*/manifest.json; do echo \"== $m\"; jq '{name,version,permissions,host_permissions,content_scripts,background}' \"$m\"; done",
+      "commands": [
+        {
+          "shell": "for m in profile/Default/Extensions/*/*/manifest.json; do echo \"== $m\"; jq '{name,version,permissions,host_permissions,content_scripts,background}' \"$m\"; done",
+          "description": "",
+          "expected": "Extension purpose and the pages/hosts it can access."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extension purpose and the pages/hosts it can access.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `strings` if the manifest is minified or embedded in a packed CRX.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scripts",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Inspect background and content scripts",
+      "action": "Look for storage writes, messaging, and outbound requests that could exfiltrate data.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -RInE 'chrome\\.(storage|runtime|tabs)|sendBeacon|fetch\\(|XMLHttpRequest|postMessage' profile/Default/Extensions/<extension_id>/ | head -40",
+      "commands": [
+        {
+          "shell": "grep -RInE 'chrome\\.(storage|runtime|tabs)|sendBeacon|fetch\\(|XMLHttpRequest|postMessage' profile/Default/Extensions/<extension_id>/ | head -40",
+          "description": "",
+          "expected": "Script locations handling captured data and the destination."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Script locations handling captured data and the destination.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Beautify minified JS before reading: `npx js-beautify file.js`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "storage",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Recover extension storage",
+      "action": "Dump LevelDB values used by chrome.storage.local.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la \"profile/Default/Local Extension Settings/<extension_id>/\"; strings \"profile/Default/Local Extension Settings/<extension_id>/\"*.ldb | grep -iE 'log|token|url|flag'",
+      "commands": [
+        {
+          "shell": "ls -la \"profile/Default/Local Extension Settings/<extension_id>/\"; strings \"profile/Default/Local Extension Settings/<extension_id>/\"*.ldb | grep -iE 'log|token|url|flag'",
+          "description": "",
+          "expected": "Captured log entries or secrets stored by the extension."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Captured log entries or secrets stored by the extension.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Copy the LevelDB directory and open it with a leveldb reader to preserve ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "enumerate",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Enumerate installed extensions",
+      "action": "List profile extension directories and map IDs to versions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la profile/Default/Extensions/; jq '.extensions.settings | keys' profile/Default/Preferences 2>/dev/null",
+      "commands": [
+        {
+          "shell": "ls -la profile/Default/Extensions/; jq '.extensions.settings | keys' profile/Default/Preferences 2>/dev/null",
+          "description": "",
+          "expected": "Extension IDs and version directories."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extension IDs and version directories.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check Local State and Secure Preferences if Preferences is encrypted or missing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "manifest",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Read the manifest and permissions",
+      "action": "Inspect name, version, permissions, host_permissions, content_scripts, and background entry.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for m in profile/Default/Extensions/*/*/manifest.json; do echo \"== $m\"; jq '{name,version,permissions,host_permissions,content_scripts,background}' \"$m\"; done",
+      "commands": [
+        {
+          "shell": "for m in profile/Default/Extensions/*/*/manifest.json; do echo \"== $m\"; jq '{name,version,permissions,host_permissions,content_scripts,background}' \"$m\"; done",
+          "description": "",
+          "expected": "Extension purpose and the pages/hosts it can access."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extension purpose and the pages/hosts it can access.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `strings` if the manifest is minified or embedded in a packed CRX.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scripts",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Inspect background and content scripts",
+      "action": "Look for storage writes, messaging, and outbound requests that could exfiltrate data.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -RInE 'chrome\\.(storage|runtime|tabs)|sendBeacon|fetch\\(|XMLHttpRequest|postMessage' profile/Default/Extensions/<extension_id>/ | head -40",
+      "commands": [
+        {
+          "shell": "grep -RInE 'chrome\\.(storage|runtime|tabs)|sendBeacon|fetch\\(|XMLHttpRequest|postMessage' profile/Default/Extensions/<extension_id>/ | head -40",
+          "description": "",
+          "expected": "Script locations handling captured data and the destination."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Script locations handling captured data and the destination.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Beautify minified JS before reading: `npx js-beautify file.js`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "storage",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Recover extension storage",
+      "action": "Dump LevelDB values used by chrome.storage.local.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la \"profile/Default/Local Extension Settings/<extension_id>/\"; strings \"profile/Default/Local Extension Settings/<extension_id>/\"*.ldb | grep -iE 'log|token|url|flag'",
+      "commands": [
+        {
+          "shell": "ls -la \"profile/Default/Local Extension Settings/<extension_id>/\"; strings \"profile/Default/Local Extension Settings/<extension_id>/\"*.ldb | grep -iE 'log|token|url|flag'",
+          "description": "",
+          "expected": "Captured log entries or secrets stored by the extension."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Captured log entries or secrets stored by the extension.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Copy the LevelDB directory and open it with a leveldb reader to preserve ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "jq",
+    "strings",
+    "leveldb",
+    "python3",
+    "grep"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T08:11:03.828305+00:00",
+  "updated_at": "2026-12-02T08:11:03.828333+00:00"
+}

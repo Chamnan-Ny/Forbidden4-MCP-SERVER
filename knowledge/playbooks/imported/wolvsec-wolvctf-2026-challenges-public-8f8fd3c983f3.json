@@ -1,0 +1,153 @@
+{
+  "id": "wolvsec-wolvctf-2026-challenges-public-8f8fd3c983f3",
+  "technique_id": "TECH-4819C2F22E8B2EDA",
+  "name": "deferred receipt",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "WolvCTF 2026 Challenges Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "A queued amendment deliberately keeps its target when a receipt is cancelled.",
+  "concept": "A queued amendment deliberately keeps its target when a receipt is cancelled.",
+  "objective": "Use the documented deferred receipt script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "deferred receipt",
+    "binary_exploitation"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "WolvSec/WolvCTF-2026-Challenges-Public",
+    "url": "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/deferred-receipt/challenge/src/deferred_receipt.c",
+    "author": "WolvSec",
+    "license": "not stated",
+    "path": "Pwn/deferred-receipt/challenge/src/deferred_receipt.c",
+    "commit": "e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54",
+    "retrieved_at": "2026-11-27T06:48:43.470254+00:00",
+    "content_sha256": "7cbc4f2c566a39a97276c1e4bfb6aacc02c9e0043700b1b25c085dd2f4e0ac1a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "c3c6cff4d223cee34da990fe3b8068f66dbfcfbf39f1c3c64d02e9e2547d8dd8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/deferred-receipt/challenge/src/deferred_receipt.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/deferred-receipt/challenge/src/deferred_receipt.c"
+  ],
+  "source_repository": "WolvSec/WolvCTF-2026-Challenges-Public",
+  "author": "WolvSec",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:48:43.470383+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "deferred receipt",
+      "binary_exploitation"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "A queued amendment deliberately keeps its target when a receipt is cancelled.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "deferred-receipt",
+      "phase": "exploitation",
+      "title": "deferred receipt",
+      "action": "Run the documented deferred receipt script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n#define SLOT_COUNT 8\n#define APPROVED_STAMP 0x4c414553u\n#ifndef FLAG_PATH\n#define FLAG_PATH \"/flag\"\n#endif\n\ntypedef struct {\n    uint32_t id;\n    char label[8];\n    uint32_t amendment;\n} PublicReceipt;\n\ntypedef struct {\n    uint32_t id;\n    char route[8];\n    uint32_t approved;\n} SealedReceipt;\n\n_Static_assert(sizeof(PublicReceipt) == 16, \"public receipt layout changed\");\n_Static_assert(sizeof(SealedReceipt) == 16, \"sealed receipt layout changed\");\n_Static_assert(offsetof(PublicReceipt, amendment) == 12, \"amendment offset changed\");\n_Static_assert(offsetof(SealedReceipt, approved) == 12, \"approval offset changed\");\n\nenum SlotKind { EMPTY, PUBLIC, SEALED };\n\nstatic unsigned char slots[SLOT_COUNT][sizeof(PublicReceipt)];\nstatic enum SlotKind kinds[SLOT_COUNT];\nstatic uint32_t ids[SLOT_COUNT];\nstatic uint32_t next_id = 1001;\n\nstatic struct {\n    int active;\n    unsigned char *target;\n    uint32_t amendment;\n} pending;\n\n/* A queued amendment deliberately keeps its target when a receipt is cancelled. */\nstatic int read_number(const char *prompt, int base, uint32_t *out)\n{\n    char line[128];\n    size_t length = 0;\n    int invalid = 0;\n    int ch;\n\n    fputs(prompt, stdout);\n    while ((ch = getchar()) != EOF && ch != '\\n') {\n        if (ch == 0 || length + 1 >= sizeof(line)) {\n            invalid = 1;\n        } else {\n            line[length++] = (char)ch;\n        }\n    }\n    if (ch == EOF && length == 0)\n        return -1;\n    if (invalid)\n        return 0;\n    line[length] = '\\0';\n\n    char *start = line;\n    while (isspace((unsigned char)*start))\n        start++;\n    if (*start == '-' || *start == '\\0')\n        return 0;\n\n    errno = 0;\n    char *end;\n    unsigned long value = strtoul(start, &end, base);\n    if (errno == ERANGE || end == start || value > UINT32_MAX)\n        return 0;\n    while (isspace((unsigned char)*end))\n        end++;\n    if (*end != '\\0')\n        return 0;\n    *out = (uint32_t)value;\n    return 1;\n}\n\nstatic int find_slot(uint32_t id, enum SlotKind kind)\n{\n    for (int i = 0; i < SLOT_COUNT; i++) {\n        if (kinds[i] == kind && ids[i] == id)\n            return i;\n    }\n    return -1;\n}\n\nstatic int free_slot(void)\n{\n    for (int i = 0; i < SLOT_COUNT; i++) {\n        if (kinds[i] == EMPTY)\n            return i;\n    }\n    return -1;\n}\n\nstatic void create_receipt(enum SlotKind kind)\n{\n    int slot = free_slot();\n    if (slot < 0 || next_id == UINT32_MAX) {\n        puts(\"No receipt slots available.\");\n        return;\n    }\n\n    uint32_t id = next_id++;\n    memset(slots[slot], 0, sizeof(slots[slot]));\n    if (kind == PUBLIC) {\n        PublicReceipt receipt = { .id = id };\n        memcpy(receipt.label, \"PUBLIC\", 6);\n        memcpy(slots[slot], &receipt, sizeof(receipt));\n        puts(\"Public receipt created.\");\n    } else {\n        SealedReceipt receipt = { .id = id };\n        memcpy(receipt.route, \"SEALED\", 6);\n        memcpy(slots[slot], &receipt, sizeof(receipt));\n        puts(\"Sealed receipt created; awaiting approval.\");\n    }\n    kinds[slot] = kind;\n    ids[slot] = id;\n    printf(\"Receipt ID: %u\\n\", id);\n}\n\nstatic void queue_amendment(void)\n{\n    uint32_t id, amendment;\n    if (pending.active) {\n        puts(\"The amendment queue is full.\");\n        return;\n    }\n    if (read_number(\"Public receipt ID: \", 10, &id) != 1 ||\n        read_number(\"Amendment (hex): \", 16, &amendment) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, PUBLIC);\n    if (slot < 0) {\n        puts(\"No such public receipt.\");\n        return;\n    }\n    pending.active = 1;\n    pending.target = slots[slot] + offsetof(PublicReceipt, amendment);\n    pending.amendment = amendment;\n    puts(\"Amendment queued.\");\n}\n\nstatic void cancel_public(void)\n{\n    uint32_t id;\n    if (read_number(\"Public receipt ID: \", 10, &id) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, PUBLIC);\n    if (slot < 0) {\n        puts(\"No such public receipt.\");\n        return;\n    }\n    memset(slots[slot], 0, sizeof(slots[slot]));\n    ids[slot] = 0;\n    kinds[slot] = EMPTY;\n    puts(\"Public receipt cancelled.\");\n}\n\nstatic void process_queue(void)\n{\n    if (!pending.active) {\n        puts(\"The amendment queue is empty.\");\n        return;\n    }\n    memcpy(pending.target, &pending.amendment, sizeof(pending.amendment));\n    pending.active = 0;\n    pending.target = NULL;\n    pending.amendment = 0;\n    puts(\"Amendment processed.\");\n}\n\nstatic void export_sealed(void)\n{\n    uint32_t id;\n    if (read_number(\"Sealed receipt ID: \", 10, &id) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, SEALED);\n    if (slot < 0) {\n        puts(\"No such sealed receipt.\");\n        return;\n    }\n    uint32_t approved;\n    memcpy(&approved, slots[slot] + offsetof(SealedReceipt, approved), sizeof(approved));\n    if (approved != APPROVED_STAMP) {\n        puts(\"Receipt not approved.\");\n        return;\n    }\n\n    FILE *flag = fopen(FLAG_PATH, \"r\");\n    if (flag == NULL) {\n        puts(\"Export unavailable.\");\n        return;\n    }\n    int ch, last = '\\n';\n    while ((ch = fgetc(flag)) != EOF) {\n        putchar(ch);\n        last = ch;\n    }\n    if (last != '\\n')\n        putchar('\\n');\n    fclose(flag);\n}\n\nint main(void)\n{\n    setvbuf(stdout, NULL, _IONBF, 0);\n    for (;;) {\n        puts(\"\\n1. Create public receipt\\n2. Queue amendment\\n3. Cancel public receipt\\n4. Create sealed receipt\\n5. Process queue\\n6. Export sealed receipt\\n7. Exit\");\n        uint32_t choice;\n        int result = read_number(\"Choice: \", 10, &choice);\n        if (result < 0)\n            return 0;\n        if (result == 0) {\n            puts(\"Invalid choice.\");\n            continue;\n        }\n        switch (choice) {\n        case 1: create_receipt(PUBLIC); break;\n        case 2: queue_amendment(); break;\n        case 3: cancel_public(); break;\n        case 4: create_receipt(SEALED); break;\n        case 5: process_queue(); break;\n        case 6: export_sealed(); break;\n        case 7: return 0;\n        default: puts(\"Invalid choice.\"); break;\n        }\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "A queued amendment deliberately keeps its target when a receipt is cancelled.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "deferred-receipt",
+      "phase": "exploitation",
+      "title": "deferred receipt",
+      "action": "Run the documented deferred receipt script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n#include \n#include \n\n#define SLOT_COUNT 8\n#define APPROVED_STAMP 0x4c414553u\n#ifndef FLAG_PATH\n#define FLAG_PATH \"/flag\"\n#endif\n\ntypedef struct {\n    uint32_t id;\n    char label[8];\n    uint32_t amendment;\n} PublicReceipt;\n\ntypedef struct {\n    uint32_t id;\n    char route[8];\n    uint32_t approved;\n} SealedReceipt;\n\n_Static_assert(sizeof(PublicReceipt) == 16, \"public receipt layout changed\");\n_Static_assert(sizeof(SealedReceipt) == 16, \"sealed receipt layout changed\");\n_Static_assert(offsetof(PublicReceipt, amendment) == 12, \"amendment offset changed\");\n_Static_assert(offsetof(SealedReceipt, approved) == 12, \"approval offset changed\");\n\nenum SlotKind { EMPTY, PUBLIC, SEALED };\n\nstatic unsigned char slots[SLOT_COUNT][sizeof(PublicReceipt)];\nstatic enum SlotKind kinds[SLOT_COUNT];\nstatic uint32_t ids[SLOT_COUNT];\nstatic uint32_t next_id = 1001;\n\nstatic struct {\n    int active;\n    unsigned char *target;\n    uint32_t amendment;\n} pending;\n\n/* A queued amendment deliberately keeps its target when a receipt is cancelled. */\nstatic int read_number(const char *prompt, int base, uint32_t *out)\n{\n    char line[128];\n    size_t length = 0;\n    int invalid = 0;\n    int ch;\n\n    fputs(prompt, stdout);\n    while ((ch = getchar()) != EOF && ch != '\\n') {\n        if (ch == 0 || length + 1 >= sizeof(line)) {\n            invalid = 1;\n        } else {\n            line[length++] = (char)ch;\n        }\n    }\n    if (ch == EOF && length == 0)\n        return -1;\n    if (invalid)\n        return 0;\n    line[length] = '\\0';\n\n    char *start = line;\n    while (isspace((unsigned char)*start))\n        start++;\n    if (*start == '-' || *start == '\\0')\n        return 0;\n\n    errno = 0;\n    char *end;\n    unsigned long value = strtoul(start, &end, base);\n    if (errno == ERANGE || end == start || value > UINT32_MAX)\n        return 0;\n    while (isspace((unsigned char)*end))\n        end++;\n    if (*end != '\\0')\n        return 0;\n    *out = (uint32_t)value;\n    return 1;\n}\n\nstatic int find_slot(uint32_t id, enum SlotKind kind)\n{\n    for (int i = 0; i < SLOT_COUNT; i++) {\n        if (kinds[i] == kind && ids[i] == id)\n            return i;\n    }\n    return -1;\n}\n\nstatic int free_slot(void)\n{\n    for (int i = 0; i < SLOT_COUNT; i++) {\n        if (kinds[i] == EMPTY)\n            return i;\n    }\n    return -1;\n}\n\nstatic void create_receipt(enum SlotKind kind)\n{\n    int slot = free_slot();\n    if (slot < 0 || next_id == UINT32_MAX) {\n        puts(\"No receipt slots available.\");\n        return;\n    }\n\n    uint32_t id = next_id++;\n    memset(slots[slot], 0, sizeof(slots[slot]));\n    if (kind == PUBLIC) {\n        PublicReceipt receipt = { .id = id };\n        memcpy(receipt.label, \"PUBLIC\", 6);\n        memcpy(slots[slot], &receipt, sizeof(receipt));\n        puts(\"Public receipt created.\");\n    } else {\n        SealedReceipt receipt = { .id = id };\n        memcpy(receipt.route, \"SEALED\", 6);\n        memcpy(slots[slot], &receipt, sizeof(receipt));\n        puts(\"Sealed receipt created; awaiting approval.\");\n    }\n    kinds[slot] = kind;\n    ids[slot] = id;\n    printf(\"Receipt ID: %u\\n\", id);\n}\n\nstatic void queue_amendment(void)\n{\n    uint32_t id, amendment;\n    if (pending.active) {\n        puts(\"The amendment queue is full.\");\n        return;\n    }\n    if (read_number(\"Public receipt ID: \", 10, &id) != 1 ||\n        read_number(\"Amendment (hex): \", 16, &amendment) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, PUBLIC);\n    if (slot < 0) {\n        puts(\"No such public receipt.\");\n        return;\n    }\n    pending.active = 1;\n    pending.target = slots[slot] + offsetof(PublicReceipt, amendment);\n    pending.amendment = amendment;\n    puts(\"Amendment queued.\");\n}\n\nstatic void cancel_public(void)\n{\n    uint32_t id;\n    if (read_number(\"Public receipt ID: \", 10, &id) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, PUBLIC);\n    if (slot < 0) {\n        puts(\"No such public receipt.\");\n        return;\n    }\n    memset(slots[slot], 0, sizeof(slots[slot]));\n    ids[slot] = 0;\n    kinds[slot] = EMPTY;\n    puts(\"Public receipt cancelled.\");\n}\n\nstatic void process_queue(void)\n{\n    if (!pending.active) {\n        puts(\"The amendment queue is empty.\");\n        return;\n    }\n    memcpy(pending.target, &pending.amendment, sizeof(pending.amendment));\n    pending.active = 0;\n    pending.target = NULL;\n    pending.amendment = 0;\n    puts(\"Amendment processed.\");\n}\n\nstatic void export_sealed(void)\n{\n    uint32_t id;\n    if (read_number(\"Sealed receipt ID: \", 10, &id) != 1) {\n        puts(\"Invalid input.\");\n        return;\n    }\n    int slot = find_slot(id, SEALED);\n    if (slot < 0) {\n        puts(\"No such sealed receipt.\");\n        return;\n    }\n    uint32_t approved;\n    memcpy(&approved, slots[slot] + offsetof(SealedReceipt, approved), sizeof(approved));\n    if (approved != APPROVED_STAMP) {\n        puts(\"Receipt not approved.\");\n        return;\n    }\n\n    FILE *flag = fopen(FLAG_PATH, \"r\");\n    if (flag == NULL) {\n        puts(\"Export unavailable.\");\n        return;\n    }\n    int ch, last = '\\n';\n    while ((ch = fgetc(flag)) != EOF) {\n        putchar(ch);\n        last = ch;\n    }\n    if (last != '\\n')\n        putchar('\\n');\n    fclose(flag);\n}\n\nint main(void)\n{\n    setvbuf(stdout, NULL, _IONBF, 0);\n    for (;;) {\n        puts(\"\\n1. Create public receipt\\n2. Queue amendment\\n3. Cancel public receipt\\n4. Create sealed receipt\\n5. Process queue\\n6. Export sealed receipt\\n7. Exit\");\n        uint32_t choice;\n        int result = read_number(\"Choice: \", 10, &choice);\n        if (result < 0)\n            return 0;\n        if (result == 0) {\n            puts(\"Invalid choice.\");\n            continue;\n        }\n        switch (choice) {\n        case 1: create_receipt(PUBLIC); break;\n        case 2: queue_amendment(); break;\n        case 3: cancel_public(); break;\n        case 4: create_receipt(SEALED); break;\n        case 5: process_queue(); break;\n        case 6: export_sealed(); break;\n        case 7: return 0;\n        default: puts(\"Invalid choice.\"); break;\n        }\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:48:44.721094+00:00",
+  "updated_at": "2026-11-27T06:48:44.721118+00:00"
+}

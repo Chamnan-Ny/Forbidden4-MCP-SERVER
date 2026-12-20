@@ -1,0 +1,367 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "PCAP/PCAPNG with many tiny repeated HTTP requests to one endpoint",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Custom request header carrying a frame/bit index (for example X-Frame-Index)",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Contiguous client ephemeral source-port range across the requests",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 30,
+    "notes": "Most time is identifying the complete pass and the correct bit grouping."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "forensics-http-source-port-covert-bitstream",
+  "technique_id": "TECH-55D3CDBF7BF29A6E",
+  "name": "HTTP covert bitstream — recover sender order from sequential TCP source ports",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Custom HTTP sensor / covert-channel packet capture",
+  "difficulty": "medium",
+  "os": "",
+  "services": [
+    "HTTP"
+  ],
+  "technologies": [
+    "PCAP",
+    "tshark",
+    "HTTP",
+    "TCP source ports",
+    "covert channel"
+  ],
+  "description": "A sensor sends one ASCII bit (or nibble) per HTTP request and labels it with a frame-index header. The capture can deliver requests out of order and repeat indices with different values, so timestamp order and majority voting both fail. The client's ephemeral source ports are allocated monotonically, so sorting by source port reconstructs the true send order. The first complete pass in which every frame index appears exactly once yields the payload, often a password for the next archive.",
+  "concept": "Use TCP source-port monotonicity to recover the sender's ordering of a one-byte-per-request covert bitstream.",
+  "objective": "Decode a covert bit/nibble payload carried by many tiny HTTP requests when the packet capture order is unreliable.",
+  "prerequisites": [],
+  "indicators": [
+    "Hundreds of one-byte HTTP POSTs to one endpoint",
+    "Custom header such as X-Frame-Index with values 0..N-1",
+    "Repeated indices with conflicting bit values",
+    "Client source ports form a contiguous ascending range",
+    "One contiguous port range contains exactly one request per index"
+  ],
+  "flag_method": {
+    "method": "Decode the complete source-port-ordered pass as ASCII bits and use the result as the next-stage password or flag fragment.",
+    "location": "HTTP request bodies plus X-Frame-Index-style headers in a packet capture.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Packet capture timestamps are not sender order; TCP source-port allocation often is.",
+    "Majority voting is invalid when repeated indices belong to different frames or passes.",
+    "Split requests into contiguous source-port ranges; the pass with every index exactly once is the clean frame.",
+    "Try MSB-first and LSB-first bit grouping and all small rotations before declaring the decode unreadable.",
+    "The decoded value is usually a password for the next artifact; validate it against that artifact's verifier instead of guessing."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on an AICA forensics challenge: 182 one-byte HTTP POSTs with X-Frame-Index 0..87 and conflicting repeats decoded to an 11-character password only after sorting the first complete pass by TCP source port.",
+    "evidence": "The source-port-sorted pass produced a readable leetspeak password that opened the AES-256 ZIP containing the next hint.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T00:00:00+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a real challenge; no live secret is stored in this record.",
+  "when": {
+    "signals": [
+      "many repeated tiny HTTP requests carry one bit or nibble each",
+      "a header identifies a frame index",
+      "timestamp order yields inconsistent or non-ASCII bits",
+      "the challenge hints that one capture opens a locked archive"
+    ],
+    "services": [
+      "HTTP"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "dump-requests",
+      "order": 1,
+      "phase": "collection",
+      "title": "Dump every request with frame, source port, headers, and body",
+      "action": "Use tshark to export frame number, source port, destination port, full request headers, and http.file_data for all requests to the sensor endpoint.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r capture.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e tcp.dstport -e http.request.line -e http.file_data > reqs.tsv",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e tcp.dstport -e http.request.line -e http.file_data > reqs.tsv",
+          "description": "",
+          "expected": "One row per request with a one-byte body and a frame-index header."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One row per request with a one-byte body and a frame-index header.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use -T json or -e data if http.file_data is empty for chunked bodies.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "split-passes",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Split requests into passes by contiguous source-port ranges",
+      "action": "Sort by tcp.srcport and find contiguous ranges. A clean pass has every expected index exactly once; partial passes have missing or duplicate indices and must be discarded.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "rows.sort(key=lambda r: r.srcport)\nfor lo, hi in contiguous_ranges(rows):\n    print(lo, hi, len(rows[lo:hi]), missing_and_dupes(rows[lo:hi]))",
+      "language": "python",
+      "tool": "",
+      "expected": "One range containing exactly one request for each frame index 0..N-1.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If ports are not contiguous, cluster by connection start time and check which cluster covers all indices once.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-bits",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decode the clean pass as ASCII bits",
+      "action": "For each index take the one-byte body ('0'/'1' or a hex nibble), concatenate in index order, group into 8-bit bytes MSB-first, and print the result. Try LSB-first and small rotations if it is not printable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "bits = ''.join(body[index] for index in range(N))\nout = bytes(int(bits[i:i+8], 2) for i in range(0, len(bits), 8))\nprint(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "A short printable ASCII value, often a leetspeak password.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try LSB-first grouping, complement, byte reversal, and rotations; score against [A-Za-z0-9_{}?!-].",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "use-key",
+      "order": 4,
+      "phase": "verification",
+      "title": "Use the decoded value on the next artifact",
+      "action": "Try the decoded string as the password for the hinted archive or key store. Confirm with an AES password verifier or by reading the expected inner file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "pyzipper.AESZipFile(archive).setpassword(candidate.encode()).read('hint.txt')",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport pyzipper\nwith pyzipper.AESZipFile('locked.zip') as z:\n    z.setpassword(candidate.encode())\n    print(z.read('hint.txt'))\nPY",
+          "description": "",
+          "expected": "The inner hint or file contents."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The inner hint or file contents.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the raw bytes, hex, reversed, and case variants; never brute-force beyond a small evidence-derived set.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "dump-requests",
+      "order": 1,
+      "phase": "collection",
+      "title": "Dump every request with frame, source port, headers, and body",
+      "action": "Use tshark to export frame number, source port, destination port, full request headers, and http.file_data for all requests to the sensor endpoint.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r capture.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e tcp.dstport -e http.request.line -e http.file_data > reqs.tsv",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e tcp.dstport -e http.request.line -e http.file_data > reqs.tsv",
+          "description": "",
+          "expected": "One row per request with a one-byte body and a frame-index header."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One row per request with a one-byte body and a frame-index header.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use -T json or -e data if http.file_data is empty for chunked bodies.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "split-passes",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Split requests into passes by contiguous source-port ranges",
+      "action": "Sort by tcp.srcport and find contiguous ranges. A clean pass has every expected index exactly once; partial passes have missing or duplicate indices and must be discarded.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "rows.sort(key=lambda r: r.srcport)\nfor lo, hi in contiguous_ranges(rows):\n    print(lo, hi, len(rows[lo:hi]), missing_and_dupes(rows[lo:hi]))",
+      "language": "python",
+      "tool": "",
+      "expected": "One range containing exactly one request for each frame index 0..N-1.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If ports are not contiguous, cluster by connection start time and check which cluster covers all indices once.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-bits",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decode the clean pass as ASCII bits",
+      "action": "For each index take the one-byte body ('0'/'1' or a hex nibble), concatenate in index order, group into 8-bit bytes MSB-first, and print the result. Try LSB-first and small rotations if it is not printable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "bits = ''.join(body[index] for index in range(N))\nout = bytes(int(bits[i:i+8], 2) for i in range(0, len(bits), 8))\nprint(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "A short printable ASCII value, often a leetspeak password.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try LSB-first grouping, complement, byte reversal, and rotations; score against [A-Za-z0-9_{}?!-].",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "use-key",
+      "order": 4,
+      "phase": "verification",
+      "title": "Use the decoded value on the next artifact",
+      "action": "Try the decoded string as the password for the hinted archive or key store. Confirm with an AES password verifier or by reading the expected inner file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "pyzipper.AESZipFile(archive).setpassword(candidate.encode()).read('hint.txt')",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport pyzipper\nwith pyzipper.AESZipFile('locked.zip') as z:\n    z.setpassword(candidate.encode())\n    print(z.read('hint.txt'))\nPY",
+          "description": "",
+          "expected": "The inner hint or file contents."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The inner hint or file contents.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the raw bytes, hex, reversed, and case variants; never brute-force beyond a small evidence-derived set.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "python3",
+    "pyzipper"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-05T00:00:00+00:00",
+  "updated_at": "2026-12-05T04:02:25.052581+00:00"
+}

@@ -1,0 +1,269 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "crypto-rsa-deterministic-seeded-key-reconstruction",
+  "technique_id": "TECH-6059D7A6AF4BDA89",
+  "name": "Reconstruct RSA private key from deterministic seed-based key generation",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Web / CTF",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "RSA",
+    "RSA-PSS",
+    "SHA-256",
+    "Flask"
+  ],
+  "description": "Applications sometimes generate RSA keys deterministically from a predictable string (username, email, timestamp) and expose the derivation details in debug logs. If p and q are derived from hashes of that seed, the private key can be reconstructed and signatures forged.",
+  "concept": "Recover the RSA private key for a target identity and forge a valid signature when key generation is deterministic.",
+  "objective": "Recover the RSA private key for a target identity and forge a valid signature when key generation is deterministic.",
+  "prerequisites": [],
+  "indicators": [
+    "debug/status endpoint discloses key-generation steps or seed pattern",
+    "RSA public key is unusually small (e.g. 512-bit) for an advertised 2048-bit key",
+    "key generation is described as deterministic",
+    "username-only login or profile endpoint exposes the victim public key"
+  ],
+  "flag_method": {
+    "method": "Submit forged signature to the application's verify endpoint.",
+    "location": "verification response",
+    "format": "application-specific"
+  },
+  "lessons_learned": [
+    "Deterministic RSA key generation from a public username is equivalent to publishing the private key.",
+    "Small advertised key sizes and debug logs are strong signals to reconstruct rather than factor.",
+    "Match the application's exact signature padding; RSA-PSS MAX_LENGTH is common for 512-bit keys."
+  ],
+  "negative_results": [],
+  "source": {},
+  "source_urls": [],
+  "source_repository": "",
+  "author": "",
+  "license": "",
+  "verification": {
+    "status": "needs_review",
+    "tested": true,
+    "notes": "Technique executed successfully against a live CTF target; flag redacted.",
+    "evidence": "Live /verify returned Signature Valid after reconstructing p,q from SHA-256 seed and signing with RSA-PSS SHA-256.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T11:36:50.370479+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Technique executed successfully against a live CTF target; flag redacted. Live /verify returned Signature Valid after reconstructing p,q from SHA-256 seed and signing with RSA-PSS SHA-256.",
+  "when": {
+    "signals": [
+      "deterministic key generation",
+      "seed pattern in debug logs",
+      "forge signature",
+      "predictable RSA primes"
+    ],
+    "not_for": [
+      "properly random RSA keys",
+      "keys generated with a CSPRNG and unknown seed"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "collect-seed-and-public-key",
+      "order": 1,
+      "phase": "recon",
+      "title": "Collect seed derivation and target public key",
+      "action": "Read debug/status pages and public profile/key endpoints. Record the exact seed template, hash steps, prime-selection rule, public exponent, and target modulus.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s http://TARGET/debug; curl -s http://TARGET/profile/USER",
+      "commands": [
+        {
+          "shell": "curl -s http://TARGET/debug; curl -s http://TARGET/profile/USER",
+          "description": "",
+          "expected": "Seed template and PEM public key."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Seed template and PEM public key.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Enumerate /debug, /profile/<user>, /api/users, and source maps.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-primes",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Derive p and q from the seed",
+      "action": "Recreate the documented derivation. Common pattern: p = next_prime(int(SHA256(seed), 'big')); q = next_prime(int(SHA256(seed + b'pki'), 'big')). Verify p*q equals the public modulus.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from hashlib import sha256\nfrom Crypto.Util.number import isPrime\n\ndef next_prime(x):\n    if x % 2 == 0: x += 1\n    while not isPrime(x): x += 2\n    return x\n\nseed = b'USER_lovenote_2026_valentine'\np = next_prime(int.from_bytes(sha256(seed).digest(), 'big'))\nq = next_prime(int.from_bytes(sha256(seed + b'pki').digest(), 'big'))\nassert p * q == n",
+      "language": "python",
+      "tool": "",
+      "expected": "p*q matches the published modulus.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try little-endian conversion, swapped p/q, different suffix constants, or hash-to-prime expansion.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-and-sign",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Rebuild the private key and forge a signature",
+      "action": "Compute d = e^-1 mod (p-1)(q-1), construct the RSA private key, and sign the verifier's test message with the same padding/hash the application uses. RSA-PSS with SHA-256 and maximum salt is common; try PKCS#1 v1.5 or raw hash signing if needed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from cryptography.hazmat.primitives.asymmetric import rsa, padding\nfrom cryptography.hazmat.primitives import hashes\n\nd = pow(e, -1, (p - 1) * (q - 1))\npriv = rsa.RSAPrivateNumbers(p, q, d, d % (p - 1), d % (q - 1), pow(q, -1, p), rsa.RSAPublicNumbers(e, n)).private_key()\nsig = priv.sign(message, padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH), hashes.SHA256())\nprint(sig.hex())",
+      "language": "python",
+      "tool": "",
+      "expected": "Verifier returns Signature Valid and reveals the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try PSS salt length 0, PKCS#1 v1.5, raw RSA over SHA-256 digest, or the app's exact message encoding.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "collect-seed-and-public-key",
+      "order": 1,
+      "phase": "recon",
+      "title": "Collect seed derivation and target public key",
+      "action": "Read debug/status pages and public profile/key endpoints. Record the exact seed template, hash steps, prime-selection rule, public exponent, and target modulus.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s http://TARGET/debug; curl -s http://TARGET/profile/USER",
+      "commands": [
+        {
+          "shell": "curl -s http://TARGET/debug; curl -s http://TARGET/profile/USER",
+          "description": "",
+          "expected": "Seed template and PEM public key."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Seed template and PEM public key.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Enumerate /debug, /profile/<user>, /api/users, and source maps.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-primes",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Derive p and q from the seed",
+      "action": "Recreate the documented derivation. Common pattern: p = next_prime(int(SHA256(seed), 'big')); q = next_prime(int(SHA256(seed + b'pki'), 'big')). Verify p*q equals the public modulus.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from hashlib import sha256\nfrom Crypto.Util.number import isPrime\n\ndef next_prime(x):\n    if x % 2 == 0: x += 1\n    while not isPrime(x): x += 2\n    return x\n\nseed = b'USER_lovenote_2026_valentine'\np = next_prime(int.from_bytes(sha256(seed).digest(), 'big'))\nq = next_prime(int.from_bytes(sha256(seed + b'pki').digest(), 'big'))\nassert p * q == n",
+      "language": "python",
+      "tool": "",
+      "expected": "p*q matches the published modulus.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try little-endian conversion, swapped p/q, different suffix constants, or hash-to-prime expansion.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-and-sign",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Rebuild the private key and forge a signature",
+      "action": "Compute d = e^-1 mod (p-1)(q-1), construct the RSA private key, and sign the verifier's test message with the same padding/hash the application uses. RSA-PSS with SHA-256 and maximum salt is common; try PKCS#1 v1.5 or raw hash signing if needed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from cryptography.hazmat.primitives.asymmetric import rsa, padding\nfrom cryptography.hazmat.primitives import hashes\n\nd = pow(e, -1, (p - 1) * (q - 1))\npriv = rsa.RSAPrivateNumbers(p, q, d, d % (p - 1), d % (q - 1), pow(q, -1, p), rsa.RSAPublicNumbers(e, n)).private_key()\nsig = priv.sign(message, padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH), hashes.SHA256())\nprint(sig.hex())",
+      "language": "python",
+      "tool": "",
+      "expected": "Verifier returns Signature Valid and reveals the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try PSS salt length 0, PKCS#1 v1.5, raw RSA over SHA-256 digest, or the app's exact message encoding.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "python3",
+    "cryptography",
+    "pycryptodome"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T11:36:50.371066+00:00",
+  "updated_at": "2026-12-02T11:36:50.512687+00:00"
+}

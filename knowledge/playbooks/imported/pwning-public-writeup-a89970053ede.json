@@ -1,0 +1,191 @@
+{
+  "id": "pwning-public-writeup-a89970053ede",
+  "technique_id": "TECH-CF6EEAC9F803BA9E",
+  "name": "M-Poly Cipher",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Twctf 2019",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The code operated on matrices stored on the stack, and reversed (roughly) to the following sage code:",
+  "concept": "The code operated on matrices stored on the stack, and reversed (roughly) to the following sage code:",
+  "objective": "Reproduce the documented solution for M-Poly Cipher and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Reversing",
+    "Cracking the Cipher",
+    "Getting the Flag"
+  ],
+  "flag_method": {
+    "method": "public.key is just the A,B,C matrices stored consecutively as unsigned C integers. flag.enc is the same but for matrices D,E,F. With flagenc being the contents of flag.enc and publickey being the contents of public.key: Which yields the flag <REDACTED_FLAG>.",
+    "location": "Getting the Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2019/m_poly_cipher/README.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "twctf2019/m_poly_cipher/README.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:28.013059+00:00",
+    "content_sha256": "17e8b53057c64cd01daf423223a877e3b34cab7f7542e6d597f8d1416de5f354",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d17d27f76d69be3b9ee5c5205883615ca05395f67a9e3c7767b42285df3dc7fe",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2019/m_poly_cipher/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2019/m_poly_cipher/README.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:28.013079+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "M-Poly Cipher",
+      "general",
+      "Twctf 2019"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "The code operated on matrices stored on the stack, and reversed (roughly) to the following sage code:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def genkey():\n    A,B,P = [random_matrix(GF(2^32-5), 8, 8) for _ in range(3)]\n    # The next two lines are incorrect, but for our purposes are same as the actual executable\n    # since both result in rank 4 matrices with the first 4 rows linearly independent.\n    A[4:8] = A[0:4] * randrange(2^32-5)\n    B[4:8] = B[0:4] * randrange(2^32-5)\n    pub = (A, B, -A*P*P-B*P)\n    priv = P\n    return (pub, priv)\n\ndef enc(pub, msg):\n    A,B,C = pub\n    M = msg # the matrix of a message (up to 64 bytes) is just every entry is 1 byte of the message\n    H = random_matrix(GF(2^32-5), 8, 8)\n    return (H*A, H*B, H*C+M)\n\ndef dec(priv, cip):\n    P = priv\n    D,E,F = cip\n    return D*P*P + E*P + F",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Cracking the Cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "cracking-the-cipher",
+      "phase": "analysis",
+      "title": "Cracking the Cipher",
+      "action": "From the files provided, we have the pub=(A,B,C) and cip=(D,E,F) matrices. We need to find the M matrix. We see that F = HC + M, so if we can figure out H then we have C and F and then can figure out M. To find H, we know that D = HA and E = HB, but all of A, B, D, E are all singular (rank 4) we cannot solve them individually, however we are able to solve them together by creating block matrices of rank 8 from each one. Specifically, the following solve code yields the M matrix.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def crack(pub, cip):\n        A,B,C = pub\n        D,E,F = cip\n        preH = block_matrix(GF(2^32-5), [[A,B]])\n        postH = block_matrix(GF(2^32-5), [[D,E]])\n        H = preH.solve_left(postH)\n        M = F - H*C\n        return M",
+      "language": "python",
+      "tool": "",
+      "expected": "We see that F = HC + M, so if we can figure out H then we have C and F and then can figure out M.",
+      "next_step": "Getting the Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-the-flag",
+      "phase": "flag_recovery",
+      "title": "Getting the Flag",
+      "action": "public.key is just the A,B,C matrices stored consecutively as unsigned C integers. flag.enc is the same but for matrices D,E,F. With flagenc being the contents of flag.enc and publickey being the contents of public.key: Which yields the flag <REDACTED_FLAG>.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from struct import unpack\n\nkeydata = unpack(\"I\"*8*8*3, publickey)\nflagdata = unpack(\"I\"*8*8*3, flagenc)\n\nA = matrix(GF(2^32-5), 8, keydata[0:64])\nB = matrix(GF(2^32-5), 8, keydata[64:128])\nC = matrix(GF(2^32-5), 8, keydata[128:192])\n\nD = matrix(GF(2^32-5), 8, flagdata[0:64])\nE = matrix(GF(2^32-5), 8, flagdata[64:128])\nF = matrix(GF(2^32-5), 8, flagdata[128:192])\n\npub = (A,B,C)\ncip = (D,E,F)\n\nM = crack(pub, cip)\n\nflag = \"\".join(chr(elem) for row in M for elem in row if elem != 0)\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "The code operated on matrices stored on the stack, and reversed (roughly) to the following sage code:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def genkey():\n    A,B,P = [random_matrix(GF(2^32-5), 8, 8) for _ in range(3)]\n    # The next two lines are incorrect, but for our purposes are same as the actual executable\n    # since both result in rank 4 matrices with the first 4 rows linearly independent.\n    A[4:8] = A[0:4] * randrange(2^32-5)\n    B[4:8] = B[0:4] * randrange(2^32-5)\n    pub = (A, B, -A*P*P-B*P)\n    priv = P\n    return (pub, priv)\n\ndef enc(pub, msg):\n    A,B,C = pub\n    M = msg # the matrix of a message (up to 64 bytes) is just every entry is 1 byte of the message\n    H = random_matrix(GF(2^32-5), 8, 8)\n    return (H*A, H*B, H*C+M)\n\ndef dec(priv, cip):\n    P = priv\n    D,E,F = cip\n    return D*P*P + E*P + F",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Cracking the Cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "cracking-the-cipher",
+      "phase": "analysis",
+      "title": "Cracking the Cipher",
+      "action": "From the files provided, we have the pub=(A,B,C) and cip=(D,E,F) matrices. We need to find the M matrix. We see that F = HC + M, so if we can figure out H then we have C and F and then can figure out M. To find H, we know that D = HA and E = HB, but all of A, B, D, E are all singular (rank 4) we cannot solve them individually, however we are able to solve them together by creating block matrices of rank 8 from each one. Specifically, the following solve code yields the M matrix.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def crack(pub, cip):\n        A,B,C = pub\n        D,E,F = cip\n        preH = block_matrix(GF(2^32-5), [[A,B]])\n        postH = block_matrix(GF(2^32-5), [[D,E]])\n        H = preH.solve_left(postH)\n        M = F - H*C\n        return M",
+      "language": "python",
+      "tool": "",
+      "expected": "We see that F = HC + M, so if we can figure out H then we have C and F and then can figure out M.",
+      "next_step": "Getting the Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-the-flag",
+      "phase": "flag_recovery",
+      "title": "Getting the Flag",
+      "action": "public.key is just the A,B,C matrices stored consecutively as unsigned C integers. flag.enc is the same but for matrices D,E,F. With flagenc being the contents of flag.enc and publickey being the contents of public.key: Which yields the flag <REDACTED_FLAG>.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from struct import unpack\n\nkeydata = unpack(\"I\"*8*8*3, publickey)\nflagdata = unpack(\"I\"*8*8*3, flagenc)\n\nA = matrix(GF(2^32-5), 8, keydata[0:64])\nB = matrix(GF(2^32-5), 8, keydata[64:128])\nC = matrix(GF(2^32-5), 8, keydata[128:192])\n\nD = matrix(GF(2^32-5), 8, flagdata[0:64])\nE = matrix(GF(2^32-5), 8, flagdata[64:128])\nF = matrix(GF(2^32-5), 8, flagdata[128:192])\n\npub = (A,B,C)\ncip = (D,E,F)\n\nM = crack(pub, cip)\n\nflag = \"\".join(chr(elem) for row in M for elem in row if elem != 0)\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:28.336038+00:00",
+  "updated_at": "2026-11-26T14:19:44.344918+00:00"
+}

@@ -1,0 +1,227 @@
+{
+  "id": "hax1ng-cryovault-2026-quals-d8a40f5fc588",
+  "technique_id": "TECH-1E286415FD1F3B84",
+  "name": "Phantom Mesh",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A smart lighting mesh at an office has a device on it that nobody added, and it sends a short diagnostics report at the same time every day. You get an over-the-air radio capture, the raw signal straight off the coordinator antenna, and the vendor's notes on their protocol. Nobody has the network key. Recover the report and read the flag out of it. You are given mesh.pcap, the raw I/Q trace and nonces under traces/, and the vendor protocol notes under docs/. The flag is in isfcr{...} format, with printable ASCII and no spaces inside the braces.",
+  "concept": "Reproduce the documented solution for Phantom Mesh and recover the flag.",
+  "objective": "Reproduce the documented solution for Phantom Mesh and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "Exploitation",
+    "Exploitation (command 2)",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "isfcr{...}"
+  },
+  "lessons_learned": [
+    "A side channel can live in the *transmitter*: a sloppy PA supply turned the radio envelope itself into a power trace.",
+    "CPA on the first-round SBOX[nonce ^ key] with known nonces + many aligned traces recovers an AES key one byte at a time.",
+    "AEAD tags are free verification — the KEY_CONFIRM match and the CCM tag both confirm each recovered key before you trust it.",
+    "Read the \"flavor\" docs carefully; the missing decoupling cap and \"software AES\" lines *are* the vulnerability."
+  ],
+  "source": {
+    "repository": "hax1ng/Cryovault-2026-Quals",
+    "url": "https://github.com/hax1ng/Cryovault-2026-Quals/blob/f93878a9e631c8fa68c5a49d1e1add381aec4b5b/forensics/phantom-mesh/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "forensics/phantom-mesh/README.md",
+    "commit": "f93878a9e631c8fa68c5a49d1e1add381aec4b5b",
+    "retrieved_at": "2026-11-25T15:08:10.623069+00:00",
+    "content_sha256": "c4e23f2d726ff21be6f3a08b6f58edc2350e7e9b5865e2f2bd6d7b7494cede7b",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "411de6437faa852793387bc2ed3b5d869e045d320cea063065ebae2a4a6eea8e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/Cryovault-2026-Quals/blob/f93878a9e631c8fa68c5a49d1e1add381aec4b5b/forensics/phantom-mesh/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/Cryovault-2026-Quals/blob/f93878a9e631c8fa68c5a49d1e1add381aec4b5b/forensics/phantom-mesh/README.md"
+  ],
+  "source_repository": "hax1ng/Cryovault-2026-Quals",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:08:10.623175+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Phantom Mesh",
+      "network_forensics",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "Three artifacts matter: mesh.pcap — IEEE 802.15.4 frames carrying the Lumeta Mesh Protocol (LMP). traces/iq.npz — 2,500 aligned I/Q recordings (one per transmitted KEY_CONFIRM). Not committed here — 43 MB. traces/nonces.csv — the public 16-byte nonce that went on air during each recording. Listing the raw 802.15.4 payloads shows the traffic shape: Every LMP PDU begins 1c 03 . Most frames are small SECURE_REPORTs (cmd 0x21). The notable ones: Frames 32–39: plaintext KEY_CONFIRM (cmd 0x12). Frame",
+      "purpose": "",
+      "precondition": "",
+      "command": "tshark -r mesh.pcap -T fields -e frame.number -e wpan.src16 -e wpan.dst16 -e data.data",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "shows the traffic shape: Every LMP PDU begins 1c 03 .",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Stage 1 — CPA to recover the TC Link Key (solve_cpa.py). The script builds all 16×256 Hamming-weight hypotheses, normalizes both hypotheses and power columns, and does the correlation as one matrix multiply (torch/GPU for speed; iq.npz required): Winning bytes → TC Link Key 7cf8b0b78be9f36a225c1e70692e1e1c. Confirming it's real. KEY_CONFIRM carries a tag derived \"deterministically from nonce under the TC Link Key, truncated to 8 octets.\" The natural construction AES-ECB(tc_key, nonce)[:8] exactl",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve_cpa.py traces/iq.npz traces/nonces.csv",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "$ python3 decrypt_lmp.py\nKEY_CONFIRM tag check OK: c38d863b06d04469\nNetwork Key: ffa0be732cd8f56eae8caa21359baf06\nFLAG:",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Stage 1 — CPA to recover the TC Link Key (solve_cpa.py). The script builds all 16×256 Hamming-weight hypotheses, normalizes both hypotheses and power columns, and does the correlation as one matrix multiply (torch/GPU for speed; iq.npz required): Winning bytes → TC Link Key 7cf8b0b78be9f36a225c1e70692e1e1c. Confirming it's real. KEY_CONFIRM carries a tag derived \"deterministically from nonce under the TC Link Key, truncated to 8 octets.\" The natural construction AES-ECB(tc_key, nonce)[:8] exactl",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "nonce = eui64_le[::-1] + counter + sec_ctl   # EUI-64 big-endian in the nonce\naad   = sec_ctl + counter + eui64_le          # little-endian in the AAD",
+      "language": "python",
+      "tool": "",
+      "expected": "$ python3 decrypt_lmp.py\nKEY_CONFIRM tag check OK: c38d863b06d04469\nNetwork Key: ffa0be732cd8f56eae8caa21359baf06\nFLAG:",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "Three artifacts matter: mesh.pcap — IEEE 802.15.4 frames carrying the Lumeta Mesh Protocol (LMP). traces/iq.npz — 2,500 aligned I/Q recordings (one per transmitted KEY_CONFIRM). Not committed here — 43 MB. traces/nonces.csv — the public 16-byte nonce that went on air during each recording. Listing the raw 802.15.4 payloads shows the traffic shape: Every LMP PDU begins 1c 03 . Most frames are small SECURE_REPORTs (cmd 0x21). The notable ones: Frames 32–39: plaintext KEY_CONFIRM (cmd 0x12). Frame",
+      "purpose": "",
+      "precondition": "",
+      "command": "tshark -r mesh.pcap -T fields -e frame.number -e wpan.src16 -e wpan.dst16 -e data.data",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "shows the traffic shape: Every LMP PDU begins 1c 03 .",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Stage 1 — CPA to recover the TC Link Key (solve_cpa.py). The script builds all 16×256 Hamming-weight hypotheses, normalizes both hypotheses and power columns, and does the correlation as one matrix multiply (torch/GPU for speed; iq.npz required): Winning bytes → TC Link Key 7cf8b0b78be9f36a225c1e70692e1e1c. Confirming it's real. KEY_CONFIRM carries a tag derived \"deterministically from nonce under the TC Link Key, truncated to 8 octets.\" The natural construction AES-ECB(tc_key, nonce)[:8] exactl",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve_cpa.py traces/iq.npz traces/nonces.csv",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "$ python3 decrypt_lmp.py\nKEY_CONFIRM tag check OK: c38d863b06d04469\nNetwork Key: ffa0be732cd8f56eae8caa21359baf06\nFLAG:",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Stage 1 — CPA to recover the TC Link Key (solve_cpa.py). The script builds all 16×256 Hamming-weight hypotheses, normalizes both hypotheses and power columns, and does the correlation as one matrix multiply (torch/GPU for speed; iq.npz required): Winning bytes → TC Link Key 7cf8b0b78be9f36a225c1e70692e1e1c. Confirming it's real. KEY_CONFIRM carries a tag derived \"deterministically from nonce under the TC Link Key, truncated to 8 octets.\" The natural construction AES-ECB(tc_key, nonce)[:8] exactl",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "nonce = eui64_le[::-1] + counter + sec_ctl   # EUI-64 big-endian in the nonce\naad   = sec_ctl + counter + eui64_le          # little-endian in the AAD",
+      "language": "python",
+      "tool": "",
+      "expected": "$ python3 decrypt_lmp.py\nKEY_CONFIRM tag check OK: c38d863b06d04469\nNetwork Key: ffa0be732cd8f56eae8caa21359baf06\nFLAG:",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "tshark"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:08:10.713982+00:00",
+  "updated_at": "2026-11-25T16:19:43.168124+00:00"
+}

@@ -1,0 +1,224 @@
+{
+  "id": "pwning-public-writeup-03f21f71b6be",
+  "technique_id": "TECH-903E327503F3769C",
+  "name": "pwn100 secret holder",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Hitcon 2016",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "Break the Secret Holder and find the secret. nc {target_ip} 5566 (link to binary)",
+  "concept": "Break the Secret Holder and find the secret. nc {target_ip} 5566 (link to binary)",
+  "objective": "Reproduce the documented solution for pwn100 secret holder and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Reversing",
+    "Exploit",
+    "Exploit (command 2)",
+    "Exploit (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2016/pwn100-secret-holder/readme.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "hitcon2016/pwn100-secret-holder/readme.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:05.215139+00:00",
+    "content_sha256": "e731eac7ab2d1f478fab36c86d29ac5c036fc9cdfe7e1928b6fe9a6a9c313f0a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "514bd37b8c34acbcb7bbb48396411838d4904d7dd5ca908a97906e621449f32d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2016/pwn100-secret-holder/readme.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2016/pwn100-secret-holder/readme.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:05.215166+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "pwn100 secret holder",
+      "decompilation",
+      "Hitcon 2016"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "Since the code was pretty simple, I'll just give an approximate decompilation with some details omitted here:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char *g_big_secret;\nchar *g_huge_secret;\nchar *g_small_secret;\nint g_have_big_secret;\nint g_have_huge_secret;\nint g_have_small_secret;\n\nvoid keep_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      if (!g_have_small_secret) {\n        g_have_small_secret = calloc(1, 40);\n        g_have_small_secret = 1;\n        read(0, g_have_small_secret, 40);\n      }\n     case HUGE:\n        // same as above with size 400000\n     case BIG:\n        // same as above with size 4000\n  }\n}\n\nvoid renew_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      if (g_have_small_secret) {\n        read(0, g_have_small_secret, 40);\n      }\n     case HUGE:\n        // same as above with size 400000\n     case BIG:\n        // same as above with size 4000\n  }\n}\n\nvoid wipe_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      free(g_small_secret);\n      g_have_small_secret = 0;\n      break;\n     case HUGE:\n        // same as above\n     case BIG:\n        // same as above\n  }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define unlink(AV, P, BK, FD) {                                            \\\n    FD = P->fd;                                                               \\\n    BK = P->bk;                                                               \\\n    if (__builtin_expect (FD->bk != P || BK->fd != P, 0))                     \\\n      malloc_printerr (check_action, \"corrupted double-linked list\", P, AV);  \\\n    else {                                                                    \\\n        FD->bk = BK;                                                          \\\n        BK->fd = FD;                                                          \\\n        if (!in_smallbin_range (P->size)                                      \\\n            && __builtin_expect (P->fd_nextsize != NULL, 0)) {                \\\n            ...                                                               \\\n          }                                                                   \\\n      }                                                                       \\\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-command-2",
+      "phase": "exploitation",
+      "title": "Exploit (command 2)",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm\n\nDocumented artifact:\n+---------+------+\n| big     |small |\n+---------+------+-------+\n| huge                   |\n+--------------------+---+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-command-3",
+      "phase": "exploitation",
+      "title": "Exploit (command 3)",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm\n\nDocumented artifact:\n+---------+------+\n| big     |small |\n+---------+------+--------------------+\n| fake     fake_small fake_prev_inuse |\n+--------------------+----------------+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "Since the code was pretty simple, I'll just give an approximate decompilation with some details omitted here:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char *g_big_secret;\nchar *g_huge_secret;\nchar *g_small_secret;\nint g_have_big_secret;\nint g_have_huge_secret;\nint g_have_small_secret;\n\nvoid keep_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      if (!g_have_small_secret) {\n        g_have_small_secret = calloc(1, 40);\n        g_have_small_secret = 1;\n        read(0, g_have_small_secret, 40);\n      }\n     case HUGE:\n        // same as above with size 400000\n     case BIG:\n        // same as above with size 4000\n  }\n}\n\nvoid renew_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      if (g_have_small_secret) {\n        read(0, g_have_small_secret, 40);\n      }\n     case HUGE:\n        // same as above with size 400000\n     case BIG:\n        // same as above with size 4000\n  }\n}\n\nvoid wipe_secret() {\n  int type = read_choice();\n  switch (type) {\n    case SMALL:\n      free(g_small_secret);\n      g_have_small_secret = 0;\n      break;\n     case HUGE:\n        // same as above\n     case BIG:\n        // same as above\n  }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define unlink(AV, P, BK, FD) {                                            \\\n    FD = P->fd;                                                               \\\n    BK = P->bk;                                                               \\\n    if (__builtin_expect (FD->bk != P || BK->fd != P, 0))                     \\\n      malloc_printerr (check_action, \"corrupted double-linked list\", P, AV);  \\\n    else {                                                                    \\\n        FD->bk = BK;                                                          \\\n        BK->fd = FD;                                                          \\\n        if (!in_smallbin_range (P->size)                                      \\\n            && __builtin_expect (P->fd_nextsize != NULL, 0)) {                \\\n            ...                                                               \\\n          }                                                                   \\\n      }                                                                       \\\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-command-2",
+      "phase": "exploitation",
+      "title": "Exploit (command 2)",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm\n\nDocumented artifact:\n+---------+------+\n| big     |small |\n+---------+------+-------+\n| huge                   |\n+--------------------+---+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-command-3",
+      "phase": "exploitation",
+      "title": "Exploit (command 3)",
+      "action": "The g_*_secret pointers are laid out so that if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can be adjusted so that &fd->bk == &bk->fd). to get into this situation, we want to get into the state where g_huge_secret points in front of an allocated g_sm\n\nDocumented artifact:\n+---------+------+\n| big     |small |\n+---------+------+--------------------+\n| fake     fake_small fake_prev_inuse |\n+--------------------+----------------+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "if g_big_secret and g_huge_secret point to the same place, is possible to unlink a chunk whose fd and bk pointers point to &g_big_secret - 0x10 without failing forward and backward link checks (note: it is not strictly necessary for g_big_secret and g_huge_secret to be the same, since fd and bk can",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:05.541164+00:00",
+  "updated_at": "2026-11-26T13:50:05.541178+00:00"
+}

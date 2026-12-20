@@ -1,0 +1,294 @@
+{
+  "id": "kristoferua-compfest-ctf-2026-writeups-7028accf5527",
+  "technique_id": "TECH-8AF38C722CFA4309",
+  "name": "IT'S ME, BURHAN!",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Java"
+  ],
+  "description": "At first the JAR looks like a simple menu program. Frieren can see the profile, list quests, complete quests, export data, and read an archive sigil. Burhan has an additional admin menu with option 13: The local JAR does not contain the real flag. The archive content is taken from the remote environment, then transformed with a per-run operation chain. Because of that, hardcoding anything from the local run gives only a fake/dev value. The interesting parts are:",
+  "concept": "At first the JAR looks like a simple menu program. Frieren can see the profile, list quests, complete quests, export data, and read an archive sigil. Burhan has an additional admin menu with option 13: The local JAR does not contain the real flag. The archive content is taken from the remote environment, then transformed with a per-run operation chain. Because of that, hardcoding anything from the local run gives only a fake/dev value. The interesting parts are:",
+  "objective": "Reproduce the documented solution for IT'S ME, BURHAN! and recover the flag.",
+  "prerequisites": [
+    "Install: python -m pip install -r requirements.txt"
+  ],
+  "indicators": [
+    "Challenge summary",
+    "Reversing the password generation",
+    "Decoding the sealed archive",
+    "Running it"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "COMPFEST18{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "kristoferUA/COMPFEST-CTF-2026-writeups",
+    "url": "https://github.com/kristoferUA/COMPFEST-CTF-2026-writeups/blob/6bc274fb4c306748a7500b39713e5304ea8d579e/COMPFEST18-BurhanQuest-writeup/README.md",
+    "author": "kristoferUA",
+    "license": "not stated",
+    "path": "COMPFEST18-BurhanQuest-writeup/README.md",
+    "commit": "6bc274fb4c306748a7500b39713e5304ea8d579e",
+    "retrieved_at": "2026-11-27T13:04:51.112544+00:00",
+    "content_sha256": "fcc24517a194387bdd26192430f912f0b61791634f35f010ec265a99ad1f2b15",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "ca6ea4c213b64e84309102f5b0a50e924571eb927dc7af1344fe9017b8fffdbf",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/kristoferUA/COMPFEST-CTF-2026-writeups/blob/6bc274fb4c306748a7500b39713e5304ea8d579e/COMPFEST18-BurhanQuest-writeup/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/kristoferUA/COMPFEST-CTF-2026-writeups/blob/6bc274fb4c306748a7500b39713e5304ea8d579e/COMPFEST18-BurhanQuest-writeup/README.md"
+  ],
+  "source_repository": "kristoferUA/COMPFEST-CTF-2026-writeups",
+  "author": "kristoferUA",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 5/5 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:04:51.112585+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "IT'S ME, BURHAN!",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "challenge-summary",
+      "phase": "analysis",
+      "title": "Challenge summary",
+      "action": "At first the JAR looks like a simple menu program. Frieren can see the profile, list quests, complete quests, export data, and read an archive sigil. Burhan has an additional admin menu with option 13: The local JAR does not contain the real flag. The archive content is taken from the remote environment, then transformed with a per-run operation chain. Because of that, hardcoding anything from the local run gives only a fake/dev value. The interesting parts are:",
+      "purpose": "",
+      "precondition": "Install: python -m pip install -r requirements.txt",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "13. Lihat Arsip Tersegel\n...\nprofile: level + initial coins\nquest list: rewards\nhidden quest chain: 3 quest IDs\nsigil-pertempuran: integer per completed hidden quest\nsigil-arsip: hex value\nsigil-ekspor: hex value\nadmin password: <REDACTED_SECRET> from all collected values\nsealed archive: transformed flag bytes",
+      "next_step": "Reversing the password generation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "reversing-the-password-generation",
+      "phase": "analysis",
+      "title": "Reversing the password generation",
+      "action": "The admin password is not static. It is derived from the current game state. The hidden quest chain is generated from Frieren's level and initial coins: The three quest IDs are zero-based in the algorithm, but the remote menu expects names like Q6, Q17, Q12. After each selected quest we collect a battle sigil: Between those quests we also query archive/export sigils: These values, together with level, initial coins, and the final coin total after rewards, are hashed into the admin password. The",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "seed = sha256(i2b(level) + i2b(initial_coins))\nn = first_8_bytes_as_positive_long(seed) % 4896\nchain = perm_unrank(n, 18, 3)",
+      "language": "python",
+      "tool": "",
+      "expected": "sigil-pertempuran [Q6]: 25146\nsigil-pertempuran [Q6>Q17]: 34480\nsigil-pertempuran [Q6>Q17>Q12]: 32532\n...\nsigil-arsip\nsigil-ekspor\nsigil-arsip\n...\nlevel=13\ninitial_coins=7583\nchain=[6, 17, 12]\nsigil-pertempuran #1=25146\nsigil-arsip #1=b85d0a8b2511\nsigil-pertempuran #2=34480\nsigil-ekspor=c74a418cd4d2\nsigil-pertempuran #3=32532\nsigil-arsip #2=9dd54338417d\nadmin_password=U7CLJFB4MBHPSVOQ\nops=[11, 9, 10, 8, 0, 12, 16, 14, 6]",
+      "next_step": "Decoding the sealed archive",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decoding-the-sealed-archive",
+      "phase": "exploitation",
+      "title": "Decoding the sealed archive",
+      "action": "Burhan's option 13 prints a long hex string, not the flag directly: The same ops chain used during password derivation is reused for the archive bytes. To recover the plaintext, we apply inverse byte operations in reverse order: This gives the flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cur = bytes.fromhex(sealed_hex)\nfor op in reversed(ops):\n    cur = inv_byte_op(op, cur)\nprint(cur.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "ff9ec1aa51fb319b033871d8bf94d79830e1535f06cc1c2bf5b986c9c4d071c94ad3bc01ccd5674e846e270e46aef6a80e5f8b20aab11a84e7fb1cc1ece0bb69d2f302\n...\n<REDACTED_FLAG>",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python -m venv .venv\nsource .venv/bin/activate          # Windows: .venv\\Scripts\\activate\npython -m pip install -r requirements.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it-command-2",
+      "phase": "analysis",
+      "title": "Running it (command 2)",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python solve.py \\\n  --host {target_ip} \\\n  --port 30077 \\\n  --token 'ctfd_your_token_here'",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it-command-3",
+      "phase": "analysis",
+      "title": "Running it (command 3)",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "export CTFD_TOKEN='ctfd_your_token_here'\npython solve.py --host {target_ip} --port 30077",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "challenge-summary",
+      "phase": "analysis",
+      "title": "Challenge summary",
+      "action": "At first the JAR looks like a simple menu program. Frieren can see the profile, list quests, complete quests, export data, and read an archive sigil. Burhan has an additional admin menu with option 13: The local JAR does not contain the real flag. The archive content is taken from the remote environment, then transformed with a per-run operation chain. Because of that, hardcoding anything from the local run gives only a fake/dev value. The interesting parts are:",
+      "purpose": "",
+      "precondition": "Install: python -m pip install -r requirements.txt",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "13. Lihat Arsip Tersegel\n...\nprofile: level + initial coins\nquest list: rewards\nhidden quest chain: 3 quest IDs\nsigil-pertempuran: integer per completed hidden quest\nsigil-arsip: hex value\nsigil-ekspor: hex value\nadmin password: <REDACTED_SECRET> from all collected values\nsealed archive: transformed flag bytes",
+      "next_step": "Reversing the password generation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "reversing-the-password-generation",
+      "phase": "analysis",
+      "title": "Reversing the password generation",
+      "action": "The admin password is not static. It is derived from the current game state. The hidden quest chain is generated from Frieren's level and initial coins: The three quest IDs are zero-based in the algorithm, but the remote menu expects names like Q6, Q17, Q12. After each selected quest we collect a battle sigil: Between those quests we also query archive/export sigils: These values, together with level, initial coins, and the final coin total after rewards, are hashed into the admin password. The",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "seed = sha256(i2b(level) + i2b(initial_coins))\nn = first_8_bytes_as_positive_long(seed) % 4896\nchain = perm_unrank(n, 18, 3)",
+      "language": "python",
+      "tool": "",
+      "expected": "sigil-pertempuran [Q6]: 25146\nsigil-pertempuran [Q6>Q17]: 34480\nsigil-pertempuran [Q6>Q17>Q12]: 32532\n...\nsigil-arsip\nsigil-ekspor\nsigil-arsip\n...\nlevel=13\ninitial_coins=7583\nchain=[6, 17, 12]\nsigil-pertempuran #1=25146\nsigil-arsip #1=b85d0a8b2511\nsigil-pertempuran #2=34480\nsigil-ekspor=c74a418cd4d2\nsigil-pertempuran #3=32532\nsigil-arsip #2=9dd54338417d\nadmin_password=U7CLJFB4MBHPSVOQ\nops=[11, 9, 10, 8, 0, 12, 16, 14, 6]",
+      "next_step": "Decoding the sealed archive",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decoding-the-sealed-archive",
+      "phase": "exploitation",
+      "title": "Decoding the sealed archive",
+      "action": "Burhan's option 13 prints a long hex string, not the flag directly: The same ops chain used during password derivation is reused for the archive bytes. To recover the plaintext, we apply inverse byte operations in reverse order: This gives the flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cur = bytes.fromhex(sealed_hex)\nfor op in reversed(ops):\n    cur = inv_byte_op(op, cur)\nprint(cur.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "ff9ec1aa51fb319b033871d8bf94d79830e1535f06cc1c2bf5b986c9c4d071c94ad3bc01ccd5674e846e270e46aef6a80e5f8b20aab11a84e7fb1cc1ece0bb69d2f302\n...\n<REDACTED_FLAG>",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python -m venv .venv\nsource .venv/bin/activate          # Windows: .venv\\Scripts\\activate\npython -m pip install -r requirements.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it-command-2",
+      "phase": "analysis",
+      "title": "Running it (command 2)",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python solve.py \\\n  --host {target_ip} \\\n  --port 30077 \\\n  --token 'ctfd_your_token_here'",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it-command-3",
+      "phase": "analysis",
+      "title": "Running it (command 3)",
+      "action": "Python 3.10 or newer is recommended. Run against the remote service: The token can also be passed through an environment variable: Offline archive decoding is supported too:",
+      "purpose": "",
+      "precondition": "",
+      "command": "export CTFD_TOKEN='ctfd_your_token_here'\npython solve.py --host {target_ip} --port 30077",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:04:52.425122+00:00",
+  "updated_at": "2026-11-27T13:04:52.425138+00:00"
+}

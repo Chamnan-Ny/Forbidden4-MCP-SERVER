@@ -1,0 +1,94 @@
+# Locked... or Not?
+
+> Companion write-up derived from a structured playbook.
+> Technique ID: `TECH-802EF3AF8C2D8402`
+> Repository: Gems52/deadface-ctf-2026-writeups
+> Original path: writeups/mobile/locked-or-not.md
+> Source: https://github.com/Gems52/deadface-ctf-2026-writeups/blob/ea9f891a7b86244656e60ddbad81cf3c8d8fe231/writeups/mobile/locked-or-not.md
+> License: MIT
+> Validation: unverified
+> Verification: imported
+> Category: miscellaneous
+
+**Category:** `miscellaneous`
+**Subcategory:** `encoding`
+**Platform:** Unknown
+**Difficulty:** 
+
+## Description
+
+A junior DEADFACE developer built an Android app ("df-securenotes") to store a secure note. The note is protected by a password nobody can guess. Rather than trying to brute-force the password, the challenge asks to "tear the app apart", i.e. reverse-engineer it.
+
+## Concept
+
+A junior DEADFACE developer built an Android app ("df-securenotes") to store a secure note. The note is protected by a password nobody can guess. Rather than trying to brute-force the password, the challenge asks to "tear the app apart", i.e. reverse-engineer it.
+
+## Objective
+
+Reproduce the documented solution for Locked... or Not? and recover the flag.
+
+## Validation Notes
+
+Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.
+
+## Indicators
+
+- Step 1: An APK is just a ZIP file
+- Step 2: Look for secrets before looking for the password check
+- Step 3: Decode it
+- Flag
+
+## Tools
+
+strings, file
+
+## Phases
+
+### analysis: Step 1: An APK is just a ZIP file
+
+Android application packages (.apk) are regular ZIP archives. Unzipping one gives the app's manifest, resources, and, most importantly, its compiled code in one or more classes.dex files (Dalvik EXecutable, Android's bytecode format).
+
+```bash
+sha256sum df-securenotes_apk.zip
+b5f6e9a0a75f404103fc2d08542165015f8934e8d76433a513ca1a4705f006ca
+
+unzip df-securenotes_apk.zip
+unzip -o df-securenotes.apk -d x
+ls x
+AndroidManifest.xml classes.dex classes2.dex resources.arsc ...
+```
+
+### analysis: Step 2: Look for secrets before looking for the password check
+
+Rather than disassembling the whole app, a fast first move on any mobile challenge is to run strings on every DEX file. Hard-coded secrets, debug leftovers, and API keys are extremely common mistakes in real-world apps, and this challenge's title, "Locked... or Not?", is a strong hint that the lock is not as solid as it looks. This string sits next to method and field names like getSecureBackupText and apiKeyBackup, which are then passed into android.util.Base64.decode(). In other words: the dev
+
+```bash
+strings classes2.dex | grep -E '^[A-Za-z0-9+/=]{16,}$'
+ZGVhZGZhY2V7ZXotbW9iaWxlLXRvLXN0YXJ0fQ==
+```
+
+### exploitation: Step 3: Decode it
+
+Base64 is not encryption, just an encoding, decoding it requires no key at all:
+
+```bash
+echo 'ZGVhZGZhY2V7ZXotbW9iaWxlLXRvLXN0YXJ0fQ==' | base64 -d
+<REDACTED_FLAG>
+```
+
+### flag_recovery: Flag
+
+Lesson: never trust client-side "secure" storage; if the secret has to be readable by the app, it is readable by an attacker too. ← Back to index
+
+Documented artifact:
+<REDACTED_FLAG>
+
+## Source
+
+- Repository: `Gems52/deadface-ctf-2026-writeups`
+- Path: `writeups/mobile/locked-or-not.md`
+- Commit: `ea9f891a7b86244656e60ddbad81cf3c8d8fe231`
+- URL: https://github.com/Gems52/deadface-ctf-2026-writeups/blob/ea9f891a7b86244656e60ddbad81cf3c8d8fe231/writeups/mobile/locked-or-not.md
+
+This companion is a derived methodology document, not a copy of the
+original article. See the source URL for the author's full text.

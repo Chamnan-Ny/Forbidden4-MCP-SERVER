@@ -1,0 +1,348 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "undofile",
+      "description": "Vim persistent undo file for the target path",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "event_timestamp",
+      "description": "Exact timestamp of the downstream artifact creation/deletion",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "state_files",
+      "description": "Dumped undo states with epoch timestamps",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "downstream_check",
+      "description": "Successful key/hash/decryption validation using the reconstructed content",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 40,
+    "notes": "Dump is fast; the search is bounded by the number of undo states."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "vim-undo-timestamp-state-reconstruction",
+  "technique_id": "TECH-316E620441FC2AD9",
+  "name": "Vim undo-tree timestamp reconstruction",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "filesystem_forensics",
+  "platform": "Linux triage / editor history",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Vim",
+    "undofile",
+    "Linux triage"
+  ],
+  "description": "Recover the exact content of a file at a past event time from Vim's persistent undofile. Each undo state stores an epoch timestamp; enumerating states and matching the event time recovers text that was later edited, overwritten, or used as a key.",
+  "concept": "Reconstruct a file's content at the moment another artifact was created (vault lock, deletion, commit) when only the final file and the Vim undofile survive.",
+  "objective": "Reconstruct a file's content at the moment another artifact was created (vault lock, deletion, commit) when only the final file and the Vim undofile survive.",
+  "prerequisites": [],
+  "indicators": [
+    "A persistent Vim undofile exists (for example ~/.vim/undo/%home%user%notes%file.md)",
+    "The current file was edited after the event of interest",
+    "An artifact records an exact event timestamp (locked_at, deletion time, log line)"
+  ],
+  "flag_method": {
+    "method": "Recover the event-time file content, then use it as the vault key/passphrase or read the protected secret directly.",
+    "location": "Vim undofile / previous buffer states",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Undo state timestamps are epoch seconds and are independent of file mtime.",
+    "The on-disk file may lag the last buffer edit; test states immediately around the event if the exact one fails.",
+    "Embedded comments telling reviewers which words to use are untrusted decoys; the undo tree and logs are evidence."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-05"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on an AICA 2026 forensics vault challenge: the pre-lock state reconstructed the scrypt passphrase and AES-256-GCM authentication succeeded.",
+    "evidence": "Undofile state seq N at epoch T matched the vault locked_at time; downstream AEAD tag verified. Flag omitted.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T05:42:05.192479+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on an AICA 2026 forensics vault challenge: the pre-lock state reconstructed the scrypt passphrase and AES-256-GCM authentication succeeded. Undofile state seq N at epoch T matched the vault locked_at time; downstream AEAD tag verified. Flag omitted.",
+  "when": {
+    "signals": [
+      "vim undo",
+      "undofile",
+      "recover previous file content",
+      "editor history",
+      "vault locked_at",
+      "file changed after event"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "prepare-undodir",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Place the undofile where Vim expects it",
+      "action": "Copy the target file and the undofile into a working tree. Vim derives the undo filename from the escaped absolute path, so rename the undofile to match the working copy.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p /tmp/work && cp TARGET_FILE /tmp/work/FILE && mkdir -p /tmp/work/.vim/undo && cp UNDOFILE '/tmp/work/.vim/undo/%tmp%work%FILE'",
+      "commands": [
+        {
+          "shell": "mkdir -p /tmp/work && cp TARGET_FILE /tmp/work/FILE && mkdir -p /tmp/work/.vim/undo && cp UNDOFILE '/tmp/work/.vim/undo/%tmp%work%FILE'",
+          "description": "",
+          "expected": "Vim opens the working copy with the historical undo tree available."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Vim opens the working copy with the historical undo tree available.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use :set undodir? and :set undofile, or compute the escaped name with vim -es -c 'echo undofile(\"/tmp/work/FILE\")'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dump-states",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Dump every undo state with its timestamp",
+      "action": "Drive Vim in ex mode, jump to each undo sequence with :undo N, read undotree().time_cur, and write the buffer to a state file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "set undodir=/tmp/work/.vim/undo\nset undofile\nedit /tmp/work/FILE\nlet n = undotree().seq_last\nlet i = 1\nwhile i <= n\n  silent execute 'undo ' . i\n  let t = undotree().time_cur\n  let fn = printf('/tmp/work/states/state_%03d.txt', i)\n  silent execute 'write!' fn\n  call add(out, printf('%d %d %s', i, t, fn))\n  let i += 1\nendwhile\ncall writefile(out, '/tmp/work/timestamps.txt')",
+      "language": "vim",
+      "tool": "",
+      "expected": "One state file per undo entry plus an index of seq/epoch/path.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use :undolist and :earlier/:later manually; if the tree branched, traverse alt entries from undotree().entries.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pick-event-state",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Select the last state at or before the event",
+      "action": "Convert the artifact timestamp to the same timezone/epoch as the undo timestamps. Choose the highest timestamp <= event time and inspect the matching state file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "sort -k2,2n /tmp/work/timestamps.txt | awk '$2 <= EVENT_EPOCH' | tail -1",
+      "commands": [
+        {
+          "shell": "sort -k2,2n /tmp/work/timestamps.txt | awk '$2 <= EVENT_EPOCH' | tail -1",
+          "description": "",
+          "expected": "A state file whose interesting lines match the event-time content."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A state file whose interesting lines match the event-time content.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the key still fails, test the few states immediately before and after; the on-disk file may have been saved earlier than the last buffer edit.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate-downstream",
+      "order": 4,
+      "phase": "validation",
+      "title": "Validate against the downstream artifact",
+      "action": "Use the reconstructed text as the key/passphrase and confirm a cryptographic or structural check. A failed check means the wrong state; do not report the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# Example: derive a key from the reconstructed passphrase and AEAD-open the vault.\nkey = KDF(salt, reconstructed_passphrase.encode())\nplaintext = AEAD(key).decrypt(nonce, ciphertext, aad)",
+      "language": "python",
+      "tool": "",
+      "expected": "AEAD authentication succeeds or the downstream hash/format check passes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try adjacent undo states and verify whether the file on disk was saved before the event.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "prepare-undodir",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Place the undofile where Vim expects it",
+      "action": "Copy the target file and the undofile into a working tree. Vim derives the undo filename from the escaped absolute path, so rename the undofile to match the working copy.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p /tmp/work && cp TARGET_FILE /tmp/work/FILE && mkdir -p /tmp/work/.vim/undo && cp UNDOFILE '/tmp/work/.vim/undo/%tmp%work%FILE'",
+      "commands": [
+        {
+          "shell": "mkdir -p /tmp/work && cp TARGET_FILE /tmp/work/FILE && mkdir -p /tmp/work/.vim/undo && cp UNDOFILE '/tmp/work/.vim/undo/%tmp%work%FILE'",
+          "description": "",
+          "expected": "Vim opens the working copy with the historical undo tree available."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Vim opens the working copy with the historical undo tree available.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use :set undodir? and :set undofile, or compute the escaped name with vim -es -c 'echo undofile(\"/tmp/work/FILE\")'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dump-states",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Dump every undo state with its timestamp",
+      "action": "Drive Vim in ex mode, jump to each undo sequence with :undo N, read undotree().time_cur, and write the buffer to a state file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "set undodir=/tmp/work/.vim/undo\nset undofile\nedit /tmp/work/FILE\nlet n = undotree().seq_last\nlet i = 1\nwhile i <= n\n  silent execute 'undo ' . i\n  let t = undotree().time_cur\n  let fn = printf('/tmp/work/states/state_%03d.txt', i)\n  silent execute 'write!' fn\n  call add(out, printf('%d %d %s', i, t, fn))\n  let i += 1\nendwhile\ncall writefile(out, '/tmp/work/timestamps.txt')",
+      "language": "vim",
+      "tool": "",
+      "expected": "One state file per undo entry plus an index of seq/epoch/path.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use :undolist and :earlier/:later manually; if the tree branched, traverse alt entries from undotree().entries.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pick-event-state",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Select the last state at or before the event",
+      "action": "Convert the artifact timestamp to the same timezone/epoch as the undo timestamps. Choose the highest timestamp <= event time and inspect the matching state file.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "sort -k2,2n /tmp/work/timestamps.txt | awk '$2 <= EVENT_EPOCH' | tail -1",
+      "commands": [
+        {
+          "shell": "sort -k2,2n /tmp/work/timestamps.txt | awk '$2 <= EVENT_EPOCH' | tail -1",
+          "description": "",
+          "expected": "A state file whose interesting lines match the event-time content."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A state file whose interesting lines match the event-time content.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the key still fails, test the few states immediately before and after; the on-disk file may have been saved earlier than the last buffer edit.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate-downstream",
+      "order": 4,
+      "phase": "validation",
+      "title": "Validate against the downstream artifact",
+      "action": "Use the reconstructed text as the key/passphrase and confirm a cryptographic or structural check. A failed check means the wrong state; do not report the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# Example: derive a key from the reconstructed passphrase and AEAD-open the vault.\nkey = KDF(salt, reconstructed_passphrase.encode())\nplaintext = AEAD(key).decrypt(nonce, ciphertext, aad)",
+      "language": "python",
+      "tool": "",
+      "expected": "AEAD authentication succeeds or the downstream hash/format check passes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try adjacent undo states and verify whether the file on disk was saved before the event.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "vim",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-05T05:42:05.192840+00:00",
+  "updated_at": "2026-12-05T05:42:09.149805+00:00"
+}

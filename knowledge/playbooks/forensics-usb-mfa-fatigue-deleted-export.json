@@ -1,0 +1,428 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Raw FAT/USB disk image with a deleted archive or deleted directory entry",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered shell history/notes tying the activity to MFA fatigue and exfiltration",
+      "required": false,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 5,
+    "max_minutes": 20,
+    "notes": "Most time is reading the notes and deriving the credential; deleted-file recovery is seconds with fls/icat."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "possible_secret"
+  ],
+  "id": "forensics-usb-mfa-fatigue-deleted-export",
+  "technique_id": "TECH-5A9636E88F176000",
+  "name": "USB image MFA-fatigue intrusion — recover deleted encrypted export",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "disk_usb_forensics",
+  "platform": "AICA Cambodia CTF / USB forensic image",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "FAT16",
+    "SleuthKit",
+    "PowerShell",
+    "ZIP",
+    "MFA fatigue"
+  ],
+  "description": "A FAT16 USB image contains an operator's notes, backup scripts, shell history, and a deleted password-protected export. Recover the deleted ZIP with SleuthKit, derive the credential from a reversed-base64 PowerShell variable, decrypt the export, and read the incident-proof file.",
+  "concept": "Prove the MFA-fatigue intrusion path and recover the stolen data from the deleted encrypted archive.",
+  "objective": "Prove the MFA-fatigue intrusion path and recover the stolen data from the deleted encrypted archive.",
+  "prerequisites": [],
+  "indicators": [
+    "Raw disk image or USB .dd/.img with a FAT filesystem",
+    "Notes or scripts mentioning Okta Verify push spam, MFA fatigue, or repeated push attempts",
+    "Shell history containing smbclient, zip -P, curl -T, and rm",
+    "fls marks an archive entry as deleted (`*`) while its clusters remain",
+    "PowerShell script builds a credential with ToCharArray/Reverse/FromBase64String"
+  ],
+  "flag_method": {
+    "method": "Recover the deleted password-protected export, derive the credential from the PowerShell script, decrypt, and read the incident-proof README.",
+    "location": "README/incident-proof file inside the deleted export ZIP.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "FAT deletion removes the directory entry, not the cluster chain; icat usually recovers the full file.",
+    "MFA fatigue evidence is often in notes and push-spam spacing comments, not in authentication logs on the USB.",
+    "PowerShell credential obfuscation with ToCharArray/Reverse/FromBase64String is trivially reversible.",
+    "The shell history and the deleted archive corroborate each other; use both to rule out decoys."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on the AICA mfa-fatigue USB image: FAT16 listing, deleted ap_export.zip recovery via icat, reversed-base64 service credential from nightly_sync.ps1, and unzip decryption.",
+    "evidence": "fls showed a deleted ZIP inode; icat recovered a valid ZIP; nightly_sync.ps1 contained the reversed/base64 credential construction; unzip -P produced README.txt with the flag.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T02:09:22.069476+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on the AICA mfa-fatigue USB image: FAT16 listing, deleted ap_export.zip recovery via icat, reversed-base64 service credential from nightly_sync.ps1, and unzip decryption. fls showed a deleted ZIP inode; icat recovered a valid ZIP; nightly_sync.ps1 contained the reversed/base64 credential construction; unzip -P produced README.txt with the flag.",
+  "when": {
+    "signals": [
+      "USB/disk image challenge with a deleted archive",
+      "MFA push-spam or Okta Verify narrative",
+      "credential obfuscated by reversing and base64-decoding a string"
+    ],
+    "services": [
+      "Okta Verify",
+      "SMB file share",
+      "HTTPS upload"
+    ],
+    "os": "Windows / FAT16 removable media",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify-fat-image",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the filesystem and list live/deleted entries",
+      "action": "Confirm the image is a filesystem, list the volume layout, and enumerate all entries with timestamps and deletion flags.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {image}; fsstat {image}; fls -r -p -l {image}",
+      "commands": [
+        {
+          "shell": "file {image}; fsstat {image}; fls -r -p -l {image}",
+          "description": "",
+          "expected": "FAT16/FAT32/NTFS layout and a recursive listing; deleted entries are marked with `*` in the inode field."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "FAT16/FAT32/NTFS layout and a recursive listing; deleted entries are marked with `*` in the inode field.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If fsstat fails, run `mmls` and use the partition offset with `fls -o <offset>`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover-inodes",
+      "order": 2,
+      "phase": "collection",
+      "title": "Extract live files and deleted archives by inode",
+      "action": "Use icat for each interesting inode, including deleted ones. FAT deletion usually removes only the directory entry, so the data chain is still readable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p out; for ino in {inodes}; do icat {image} \"$ino\" > \"out/file_${ino}.bin\"; done; file out/*",
+      "commands": [
+        {
+          "shell": "mkdir -p out; for ino in {inodes}; do icat {image} \"$ino\" > \"out/file_${ino}.bin\"; done; file out/*",
+          "description": "",
+          "expected": "Recovered ZIP/docx/text files with their original content; a deleted archive is still a valid ZIP."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Recovered ZIP/docx/text files with their original content; a deleted archive is still a valid ZIP.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Carve the archive signature with binwalk/foremost if the inode chain is damaged.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "read-intrusion-context",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Read notes, shell history, and backup scripts",
+      "action": "Extract the visible ZIP and document files. Reconstruct the intrusion from notes, .bash_history, and PowerShell scripts; identify the credential source and exfiltration path.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -o out/file_{visible_zip_inode}.bin -d out/scripts; cat out/scripts/scripts/*.ps1; cat out/file_{bash_history_inode}.bin; unzip -p out/file_{docx_inode}.bin word/document.xml | sed 's/<[^>]*>/ /g'",
+      "commands": [
+        {
+          "shell": "unzip -o out/file_{visible_zip_inode}.bin -d out/scripts; cat out/scripts/scripts/*.ps1; cat out/file_{bash_history_inode}.bin; unzip -p out/file_{docx_inode}.bin word/document.xml | sed 's/<[^>]*>/ /g'",
+          "description": "",
+          "expected": "A consistent story: MFA push spam, VPN/share access, credential location, zip/upload/delete commands."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A consistent story: MFA push spam, VPN/share access, credential location, zip/upload/delete commands.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run `strings -a` on the image and grep for push, Okta, smbclient, zip -P, curl -T, and rm.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-credential",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Reverse and base64-decode the PowerShell credential",
+      "action": "If a script reverses a string and base64-decodes it, reproduce the transform locally. Do not print the credential in reports; pipe it directly into the decrypt command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64\nencoded = 'PLACEHOLDER_ENCODED_CREDENTIAL'\ncredential = base64.b64decode(encoded[::-1]).decode()\nprint(len(credential))",
+      "language": "python",
+      "tool": "",
+      "expected": "A plausible service password that decrypts the recovered archive.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for UTF-16 base64 or a second XOR/reverse layer; use the script's exact encoding.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-export",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Decrypt the deleted export and read the proof file",
+      "action": "Use unzip with the derived password on the icat-recovered ZIP, then read README/incident-proof files and scan the whole extraction for the flag format.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "SYNC_PW=\"$(python3 -c \"import base64;print(base64.b64decode('PLACEHOLDER_ENCODED_CREDENTIAL'[::-1]).decode())\")\"; unzip -P \"$SYNC_PW\" out/file_{deleted_zip_inode}.bin -d out/ap; grep -RaoE 'PREFIX\\{[^}]+\\}' out/ap",
+      "commands": [
+        {
+          "shell": "SYNC_PW=\"$(python3 -c \"import base64;print(base64.b64decode('PLACEHOLDER_ENCODED_CREDENTIAL'[::-1]).decode())\")\"; unzip -P \"$SYNC_PW\" out/file_{deleted_zip_inode}.bin -d out/ap; grep -RaoE 'PREFIX\\{[^}]+\\}' out/ap",
+          "description": "",
+          "expected": "Extracted CSV/README and the exact incident-proof flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extracted CSV/README and the exact incident-proof flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try `7z x -p...` if unzip rejects the archive; verify the ZIP CRC.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify-fat-image",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the filesystem and list live/deleted entries",
+      "action": "Confirm the image is a filesystem, list the volume layout, and enumerate all entries with timestamps and deletion flags.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {image}; fsstat {image}; fls -r -p -l {image}",
+      "commands": [
+        {
+          "shell": "file {image}; fsstat {image}; fls -r -p -l {image}",
+          "description": "",
+          "expected": "FAT16/FAT32/NTFS layout and a recursive listing; deleted entries are marked with `*` in the inode field."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "FAT16/FAT32/NTFS layout and a recursive listing; deleted entries are marked with `*` in the inode field.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If fsstat fails, run `mmls` and use the partition offset with `fls -o <offset>`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover-inodes",
+      "order": 2,
+      "phase": "collection",
+      "title": "Extract live files and deleted archives by inode",
+      "action": "Use icat for each interesting inode, including deleted ones. FAT deletion usually removes only the directory entry, so the data chain is still readable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p out; for ino in {inodes}; do icat {image} \"$ino\" > \"out/file_${ino}.bin\"; done; file out/*",
+      "commands": [
+        {
+          "shell": "mkdir -p out; for ino in {inodes}; do icat {image} \"$ino\" > \"out/file_${ino}.bin\"; done; file out/*",
+          "description": "",
+          "expected": "Recovered ZIP/docx/text files with their original content; a deleted archive is still a valid ZIP."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Recovered ZIP/docx/text files with their original content; a deleted archive is still a valid ZIP.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Carve the archive signature with binwalk/foremost if the inode chain is damaged.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "read-intrusion-context",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Read notes, shell history, and backup scripts",
+      "action": "Extract the visible ZIP and document files. Reconstruct the intrusion from notes, .bash_history, and PowerShell scripts; identify the credential source and exfiltration path.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -o out/file_{visible_zip_inode}.bin -d out/scripts; cat out/scripts/scripts/*.ps1; cat out/file_{bash_history_inode}.bin; unzip -p out/file_{docx_inode}.bin word/document.xml | sed 's/<[^>]*>/ /g'",
+      "commands": [
+        {
+          "shell": "unzip -o out/file_{visible_zip_inode}.bin -d out/scripts; cat out/scripts/scripts/*.ps1; cat out/file_{bash_history_inode}.bin; unzip -p out/file_{docx_inode}.bin word/document.xml | sed 's/<[^>]*>/ /g'",
+          "description": "",
+          "expected": "A consistent story: MFA push spam, VPN/share access, credential location, zip/upload/delete commands."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A consistent story: MFA push spam, VPN/share access, credential location, zip/upload/delete commands.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run `strings -a` on the image and grep for push, Okta, smbclient, zip -P, curl -T, and rm.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-credential",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Reverse and base64-decode the PowerShell credential",
+      "action": "If a script reverses a string and base64-decodes it, reproduce the transform locally. Do not print the credential in reports; pipe it directly into the decrypt command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64\nencoded = 'PLACEHOLDER_ENCODED_CREDENTIAL'\ncredential = base64.b64decode(encoded[::-1]).decode()\nprint(len(credential))",
+      "language": "python",
+      "tool": "",
+      "expected": "A plausible service password that decrypts the recovered archive.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for UTF-16 base64 or a second XOR/reverse layer; use the script's exact encoding.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-export",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Decrypt the deleted export and read the proof file",
+      "action": "Use unzip with the derived password on the icat-recovered ZIP, then read README/incident-proof files and scan the whole extraction for the flag format.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "SYNC_PW=\"$(python3 -c \"import base64;print(base64.b64decode('PLACEHOLDER_ENCODED_CREDENTIAL'[::-1]).decode())\")\"; unzip -P \"$SYNC_PW\" out/file_{deleted_zip_inode}.bin -d out/ap; grep -RaoE 'PREFIX\\{[^}]+\\}' out/ap",
+      "commands": [
+        {
+          "shell": "SYNC_PW=\"$(python3 -c \"import base64;print(base64.b64decode('PLACEHOLDER_ENCODED_CREDENTIAL'[::-1]).decode())\")\"; unzip -P \"$SYNC_PW\" out/file_{deleted_zip_inode}.bin -d out/ap; grep -RaoE 'PREFIX\\{[^}]+\\}' out/ap",
+          "description": "",
+          "expected": "Extracted CSV/README and the exact incident-proof flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Extracted CSV/README and the exact incident-proof flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try `7z x -p...` if unzip rejects the archive; verify the ZIP CRC.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "fsstat",
+    "fls",
+    "icat",
+    "unzip",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[3].command",
+        "steps[5].command"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-05T02:09:22.071736+00:00"
+    }
+  ],
+  "created_at": "2026-12-05T02:09:22.071853+00:00",
+  "updated_at": "2026-12-05T02:09:22.137526+00:00"
+}

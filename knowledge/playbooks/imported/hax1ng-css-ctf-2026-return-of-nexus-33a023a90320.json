@@ -1,0 +1,265 @@
+{
+  "id": "hax1ng-css-ctf-2026-return-of-nexus-33a023a90320",
+  "technique_id": "TECH-FE73FD8D94971775",
+  "name": "Echoes of the Relay",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "disk_forensics",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "The Kuiper Belt Relay was one of the first Nexus nodes to come back online after the Severance — for exactly 47 seconds. Before it went silent again, an automated recovery system transmitted a damaged storage image from one of its maintenance terminals. Nexus engineers inspected the *visible* files and found nothing useful, but the terminal's final operator apparently hid something before shutdown. Attachment: relay_backup.img (32 MiB raw disk image — omitted here for size, see Files).",
+  "concept": "Reproduce the documented solution for Echoes of the Relay and recover the flag.",
+  "objective": "Reproduce the documented solution for Echoes of the Relay and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial analysis",
+    "Exploitation",
+    "Exploitation (command 2)",
+    "Exploitation (command 3)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "A deleted file is only unlinked, not erased — fls/istat/icat read the inode's",
+    "IEND is where an image viewer stops, not where the file ends; always check for",
+    "Follow the breadcrumbs in order: the deleted note is what tells you the picture is a"
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/css-ctf-2026-return-of-nexus",
+    "url": "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/forensics/echoes-of-the-relay/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "forensics/echoes-of-the-relay/README.md",
+    "commit": "7cbcbb44022c3743af5d20968d431f7a55caf583",
+    "retrieved_at": "2026-11-25T15:07:48.587280+00:00",
+    "content_sha256": "ee65e93f0a23d69389d9eccfd060616cc05fd47a597d0d5ec25a5e56ee31a68e",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "fb2fb49ea6a0ac653a1d21a0a8a0345ee15ca58e7f8bb99d0df5da6c91d9e271",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 4,
+      "passed": 3,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "bash",
+          "error": "bash: line 4: unexpected EOF while looking for matching `''"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/forensics/echoes-of-the-relay/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/forensics/echoes-of-the-relay/README.md"
+  ],
+  "source_repository": "hax1ng/css-ctf-2026-return-of-nexus",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/4 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:48.587364+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/4 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Echoes of the Relay",
+      "disk_forensics",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "The image is a raw ext4 filesystem: Mounting and browsing the *live* tree shows only innocuous files (operator/Pictures/relay_status.png, etc.) — exactly what the engineers saw. The hint (\"tried to preserve something\") points at two classic forensic layers that a casual browse misses: deleted inodes and data appended after a file's logical end. Walking the inode table with the Sleuth Kit surfaces a deleted entry:",
+      "purpose": "",
+      "precondition": "",
+      "command": "file relay_backup.img\nrelay_backup.img: Linux rev 1.0 ext4 filesystem data ...",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "$ fls -r -p relay_backup.img | grep emergency_note\n-/r * 25:   operator/Documents/emergency_note.txt\n$ istat relay_backup.img 25        # unallocated, 0 links — a deleted file",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "icat relay_backup.img 25\nNX-17 PERSONAL NOTE\nThey are wiping the relay.\nI couldn't leave the transmission as a normal file.\nI attached the recovery package to the diagnostic image before the node went offline.\n    archive password = \nLook beyond what the image viewer shows you.\n-NX17",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "icat relay_backup.img 24 > relay_status.png\nunzip -l relay_status.png\nwarning: 19274 extra bytes at beginning or within zipfile\n  Length      Name\n      155     transmission/manifest.txt\n       83     transmission/core_recovery.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "unzip -P severance2101 relay_status.png\ncat transmission/core_recovery.txt\nThe Nexus remembers what the filesystem forgets.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "The image is a raw ext4 filesystem: Mounting and browsing the *live* tree shows only innocuous files (operator/Pictures/relay_status.png, etc.) — exactly what the engineers saw. The hint (\"tried to preserve something\") points at two classic forensic layers that a casual browse misses: deleted inodes and data appended after a file's logical end. Walking the inode table with the Sleuth Kit surfaces a deleted entry:",
+      "purpose": "",
+      "precondition": "",
+      "command": "file relay_backup.img\nrelay_backup.img: Linux rev 1.0 ext4 filesystem data ...",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "$ fls -r -p relay_backup.img | grep emergency_note\n-/r * 25:   operator/Documents/emergency_note.txt\n$ istat relay_backup.img 25        # unallocated, 0 links — a deleted file",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "icat relay_backup.img 25\nNX-17 PERSONAL NOTE\nThey are wiping the relay.\nI couldn't leave the transmission as a normal file.\nI attached the recovery package to the diagnostic image before the node went offline.\n    archive password = \nLook beyond what the image viewer shows you.\n-NX17",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "icat relay_backup.img 24 > relay_status.png\nunzip -l relay_status.png\nwarning: 19274 extra bytes at beginning or within zipfile\n  Length      Name\n      155     transmission/manifest.txt\n       83     transmission/core_recovery.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Recover the deleted note first: So the picture (relay_status.png, inode 24) carries an appended, password-protected archive. Carve the file out and confirm the structure — the PNG IEND ends at byte 19274, immediately followed by a ZIP local-file header (PK\\x03\\x04): Extract with the recovered password:  <REDACTED_SECRET> the source (KUIPER-RELAY-04) and operator (NX-17). The whole flow is scripted in recover.sh; the recovered artifacts are committed under recovered/.",
+      "purpose": "",
+      "precondition": "",
+      "command": "unzip -P severance2101 relay_status.png\ncat transmission/core_recovery.txt\nThe Nexus remembers what the filesystem forgets.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "sleuthkit"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:48.659746+00:00",
+  "updated_at": "2026-11-26T14:18:21.378580+00:00"
+}

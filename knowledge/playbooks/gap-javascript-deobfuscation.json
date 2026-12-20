@@ -1,0 +1,421 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "javascript deobfuscation",
+    "obfuscator.io",
+    "de4js",
+    "jsfuck",
+    "webcrack"
+  ],
+  "related_techniques": [
+    "deobfuscation"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Obfuscated input and the tool/transform used",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Deobfuscated logic or runtime log revealing the check/secret",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Readable validation/decrypt routine",
+      "Hidden strings recovered",
+      "Flag reconstructed"
+    ],
+    "artifacts": [
+      "deobfuscated JS",
+      "runtime log"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Deobfuscator output is still mangled",
+      "likely_cause": "Custom string encoding or control-flow flattening",
+      "alternative": "Hook the decoder at runtime and log return values",
+      "next_technique": "dynamic-instrumentation"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 60,
+    "notes": "Custom packers take longer than stock obfuscator.io output."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-javascript-deobfuscation",
+  "technique_id": "TECH-45E51CB230947235",
+  "name": "JavaScript deobfuscation — identify, beautify, and fold obfuscator.io output",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "javascript_deobfuscation",
+  "platform": "Browser/Node JavaScript",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "JavaScript",
+    "Node.js",
+    "Babel",
+    "AST"
+  ],
+  "description": "Recover readable logic from obfuscated JavaScript produced by obfuscator.io, javascript-obfuscator, jsfuck, or custom packers. Combine beautification, automated deobfuscators, AST transforms, and dynamic hooks instead of reading the mangled code by hand.",
+  "concept": "Most JavaScript obfuscators preserve semantics while hiding strings and control flow; string-array folding and AST simplification expose the original logic.",
+  "objective": "Recover the validation or decryption logic from an obfuscated JavaScript bundle.",
+  "prerequisites": [],
+  "indicators": [
+    "Identifiers like _0xabc123 and a large string array",
+    "while(!![]) or switch-based dispatcher",
+    "eval/Function/atob chains",
+    "Obfuscator.io or javascript-obfuscator markers in the file"
+  ],
+  "flag_method": {
+    "method": "Reimplement the recovered check or read the decoded string.",
+    "location": "Inline constants or the runtime comparison.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Automated deobfuscators handle string-array rotation better than manual edits.",
+    "Runtime hooks beat static reading for custom encodings.",
+    "Always beautify before AST work; minified one-liners break naive transforms."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T08:11:03.757129+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "_0x identifiers",
+      "string array with rotation",
+      "eval or Function constructor",
+      "browser challenge with minified bundle"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the obfuscator",
+      "action": "Look for string arrays, dispatchers, and known obfuscator markers before choosing a tool.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -oE '_0x[a-f0-9]+|while ?\\(!!\\[\\]\\)|atob\\(|eval\\(|Function\\(' challenge.js | sort | uniq -c | sort -rn | head",
+      "commands": [
+        {
+          "shell": "grep -oE '_0x[a-f0-9]+|while ?\\(!!\\[\\]\\)|atob\\(|eval\\(|Function\\(' challenge.js | sort | uniq -c | sort -rn | head",
+          "description": "",
+          "expected": "Obfuscator family and the main string-array variable."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Obfuscator family and the main string-array variable.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for 'obfuscator.io', 'javascript-obfuscator', 'jsfuck', or 'packer' strings.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "beautify",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Beautify and normalize",
+      "action": "Format the bundle so AST tools and manual reading are practical.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npx js-beautify challenge.js -o challenge.pretty.js; npx prettier --parser babel challenge.js > challenge.pretty.js",
+      "commands": [
+        {
+          "shell": "npx js-beautify challenge.js -o challenge.pretty.js; npx prettier --parser babel challenge.js > challenge.pretty.js",
+          "description": "",
+          "expected": "Readable indentation and line structure."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Readable indentation and line structure.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `node -e` with acorn to parse when the file is not valid standalone JS.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "auto",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Run automated deobfuscators",
+      "action": "Try de4js/webcrack/synchrony and compare outputs; they handle string-array rotation and proxy functions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npx webcrack challenge.js -o out/; npx synchrony challenge.js -o out/",
+      "commands": [
+        {
+          "shell": "npx webcrack challenge.js -o out/; npx synchrony challenge.js -o out/",
+          "description": "",
+          "expected": "Partially or fully restored source with readable strings."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Partially or fully restored source with readable strings.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Paste into de4js locally and disable unsafe transforms.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ast",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Fold strings and simplify the AST",
+      "action": "Parse with Babel, evaluate constant string-array lookups, and replace them in the tree.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const parser = require('@babel/parser');\nconst traverse = require('@babel/traverse').default;\nconst generate = require('@babel/generator').default;\nconst fs = require('fs');\nconst ast = parser.parse(fs.readFileSync('challenge.pretty.js','utf8'));\n// evaluate the string-array function, then replace CallExpression nodes with literals\ntraverse(ast, { CallExpression(path) { /* fold known decoder calls */ } });\nfs.writeFileSync('challenge.folded.js', generate(ast).code);",
+      "language": "javascript",
+      "tool": "",
+      "expected": "Strings inlined and dispatcher branches reduced.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Hook the decoder function at runtime and log its return values instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dynamic",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Run with hooks to capture hidden behavior",
+      "action": "Execute in a sandbox and log eval/Function/atob plus network calls.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const vm = require('vm');\nconst code = require('fs').readFileSync('challenge.js','utf8');\nconst sandbox = { console, atob: (s) => { const v = Buffer.from(s,'base64').toString(); console.log('atob', v); return v; }, eval: (s) => { console.log('eval', s); return s; } };\nvm.createContext(sandbox);\nvm.runInContext(code, sandbox);",
+      "language": "javascript",
+      "tool": "",
+      "expected": "Decoded strings or the validation comparison logged.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the final comparison to print both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the obfuscator",
+      "action": "Look for string arrays, dispatchers, and known obfuscator markers before choosing a tool.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -oE '_0x[a-f0-9]+|while ?\\(!!\\[\\]\\)|atob\\(|eval\\(|Function\\(' challenge.js | sort | uniq -c | sort -rn | head",
+      "commands": [
+        {
+          "shell": "grep -oE '_0x[a-f0-9]+|while ?\\(!!\\[\\]\\)|atob\\(|eval\\(|Function\\(' challenge.js | sort | uniq -c | sort -rn | head",
+          "description": "",
+          "expected": "Obfuscator family and the main string-array variable."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Obfuscator family and the main string-array variable.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for 'obfuscator.io', 'javascript-obfuscator', 'jsfuck', or 'packer' strings.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "beautify",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Beautify and normalize",
+      "action": "Format the bundle so AST tools and manual reading are practical.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npx js-beautify challenge.js -o challenge.pretty.js; npx prettier --parser babel challenge.js > challenge.pretty.js",
+      "commands": [
+        {
+          "shell": "npx js-beautify challenge.js -o challenge.pretty.js; npx prettier --parser babel challenge.js > challenge.pretty.js",
+          "description": "",
+          "expected": "Readable indentation and line structure."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Readable indentation and line structure.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `node -e` with acorn to parse when the file is not valid standalone JS.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "auto",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Run automated deobfuscators",
+      "action": "Try de4js/webcrack/synchrony and compare outputs; they handle string-array rotation and proxy functions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npx webcrack challenge.js -o out/; npx synchrony challenge.js -o out/",
+      "commands": [
+        {
+          "shell": "npx webcrack challenge.js -o out/; npx synchrony challenge.js -o out/",
+          "description": "",
+          "expected": "Partially or fully restored source with readable strings."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Partially or fully restored source with readable strings.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Paste into de4js locally and disable unsafe transforms.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ast",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Fold strings and simplify the AST",
+      "action": "Parse with Babel, evaluate constant string-array lookups, and replace them in the tree.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const parser = require('@babel/parser');\nconst traverse = require('@babel/traverse').default;\nconst generate = require('@babel/generator').default;\nconst fs = require('fs');\nconst ast = parser.parse(fs.readFileSync('challenge.pretty.js','utf8'));\n// evaluate the string-array function, then replace CallExpression nodes with literals\ntraverse(ast, { CallExpression(path) { /* fold known decoder calls */ } });\nfs.writeFileSync('challenge.folded.js', generate(ast).code);",
+      "language": "javascript",
+      "tool": "",
+      "expected": "Strings inlined and dispatcher branches reduced.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Hook the decoder function at runtime and log its return values instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dynamic",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Run with hooks to capture hidden behavior",
+      "action": "Execute in a sandbox and log eval/Function/atob plus network calls.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const vm = require('vm');\nconst code = require('fs').readFileSync('challenge.js','utf8');\nconst sandbox = { console, atob: (s) => { const v = Buffer.from(s,'base64').toString(); console.log('atob', v); return v; }, eval: (s) => { console.log('eval', s); return s; } };\nvm.createContext(sandbox);\nvm.runInContext(code, sandbox);",
+      "language": "javascript",
+      "tool": "",
+      "expected": "Decoded strings or the validation comparison logged.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the final comparison to print both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "node",
+    "js-beautify",
+    "de4js",
+    "webcrack",
+    "synchrony",
+    "babel",
+    "prettier"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T08:11:03.761458+00:00",
+  "updated_at": "2026-12-02T08:11:03.761480+00:00"
+}

@@ -1,0 +1,235 @@
+{
+  "id": "dvd848-ctfs-df02ea869405",
+  "technique_id": "TECH-BBCCB2DB38E1919A",
+  "name": "AES-ABC",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "picoCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "AES-ECB is bad, so I rolled my own cipher block chaining mechanism - Addition Block Chaining! You can find the source here: aes-abc.py. The AES-ABC flag is body.enc.ppm",
+  "concept": "AES-ECB is bad, so I rolled my own cipher block chaining mechanism - Addition Block Chaining! You can find the source here: aes-abc.py. The AES-ABC flag is body.enc.ppm",
+  "objective": "Reproduce the documented solution for AES-ABC and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Description:",
+    "Solution:",
+    "Solution: (command 2)",
+    "Solution: (command 3)"
+  ],
+  "flag_method": {
+    "method": "The write-up states: flag is body",
+    "location": "solution text",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/AES-ABC.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2019_picoCTF/AES-ABC.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:54:22.536154+00:00",
+    "content_sha256": "3ab266c3a898f6987a623929a012feb3560108c497100ca9165991401f184e07",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9ad440a56553e3b586620300be8644b46d341df228d7a0506491e17b0be16bee",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "bash",
+          "error": "bash: line 9: `00000070: d17c 24e1 e9a0 cd28 b31d e362 5e3a 49e3  .|$....(...b^:I.'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/AES-ABC.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/AES-ABC.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:54:22.536186+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "AES-ABC",
+      "aes",
+      "picoCTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "AES-ECB is bad, so I rolled my own cipher block chaining mechanism - Addition Block Chaining! You can find the source here: aes-abc.py. The AES-ABC flag is body.enc.ppm",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python\n\nfrom Crypto.Cipher import AES\nfrom key import KEY\nimport os\nimport math\n\nBLOCK_SIZE = 16\nUMAX = int(math.pow(256, BLOCK_SIZE))\n\ndef to_bytes(n):\n    s = hex(n)\n    s_n = s[2:]\n    if 'L' in s_n:\n        s_n = s_n.replace('L', '')\n    if len(s_n) % 2 != 0:\n        s_n = '0' + s_n\n    decoded = s_n.decode('hex')\n\n    pad = (len(decoded) % BLOCK_SIZE)\n    if pad != 0: \n        decoded = \"\\0\" * (BLOCK_SIZE - pad) + decoded\n    return decoded\n\ndef remove_line(s):\n    # returns the header line, and the rest of the file\n    return s[:s.index('\\n') + 1], s[s.index('\\n')+1:]\n\ndef parse_header_ppm(f):\n    data = f.read()\n\n    header = \"\"\n\n    for i in range(3):\n        header_i, data = remove_line(data)\n        header += header_i\n\n    return header, data\n        \n\ndef pad(pt):\n    padding = BLOCK_SIZE - len(pt) % BLOCK_SIZE\n    return pt + (chr(padding) * padding)\n\ndef aes_abc_encrypt(pt):\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ct = cipher.encrypt(pad(pt))\n\n    blocks = [ct[i * BLOCK_SIZE:(i+1) * BLOCK_SIZE] for i in range(len(ct) / BLOCK_SIZE)]\n    iv = os.urandom(16)\n    blocks.insert(0, iv)\n    \n    for i in range(len(blocks) - 1):\n        prev_blk = int(blocks[i].encode('hex'), 16)\n        curr_blk = int(blocks[i+1].encode('hex'), 16)\n\n        n_curr_blk = (prev_blk + curr_blk) % UMAX\n        blocks[i+1] = to_bytes(n_curr_blk)\n\n    ct_abc = \"\".join(blocks)\n \n    return iv, ct_abc, ct\n\nif __name__==\"__main__\":\n    with open('flag.ppm', 'rb') as f:\n        header, data = parse_header_ppm(f)\n    \n    iv, c_img, ct = aes_abc_encrypt(data)\n\n    with open('body.enc.ppm', 'wb') as fw:\n        fw.write(header)\n        fw.write(c_img)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An",
+      "purpose": "",
+      "precondition": "",
+      "command": "root@kali:/media/sf_CTFs/pico/AES-ABC# xxd body.enc.ppm | head\n00000000: 5036 0a31 3839 3520 3832 300a 3235 350a  P6.1895 820.255.\n00000010: cee8 bfc1 9950 7cb9 4946 bcc0 dae7 d1a1  .....P|.IF......\n00000020: 4f56 a5f1 a6b3 34cb daea 9886 70ca e5ac  OV....4.....p...\n00000030: cfc4 8c21 b415 ecde 6c8e 744c 06ad f9b7  ...!....l.tL....\n00000040: 5032 7251 c178 a4f0 fe32 5011 9c91 0dc2  P2rQ.x...2P.....\n00000050: d0a0 5881 cedb 5d03 8fd6 2bd7 3274 21cd  ..X...]...+.2t!.\n00000060: 510e 3eb1 dc3e 1516 217a 079c c857 35d8  Q.>..>..!z...W5.\n00000070: d17c 24e1 e9a0 cd28 b31d e362 5e3a 49e3  .|$....(...b^:I.\n00000080: 51ea 0b11 f703 853b 44c1 bf27 f41d 5dee  Q......;D..'..].\n00000090: d257 f142 0466 3d4d d665 9aed 8a00 71f9  .W.B.f=M.e....q.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def aes_abc_encrypt(pt):\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ct = cipher.encrypt(pad(pt))\n\n    blocks = [ct[i * BLOCK_SIZE:(i+1) * BLOCK_SIZE] for i in range(len(ct) / BLOCK_SIZE)]\n    iv = os.urandom(16)\n    blocks.insert(0, iv)\n    \n    for i in range(len(blocks) - 1):\n        prev_blk = int(blocks[i].encode('hex'), 16)\n        curr_blk = int(blocks[i+1].encode('hex'), 16)\n\n        n_curr_blk = (prev_blk + curr_blk) % UMAX\n        blocks[i+1] = to_bytes(n_curr_blk)\n\n    ct_abc = \"\".join(blocks)\n \n    return iv, ct_abc, ct",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An\n\nDocumented artifact:\nABC(0) = IV\nFor n=1..num_ebc_blocks: ABC(n+1) = ( EBC(n) + ABC(n) ) % UMAX",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "AES-ECB is bad, so I rolled my own cipher block chaining mechanism - Addition Block Chaining! You can find the source here: aes-abc.py. The AES-ABC flag is body.enc.ppm",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python\n\nfrom Crypto.Cipher import AES\nfrom key import KEY\nimport os\nimport math\n\nBLOCK_SIZE = 16\nUMAX = int(math.pow(256, BLOCK_SIZE))\n\ndef to_bytes(n):\n    s = hex(n)\n    s_n = s[2:]\n    if 'L' in s_n:\n        s_n = s_n.replace('L', '')\n    if len(s_n) % 2 != 0:\n        s_n = '0' + s_n\n    decoded = s_n.decode('hex')\n\n    pad = (len(decoded) % BLOCK_SIZE)\n    if pad != 0: \n        decoded = \"\\0\" * (BLOCK_SIZE - pad) + decoded\n    return decoded\n\ndef remove_line(s):\n    # returns the header line, and the rest of the file\n    return s[:s.index('\\n') + 1], s[s.index('\\n')+1:]\n\ndef parse_header_ppm(f):\n    data = f.read()\n\n    header = \"\"\n\n    for i in range(3):\n        header_i, data = remove_line(data)\n        header += header_i\n\n    return header, data\n        \n\ndef pad(pt):\n    padding = BLOCK_SIZE - len(pt) % BLOCK_SIZE\n    return pt + (chr(padding) * padding)\n\ndef aes_abc_encrypt(pt):\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ct = cipher.encrypt(pad(pt))\n\n    blocks = [ct[i * BLOCK_SIZE:(i+1) * BLOCK_SIZE] for i in range(len(ct) / BLOCK_SIZE)]\n    iv = os.urandom(16)\n    blocks.insert(0, iv)\n    \n    for i in range(len(blocks) - 1):\n        prev_blk = int(blocks[i].encode('hex'), 16)\n        curr_blk = int(blocks[i+1].encode('hex'), 16)\n\n        n_curr_blk = (prev_blk + curr_blk) % UMAX\n        blocks[i+1] = to_bytes(n_curr_blk)\n\n    ct_abc = \"\".join(blocks)\n \n    return iv, ct_abc, ct\n\nif __name__==\"__main__\":\n    with open('flag.ppm', 'rb') as f:\n        header, data = parse_header_ppm(f)\n    \n    iv, c_img, ct = aes_abc_encrypt(data)\n\n    with open('body.enc.ppm', 'wb') as fw:\n        fw.write(header)\n        fw.write(c_img)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An",
+      "purpose": "",
+      "precondition": "",
+      "command": "root@kali:/media/sf_CTFs/pico/AES-ABC# xxd body.enc.ppm | head\n00000000: 5036 0a31 3839 3520 3832 300a 3235 350a  P6.1895 820.255.\n00000010: cee8 bfc1 9950 7cb9 4946 bcc0 dae7 d1a1  .....P|.IF......\n00000020: 4f56 a5f1 a6b3 34cb daea 9886 70ca e5ac  OV....4.....p...\n00000030: cfc4 8c21 b415 ecde 6c8e 744c 06ad f9b7  ...!....l.tL....\n00000040: 5032 7251 c178 a4f0 fe32 5011 9c91 0dc2  P2rQ.x...2P.....\n00000050: d0a0 5881 cedb 5d03 8fd6 2bd7 3274 21cd  ..X...]...+.2t!.\n00000060: 510e 3eb1 dc3e 1516 217a 079c c857 35d8  Q.>..>..!z...W5.\n00000070: d17c 24e1 e9a0 cd28 b31d e362 5e3a 49e3  .|$....(...b^:I.\n00000080: 51ea 0b11 f703 853b 44c1 bf27 f41d 5dee  Q......;D..'..].\n00000090: d257 f142 0466 3d4d d665 9aed 8a00 71f9  .W.B.f=M.e....q.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def aes_abc_encrypt(pt):\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ct = cipher.encrypt(pad(pt))\n\n    blocks = [ct[i * BLOCK_SIZE:(i+1) * BLOCK_SIZE] for i in range(len(ct) / BLOCK_SIZE)]\n    iv = os.urandom(16)\n    blocks.insert(0, iv)\n    \n    for i in range(len(blocks) - 1):\n        prev_blk = int(blocks[i].encode('hex'), 16)\n        curr_blk = int(blocks[i+1].encode('hex'), 16)\n\n        n_curr_blk = (prev_blk + curr_blk) % UMAX\n        blocks[i+1] = to_bytes(n_curr_blk)\n\n    ct_abc = \"\".join(blocks)\n \n    return iv, ct_abc, ct",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "We receive a PPM image file which is encrypted with AES-ABC: A layer of AES-EBC wrapped with an extra layer of custom encryption. The PPM header (first 16 bytes) is left as-is, and only what comes after that is encrypted: Let's take a look at the encryption process: The plaintext is first encrypted using AES-ECB, which means that it is divided into 16-byte blocks and each block is encrypted independently using a secret key. Then, the AES-EBC ciphertext is divided (again) into 16 byte blocks. An\n\nDocumented artifact:\nABC(0) = IV\nFor n=1..num_ebc_blocks: ABC(n+1) = ( EBC(n) + ABC(n) ) % UMAX",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:54:22.923662+00:00",
+  "updated_at": "2026-11-26T14:20:09.230246+00:00"
+}

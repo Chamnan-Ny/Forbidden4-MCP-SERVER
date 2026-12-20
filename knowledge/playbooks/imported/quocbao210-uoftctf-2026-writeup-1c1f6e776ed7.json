@@ -1,0 +1,225 @@
+{
+  "id": "quocbao210-uoftctf-2026-writeup-1c1f6e776ed7",
+  "technique_id": "TECH-AC8772AA34F417D4",
+  "name": "Bring Your Own Program — Write up (234 solves)",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "UofTCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "The server runs a small custom bytecode VM (an “emulator for an unknown architecture”). You send it a program as a hex string and it executes it. The VM exposes one global capability object called caps. One of the capabilities is io, which *looks* like it only lets you read files from /data/public. The real flag lives at /flag.txt, and the challenge tries to prevent you from reading it. The trick: there is a hidden unsafe file-read primitive that can read *any* absolute path, but the VM’s bytecode validator blocks direct access to it. We bypass that block by abusing a bug in the VM’s inline-cache implementation.",
+  "concept": "The server runs a small custom bytecode VM (an “emulator for an unknown architecture”). You send it a program as a hex string and it executes it. The VM exposes one global capability object called caps. One of the capabilities is io, which *looks* like it only lets you read files from /data/public. The real flag lives at /flag.txt, and the challenge tries to prevent you from reading it. The trick: there is a hidden unsafe file-read primitive that can read *any* absolute path, but the VM’s bytecode validator blocks direct access to it. We bypass that block by abusing a bug in the VM’s inline-cache implementation.",
+  "objective": "Reproduce the documented solution for Bring Your Own Program — Write up (234 solves) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1) Program format (what you send)",
+    "High-level pseudo-assembly",
+    "6) Final payload and how to run it",
+    "Appendix: a tiny generator (optional)"
+  ],
+  "flag_method": {
+    "method": "The write-up states: the flag is inside the container at `/flag",
+    "location": "solution text",
+    "format": "uoftctf{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "quocbao210/UofTCTF-2026-WriteUp",
+    "url": "https://github.com/quocbao210/UofTCTF-2026-WriteUp/blob/2fa6a29f1e60a85bdb174d9b7f10e5648166675d/UofTCTF/Reverse/Bring%20Your%20Own%20Program/WRITEUP.md",
+    "author": "quocbao210",
+    "license": "not stated",
+    "path": "UofTCTF/Reverse/Bring Your Own Program/WRITEUP.md",
+    "commit": "2fa6a29f1e60a85bdb174d9b7f10e5648166675d",
+    "retrieved_at": "2026-11-27T06:40:52.742848+00:00",
+    "content_sha256": "88fb5a654f5da5220d4d5ed8b9247ce2ec8cb8428f3d6dc89d1c158b9dee8462",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9686b9cb043824368ff0b1b1a73d159a060693a63f425952dd4618c439b1ef12",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/quocbao210/UofTCTF-2026-WriteUp/blob/2fa6a29f1e60a85bdb174d9b7f10e5648166675d/UofTCTF/Reverse/Bring%20Your%20Own%20Program/WRITEUP.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/quocbao210/UofTCTF-2026-WriteUp/blob/2fa6a29f1e60a85bdb174d9b7f10e5648166675d/UofTCTF/Reverse/Bring%20Your%20Own%20Program/WRITEUP.md"
+  ],
+  "source_repository": "quocbao210/UofTCTF-2026-WriteUp",
+  "author": "quocbao210",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:40:52.742894+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Bring Your Own Program — Write up (234 solves)",
+      "general",
+      "UofTCTF"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-program-format-what-you-send",
+      "phase": "analysis",
+      "title": "1) Program format (what you send)",
+      "action": "Your input is a hex string. The server converts it to bytes and parses it like this:\n\nDocumented artifact:\nbyte 0: nr = number of registers (1..64)\nbyte 1: nc = number of constants (0..128)\n\nthen nc constants:\n  0x01: Float64 (8 bytes, little-endian)\n  0x02: String (u16 length little-endian, then UTF-8 bytes)\n\nthen the remaining bytes are the bytecode (max 0x4000 bytes)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "High-level pseudo-assembly",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "high-level-pseudo-assembly",
+      "phase": "analysis",
+      "title": "High-level pseudo-assembly",
+      "action": "The loop is important because the inline cache is keyed by the bytecode address of the GET_METHOD instruction. We need to execute the *same* GET_METHOD twice: 1st time: create cache (returns safe F1, but we don’t call it) convert holder slots 2nd time: reuse stale cache (returns unsafe F0)\n\nDocumented artifact:\nr0 = GLOBAL[\"caps\"]\nr1 = r0[3]                 ; io object\nr2 = \"/flag.txt\"\n\nL:\n(r4,r5) = METHOD r1[10]     ; cache is created here the first time\nif r3 jump CALL\nDICT_CONVERT holder_of(r1,10)\nr3 = 1.0\njump L\n\nCALL:\nr6 = r4.call(r5, r2)        ; r4 is now F0 because of the stale cache\nreturn r6",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "6) Final payload and how to run it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-final-payload-and-how-to-run-it",
+      "phase": "analysis",
+      "title": "6) Final payload and how to run it",
+      "action": "Final hex program (send as one line): Run against the remote: It prints the flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "printf '%s\\n' 0703020400636170730209002f666c61672e74787401000000000000f03f02000020010003010201210405010a6103090070010a01030260eeff3006040501023106 | nc {target_ip} 5000",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "0703020400636170730209002f666c61672e74787401000000000000f03f02000020010003010201210405010a6103090070010a01030260eeff3006040501023106",
+      "next_step": "Appendix: a tiny generator (optional)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "appendix-a-tiny-generator-optional",
+      "phase": "analysis",
+      "title": "Appendix: a tiny generator (optional)",
+      "action": "If you want to generate the bytes yourself:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct, binascii\n\nnr = 7\nconsts = []\nconsts.append(b\"\\x02\" + struct.pack(\"<H\", 4) + b\"caps\")\nconsts.append(b\"\\x02\" + struct.pack(\"<H\", 9) + b\"/flag.txt\")\nconsts.append(b\"\\x01\" + struct.pack(\"<d\", 1.0))\n\ncode = bytes([\n    0x02,0x00,0x00,          # r0 = GLOBAL[\"caps\"]\n    0x20,0x01,0x00,0x03,     # r1 = r0[3]\n    0x01,0x02,0x01,          # r2 = \"/flag.txt\"\n    0x21,0x04,0x05,0x01,0x0A,# (r4,r5)=METHOD r1[10]\n    0x61,0x03,0x09,0x00,     # if r3 jump +9\n    0x70,0x01,0x0A,          # DICT_CONVERT holder_of(r1,10)\n    0x01,0x03,0x02,          # r3 = 1.0\n    0x60,0xEE,0xFF,          # jump -18\n    0x30,0x06,0x04,0x05,0x01,0x02,  # r6 = call r4 with this=r5, [r2]\n    0x31,0x06,               # return r6\n])\n\nblob = bytes([nr, len(consts)]) + b\"\".join(consts) + code\nprint(binascii.hexlify(blob).decode())",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-program-format-what-you-send",
+      "phase": "analysis",
+      "title": "1) Program format (what you send)",
+      "action": "Your input is a hex string. The server converts it to bytes and parses it like this:\n\nDocumented artifact:\nbyte 0: nr = number of registers (1..64)\nbyte 1: nc = number of constants (0..128)\n\nthen nc constants:\n  0x01: Float64 (8 bytes, little-endian)\n  0x02: String (u16 length little-endian, then UTF-8 bytes)\n\nthen the remaining bytes are the bytecode (max 0x4000 bytes)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "High-level pseudo-assembly",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "high-level-pseudo-assembly",
+      "phase": "analysis",
+      "title": "High-level pseudo-assembly",
+      "action": "The loop is important because the inline cache is keyed by the bytecode address of the GET_METHOD instruction. We need to execute the *same* GET_METHOD twice: 1st time: create cache (returns safe F1, but we don’t call it) convert holder slots 2nd time: reuse stale cache (returns unsafe F0)\n\nDocumented artifact:\nr0 = GLOBAL[\"caps\"]\nr1 = r0[3]                 ; io object\nr2 = \"/flag.txt\"\n\nL:\n(r4,r5) = METHOD r1[10]     ; cache is created here the first time\nif r3 jump CALL\nDICT_CONVERT holder_of(r1,10)\nr3 = 1.0\njump L\n\nCALL:\nr6 = r4.call(r5, r2)        ; r4 is now F0 because of the stale cache\nreturn r6",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "6) Final payload and how to run it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-final-payload-and-how-to-run-it",
+      "phase": "analysis",
+      "title": "6) Final payload and how to run it",
+      "action": "Final hex program (send as one line): Run against the remote: It prints the flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "printf '%s\\n' 0703020400636170730209002f666c61672e74787401000000000000f03f02000020010003010201210405010a6103090070010a01030260eeff3006040501023106 | nc {target_ip} 5000",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "0703020400636170730209002f666c61672e74787401000000000000f03f02000020010003010201210405010a6103090070010a01030260eeff3006040501023106",
+      "next_step": "Appendix: a tiny generator (optional)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "appendix-a-tiny-generator-optional",
+      "phase": "analysis",
+      "title": "Appendix: a tiny generator (optional)",
+      "action": "If you want to generate the bytes yourself:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct, binascii\n\nnr = 7\nconsts = []\nconsts.append(b\"\\x02\" + struct.pack(\"<H\", 4) + b\"caps\")\nconsts.append(b\"\\x02\" + struct.pack(\"<H\", 9) + b\"/flag.txt\")\nconsts.append(b\"\\x01\" + struct.pack(\"<d\", 1.0))\n\ncode = bytes([\n    0x02,0x00,0x00,          # r0 = GLOBAL[\"caps\"]\n    0x20,0x01,0x00,0x03,     # r1 = r0[3]\n    0x01,0x02,0x01,          # r2 = \"/flag.txt\"\n    0x21,0x04,0x05,0x01,0x0A,# (r4,r5)=METHOD r1[10]\n    0x61,0x03,0x09,0x00,     # if r3 jump +9\n    0x70,0x01,0x0A,          # DICT_CONVERT holder_of(r1,10)\n    0x01,0x03,0x02,          # r3 = 1.0\n    0x60,0xEE,0xFF,          # jump -18\n    0x30,0x06,0x04,0x05,0x01,0x02,  # r6 = call r4 with this=r5, [r2]\n    0x31,0x06,               # return r6\n])\n\nblob = bytes([nr, len(consts)]) + b\"\".join(consts) + code\nprint(binascii.hexlify(blob).decode())",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "file",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:40:53.697769+00:00",
+  "updated_at": "2026-11-27T06:40:53.697788+00:00"
+}

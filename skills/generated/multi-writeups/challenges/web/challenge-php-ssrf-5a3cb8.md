@@ -1,0 +1,102 @@
+---
+id: challenge-php-ssrf-5a3cb8
+name: PHP SSRF
+description: Some function such as file\_get\_contents(), fopen(), file(), md5\_file() accept URLs as input that they will follow making possible SSRF vulnerabilities if the use can control the data:
+category: web
+triggers: [php ssrf, ssrf, unknown, php]
+tools: [file]
+artifacts: []
+requires: [target]
+auto: false
+trusted: false
+priority: 30
+network: true
+validation: imported
+source_playbook: shishirsub10-hacktricks-b9de10ff8d53
+source_type: challenge
+version: 1.0.0
+level: technique
+depends_on: [web-category-overview]
+references: [skill:web-category-overview]
+created_at: 2026-12-20
+updated_at: 2026-12-20
+evaluation_status: unverified
+---
+# PHP SSRF
+
+> Converted from a challenge write-up. **Reference only:** this is
+> challenge-specific evidence, not a reusable technique. Keep
+> `auto: false` and `trusted: false` unless a generic technique is
+> extracted and separately tested.
+
+**Source:** `shishirsub10-hacktricks-b9de10ff8d53.json` (`TECH-89AA6CE31B2EE8DC`)
+**Source validation:** `imported`
+
+## When to use
+
+- PHP SSRF
+- ssrf
+- Unknown
+
+## Steps
+
+### 1. SSRF PHP functions
+
+Some function such as file\_get\_contents(), fopen(), file(), md5\_file() accept URLs as input that they will follow making possible SSRF vulnerabilities if the use can control the data:
+
+```bash
+file_get_contents("http://127.0.0.1:8081");
+fopen("http://127.0.0.1:8081", "r");
+file("http://127.0.0.1:8081");
+md5_file("http://127.0.0.1:8081");
+```
+
+### 2. CRLF
+
+Moreover, in some cases it might be even possible to send arbitrary headers via CRLF "vulnerabilities" in the previous functions: {% hint style="warning" %} For more info about that CRLF vuln, check this bug https://bugs.php.net/bug.php?id=81680\&edit=1 {% endhint %} Note that these function might have other methods to set arbitrary headers in requests, like: Try Hard Security Group {% embed url="https://discord.gg/tryhardsecurity" %} Learn AWS hacking from zero to hero with htARTE (HackTricks A
+
+```bash
+# The following will create a header called from with value Hi and 
+# an extra header "Injected: I HAVE IT"
+ini_set("from", "Hi\r\nInjected: I HAVE IT");
+file_get_contents("http://127.0.0.1:8081");
+
+GET / HTTP/1.1
+From: Hi
+Injected: I HAVE IT
+Host: 127.0.0.1:8081
+Connection: close
+
+# Any of the previously mentioned functions will send those headers
+```
+
+### 3. CRLF (command 2)
+
+Moreover, in some cases it might be even possible to send arbitrary headers via CRLF "vulnerabilities" in the previous functions: {% hint style="warning" %} For more info about that CRLF vuln, check this bug https://bugs.php.net/bug.php?id=81680\&edit=1 {% endhint %} Note that these function might have other methods to set arbitrary headers in requests, like: Try Hard Security Group {% embed url="https://discord.gg/tryhardsecurity" %} Learn AWS hacking from zero to hero with htARTE (HackTricks A
+
+```bash
+$url = "";
+
+$options = array(
+  'http'=>array(
+    'method'=>"GET",
+    'header'=>"Accept-language: en\r\n" .
+              "Cookie: foo=bar\r\n" .  // check function.stream-context-create on php.net
+              "User-Agent: Mozilla/5.0 (iPad; U; CPU OS 3_2 like Mac OS X; en-us) AppleWebKit/531.21.10 (KHTML, like Gecko) Version/4.0.4 Mobile/7B334b Safari/531.21.102011-10-16 20:23:10\r\n" // i.e. An iPad 
+  )
+);
+
+$context = stream_context_create($options);
+$file = file_get_contents($url, false, $context);
+```
+
+## Placeholders to review
+
+`HAVE`, `GET`, `KHTML`
+
+## Review checklist
+
+- Replace challenge-specific paths, hostnames, hashes, and constants.
+- Confirm the command works on a synthetic fixture.
+- Set `auto: true` and `trusted: true` only after a successful test.
+- Do not store live flags or credentials in this skill.

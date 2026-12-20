@@ -1,0 +1,292 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "linux-pam-succeed-if-su-bypass",
+  "technique_id": "TECH-55097452A48C6324",
+  "name": "PAM pam_succeed_if su authentication bypass",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "privilege_escalation",
+  "platform": "Linux with PAM",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Linux",
+    "PAM",
+    "su"
+  ],
+  "description": "A custom /etc/pam.d/su rule can let a specific source user switch to a target user without a password. Typical rules use pam_succeed_if with 'user = target' and 'use_uid user = source', making the auth stack sufficient for that pair.",
+  "concept": "Identify and abuse pam_succeed_if rules to switch to another local user without credentials.",
+  "objective": "Identify and abuse pam_succeed_if rules to switch to another local user without credentials.",
+  "prerequisites": [],
+  "indicators": [
+    "custom /etc/pam.d/su",
+    "pam_succeed_if.so user =",
+    "pam_succeed_if.so use_uid user =",
+    "su target succeeds without a password"
+  ],
+  "flag_method": {
+    "method": "Abuse the PAM rule to become the target user and read protected files.",
+    "location": "Target user's home directory",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "PAM rules are part of the attack surface; a single pam_succeed_if line can create a passwordless pivot.",
+    "Always read /etc/pam.d/su after landing on a Linux host."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on Smol: think could su to gege without a password because of a pam_succeed_if rule.",
+    "evidence": "su gege returned a gege shell with no password prompt. No live credentials or flags are stored here.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T18:45:16.149916+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on Smol: think could su to gege without a password because of a pam_succeed_if rule. su gege returned a gege shell with no password prompt. No live credentials or flags are stored here.",
+  "when": {
+    "signals": [
+      "local shell",
+      "unusual su behavior",
+      "pam_succeed_if in /etc/pam.d/su"
+    ],
+    "services": [
+      "ssh"
+    ],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "read",
+      "order": 1,
+      "phase": "recon",
+      "title": "Read the su PAM configuration",
+      "action": "Inspect /etc/pam.d/su for pam_succeed_if rules that special-case users.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "cat /etc/pam.d/su",
+      "commands": [
+        {
+          "shell": "cat /etc/pam.d/su",
+          "description": "",
+          "expected": "Rules such as: auth [success=ignore default=1] pam_succeed_if.so user = gege; auth sufficient pam_succeed_if.so use_uid user = think"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Rules such as: auth [success=ignore default=1] pam_succeed_if.so user = gege; auth sufficient pam_succeed_if.so use_uid user = think",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check /etc/pam.d/common-auth and included files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map source and target users",
+      "action": "Identify which current user the rule trusts and which target user it allows.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "id; grep -R 'pam_succeed_if' /etc/pam.d/ 2>/dev/null",
+      "commands": [
+        {
+          "shell": "id; grep -R 'pam_succeed_if' /etc/pam.d/ 2>/dev/null",
+          "description": "",
+          "expected": "A source user you control and a more privileged target user."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A source user you control and a more privileged target user.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check group memberships for other paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "switch",
+      "order": 3,
+      "phase": "exploit",
+      "title": "Switch without a password",
+      "action": "Run su to the target user; PAM should return success without prompting.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "su - TARGET_USER -c 'id; cat ~/flag.txt'",
+      "commands": [
+        {
+          "shell": "su - TARGET_USER -c 'id; cat ~/flag.txt'",
+          "description": "",
+          "expected": "A shell as the target user without a password prompt."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A shell as the target user without a password prompt.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try su TARGET_USER without the login shell flag.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "read",
+      "order": 1,
+      "phase": "recon",
+      "title": "Read the su PAM configuration",
+      "action": "Inspect /etc/pam.d/su for pam_succeed_if rules that special-case users.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "cat /etc/pam.d/su",
+      "commands": [
+        {
+          "shell": "cat /etc/pam.d/su",
+          "description": "",
+          "expected": "Rules such as: auth [success=ignore default=1] pam_succeed_if.so user = gege; auth sufficient pam_succeed_if.so use_uid user = think"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Rules such as: auth [success=ignore default=1] pam_succeed_if.so user = gege; auth sufficient pam_succeed_if.so use_uid user = think",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check /etc/pam.d/common-auth and included files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map source and target users",
+      "action": "Identify which current user the rule trusts and which target user it allows.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "id; grep -R 'pam_succeed_if' /etc/pam.d/ 2>/dev/null",
+      "commands": [
+        {
+          "shell": "id; grep -R 'pam_succeed_if' /etc/pam.d/ 2>/dev/null",
+          "description": "",
+          "expected": "A source user you control and a more privileged target user."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A source user you control and a more privileged target user.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check group memberships for other paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "switch",
+      "order": 3,
+      "phase": "exploit",
+      "title": "Switch without a password",
+      "action": "Run su to the target user; PAM should return success without prompting.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "su - TARGET_USER -c 'id; cat ~/flag.txt'",
+      "commands": [
+        {
+          "shell": "su - TARGET_USER -c 'id; cat ~/flag.txt'",
+          "description": "",
+          "expected": "A shell as the target user without a password prompt."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A shell as the target user without a password prompt.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try su TARGET_USER without the login shell flag.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "cat",
+    "su",
+    "id"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T18:45:16.150133+00:00",
+  "updated_at": "2026-12-02T18:45:16.192235+00:00"
+}

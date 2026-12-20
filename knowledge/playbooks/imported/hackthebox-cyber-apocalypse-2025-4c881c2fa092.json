@@ -1,0 +1,264 @@
+{
+  "id": "hackthebox-cyber-apocalypse-2025-4c881c2fa092",
+  "technique_id": "TECH-2507AC993EA23BCA",
+  "name": "Synopsis",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Cyber Apocalypse 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Heart Protector ​ 14th March 2025 ​ Prepared By: rasti ​ Challenge Author: rasti ​ Difficulty: Hard ​ Classification: Official",
+  "concept": "Heart Protector ​ 14th March 2025 ​ Prepared By: rasti ​ Challenge Author: rasti ​ Difficulty: Hard ​ Classification: Official",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Familiar with virtual machine obfuscation",
+    "Know how to use reverse engineering tools such as Ghidra",
+    "Familiar with reading decompiled code",
+    "Good knowledge of the assembly language",
+    "Know about popular packers such as UPX"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "0x{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/cyber-apocalypse-2025",
+    "url": "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/reversing/[Hard]%20Heart%20Protector/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "reversing/[Hard] Heart Protector/README.md",
+    "commit": "843bdcc55112c5b68b05b5fe706fbbb1dad9b551",
+    "retrieved_at": "2026-11-27T10:05:17.133868+00:00",
+    "content_sha256": "04a7d674e1fe0188230d786a1400d28b88555aab7b67df6e46198b282412c664",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3e84909cda8340a6e05a419b1680ee72e11c097efcdc26cafc9b2b56c3c0db76",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/reversing/[Hard]%20Heart%20Protector/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/cyber-apocalypse-2025/blob/843bdcc55112c5b68b05b5fe706fbbb1dad9b551/reversing/[Hard]%20Heart%20Protector/README.md"
+  ],
+  "source_repository": "hackthebox/cyber-apocalypse-2025",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:05:17.133933+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "decompilation",
+      "Cyber Apocalypse 2025"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analyzing-the-virtual-machine",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import u8, u16, u32\nfrom hashlib import sha256\nimport os\n\ndef ror(a, r):\n    return 0xffffffff & ((a >> r) | (a << (32-r)))\n\ndef rol(a, r):\n\treturn ror(a, 32-r)\n\ncode = open('code.bin', 'rb').read()\n\nDEBUG = False\n\nPC = 5\t# skip \"MLKR.\" header\nfinish = False\nMEM_SIZE = 128\nMP = 0\nREGS_NUM = 7\n\nmemory = [0 for _ in range(MEM_SIZE)]\nregs = [0 for _ in range(REGS_NUM)]\nRET_ADDRESS_STACK = []\nflags = {\n    'zf': 0,    # zero flag\n    'sf': 0,    # sign flag\n    'cf': 0,    # carry flag\n    'tf': 0     # trap flag\n}\n\nwhile not finish:\n    opcode = code[PC]\n\n    if DEBUG:\n        print(f'PC @ <REDACTED_FLAG>')\n        print(f'[OP={opcode}]')\n    \n    if opcode == 0:\n        # store\n        arg1 = code[PC+1]\n        memory[MP] = regs[arg1]\n        MP += 1\n        if DEBUG:\n            print(f'store R{arg1}')\n        PC += 2\n\n    elif opcode == 1:\n        # load\n        arg1 = code[PC+1]\n        arg2 = code[PC+2]\n        regs[arg1] = memory[regs[arg2]]\n        if DEBUG:\n            print(f'load R{arg1},M[R{arg2}]')\n        PC += 3\n\n    elif opcode == 2:\n        # inc\n        arg1 = code[PC+1]\n        regs[arg1] += 1\n        if DEBUG:\n            print(f'inc R{arg1}')\n        PC += 2\n\n    elif opcode == 3:\n        # dec\n        arg1 = code[PC+1]\n        regs[arg1] -= 1\n        if DEBUG:\n            print(f'dec R{arg1}')\n        PC += 2\n\n    elif opcode == 4:\n        # add\n        arg1 = code[PC+1]\n        arg2 = code[PC+2]\n        regs[arg1] = (regs[arg1] + regs[arg2]) & 0xffffffff\n        if DEBUG:\n            print(f'add R{arg1},R{arg2}')\n        PC += 3",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-virtual-machine-command-2",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine (command 2)",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def fnv1(data):\n    val = 0x811c9dc5\n    for c in data:\n        val = ((0x1000193 * val) ^ c) & 0xffffffff\n    return val",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-virtual-machine-command-3",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine (command 3)",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def add_ror13(data):\n\t\tval = 0\n\t\tfor i in data:\n\t\t\t\tval += i\n\t\t\t\tval = ror(val, 0xd)\n\t\treturn val",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decrypting-the-encrypted-image",
+      "phase": "exploitation",
+      "title": "Decrypting the encrypted image",
+      "action": "Having figured out the key, what is left is to decrypt the image heart.png.malakar. Back to the main method, after the call to checkKey, there is the following code. In line 171, readFile is used to read the raw bytes of our second argument, which is the file to be encrypted (in our case heart.png). In line 182, encryptImage is called which is responsible for encrypting the provided image. The cipher that encrypts the image is AES-128. What is left is figure out the encryption mode. Let us inspe\n\nDocumented artifact:\nrev_heart_protector$ xxd heart.png.malakar\n\n000b2e00: 0066 d3e3 b7d0 4fc8 e5aa ce3b 1ae1 c0f8  .f....O....;....\n000b2e10: 8087 ad08 ecc0 fd7d 0035 5182 1d96 95d1  .......}.5Q.....\n000b2e20: a9c6 6deb 3759 6d5f 6230 eeba e816 f63a  ..m.7Ym_b0.....:\n000b2e30: c47d 44df c02f 7e08 f2ca eebf 29b6 0912  .}D../~.....)...\n000b2e40: 13c2 3f07 616f a098 0914 47ba 453d 63ac  ..?.ao....G.E=c.\n000b2e50: 9016 f522 06d9 efd8 b2c9 0ea6 0406 74af  ...\"..........t.\n000b2e60: 2ce1 0778 82c9 4020 9e4a ce48 2d09 c6b4  ,..x..@ .J.H-...\n000b2e70: fecc d8ba 9ba7 0121 30d8 e889 3ab6 0c74  .......!0...:..t\n000b2e80: 6f0f a211 e64a 46d4 5cca 656c 62a3 7bdc  o....JF.\\.elb.{.\n000b2e90: 05fe 03ac 07b0 c5d3 ccb1 e6f5 f9dc 0d67  ...............g\n000b2ea0: 29e4 fbfb 29cc f832 d504 0e98 3bf5 2791  )...)..2....;.'.\n000b2eb0: b4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decrypting-the-encrypted-image-command-2",
+      "phase": "exploitation",
+      "title": "Decrypting the encrypted image (command 2)",
+      "action": "Having figured out the key, what is left is to decrypt the image heart.png.malakar. Back to the main method, after the call to checkKey, there is the following code. In line 171, readFile is used to read the raw bytes of our second argument, which is the file to be encrypted (in our case heart.png). In line 182, encryptImage is called which is responsible for encrypting the provided image. The cipher that encrypts the image is AES-128. What is left is figure out the encryption mode. Let us inspe",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import nimcrypto\n\nproc toBytes(s: string): seq[byte] =\n    return @(s.toOpenArrayByte(0, s.high))\n\nlet key = toBytes(\"\")\nlet AAD = toBytes(\"...\")\n\nlet encFileDataRaw = toBytes(readFile(\"heart.png.malakar\"))\n\nvar IV = encFileDataRaw[0 .. 9]\n\nvar decryptContext: GCM[aes128]\ndecryptContext.init(key, IV, AAD)\n\nvar plainText = newSeq[byte](len(encFileDataRaw)-10)\n\ndecryptContext.decrypt(encFileDataRaw[10 .. ^1], plaintext)\n\nlet Header: array[4, byte] = [137'u8, 80'u8, 78'u8, 71'u8]\n\nif plaintext[0 .. 3] == Header:\n    writeFile(\"heart.png\", plaintext)",
+      "language": "nim",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analyzing-the-virtual-machine",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import u8, u16, u32\nfrom hashlib import sha256\nimport os\n\ndef ror(a, r):\n    return 0xffffffff & ((a >> r) | (a << (32-r)))\n\ndef rol(a, r):\n\treturn ror(a, 32-r)\n\ncode = open('code.bin', 'rb').read()\n\nDEBUG = False\n\nPC = 5\t# skip \"MLKR.\" header\nfinish = False\nMEM_SIZE = 128\nMP = 0\nREGS_NUM = 7\n\nmemory = [0 for _ in range(MEM_SIZE)]\nregs = [0 for _ in range(REGS_NUM)]\nRET_ADDRESS_STACK = []\nflags = {\n    'zf': 0,    # zero flag\n    'sf': 0,    # sign flag\n    'cf': 0,    # carry flag\n    'tf': 0     # trap flag\n}\n\nwhile not finish:\n    opcode = code[PC]\n\n    if DEBUG:\n        print(f'PC @ <REDACTED_FLAG>')\n        print(f'[OP={opcode}]')\n    \n    if opcode == 0:\n        # store\n        arg1 = code[PC+1]\n        memory[MP] = regs[arg1]\n        MP += 1\n        if DEBUG:\n            print(f'store R{arg1}')\n        PC += 2\n\n    elif opcode == 1:\n        # load\n        arg1 = code[PC+1]\n        arg2 = code[PC+2]\n        regs[arg1] = memory[regs[arg2]]\n        if DEBUG:\n            print(f'load R{arg1},M[R{arg2}]')\n        PC += 3\n\n    elif opcode == 2:\n        # inc\n        arg1 = code[PC+1]\n        regs[arg1] += 1\n        if DEBUG:\n            print(f'inc R{arg1}')\n        PC += 2\n\n    elif opcode == 3:\n        # dec\n        arg1 = code[PC+1]\n        regs[arg1] -= 1\n        if DEBUG:\n            print(f'dec R{arg1}')\n        PC += 2\n\n    elif opcode == 4:\n        # add\n        arg1 = code[PC+1]\n        arg2 = code[PC+2]\n        regs[arg1] = (regs[arg1] + regs[arg2]) & 0xffffffff\n        if DEBUG:\n            print(f'add R{arg1},R{arg2}')\n        PC += 3",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-virtual-machine-command-2",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine (command 2)",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def fnv1(data):\n    val = 0x811c9dc5\n    for c in data:\n        val = ((0x1000193 * val) ^ c) & 0xffffffff\n    return val",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "analyzing-the-virtual-machine-command-3",
+      "phase": "analysis",
+      "title": "Analyzing the virtual machine (command 3)",
+      "action": "At this point, it is safe to assume that code.bin is somehow used for validating the key. Indeed, we find the call to readFile inside checkKey which most likely reads code.bin. Of course, one can double-check all of this information using a debugger. This writeup showcases a static analysis approach. Last but not least, this function calls runVM from the vm.nim module. Virtual machines are used as an obfuscation technique. Usually, a custom CPU instruction set and a custom assembly-like code is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def add_ror13(data):\n\t\tval = 0\n\t\tfor i in data:\n\t\t\t\tval += i\n\t\t\t\tval = ror(val, 0xd)\n\t\treturn val",
+      "language": "python",
+      "tool": "",
+      "expected": "showcases a static analysis approach.",
+      "next_step": "Decrypting the encrypted image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decrypting-the-encrypted-image",
+      "phase": "exploitation",
+      "title": "Decrypting the encrypted image",
+      "action": "Having figured out the key, what is left is to decrypt the image heart.png.malakar. Back to the main method, after the call to checkKey, there is the following code. In line 171, readFile is used to read the raw bytes of our second argument, which is the file to be encrypted (in our case heart.png). In line 182, encryptImage is called which is responsible for encrypting the provided image. The cipher that encrypts the image is AES-128. What is left is figure out the encryption mode. Let us inspe\n\nDocumented artifact:\nrev_heart_protector$ xxd heart.png.malakar\n\n000b2e00: 0066 d3e3 b7d0 4fc8 e5aa ce3b 1ae1 c0f8  .f....O....;....\n000b2e10: 8087 ad08 ecc0 fd7d 0035 5182 1d96 95d1  .......}.5Q.....\n000b2e20: a9c6 6deb 3759 6d5f 6230 eeba e816 f63a  ..m.7Ym_b0.....:\n000b2e30: c47d 44df c02f 7e08 f2ca eebf 29b6 0912  .}D../~.....)...\n000b2e40: 13c2 3f07 616f a098 0914 47ba 453d 63ac  ..?.ao....G.E=c.\n000b2e50: 9016 f522 06d9 efd8 b2c9 0ea6 0406 74af  ...\"..........t.\n000b2e60: 2ce1 0778 82c9 4020 9e4a ce48 2d09 c6b4  ,..x..@ .J.H-...\n000b2e70: fecc d8ba 9ba7 0121 30d8 e889 3ab6 0c74  .......!0...:..t\n000b2e80: 6f0f a211 e64a 46d4 5cca 656c 62a3 7bdc  o....JF.\\.elb.{.\n000b2e90: 05fe 03ac 07b0 c5d3 ccb1 e6f5 f9dc 0d67  ...............g\n000b2ea0: 29e4 fbfb 29cc f832 d504 0e98 3bf5 2791  )...)..2....;.'.\n000b2eb0: b4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decrypting-the-encrypted-image-command-2",
+      "phase": "exploitation",
+      "title": "Decrypting the encrypted image (command 2)",
+      "action": "Having figured out the key, what is left is to decrypt the image heart.png.malakar. Back to the main method, after the call to checkKey, there is the following code. In line 171, readFile is used to read the raw bytes of our second argument, which is the file to be encrypted (in our case heart.png). In line 182, encryptImage is called which is responsible for encrypting the provided image. The cipher that encrypts the image is AES-128. What is left is figure out the encryption mode. Let us inspe",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import nimcrypto\n\nproc toBytes(s: string): seq[byte] =\n    return @(s.toOpenArrayByte(0, s.high))\n\nlet key = toBytes(\"\")\nlet AAD = toBytes(\"...\")\n\nlet encFileDataRaw = toBytes(readFile(\"heart.png.malakar\"))\n\nvar IV = encFileDataRaw[0 .. 9]\n\nvar decryptContext: GCM[aes128]\ndecryptContext.init(key, IV, AAD)\n\nvar plainText = newSeq[byte](len(encFileDataRaw)-10)\n\ndecryptContext.decrypt(encFileDataRaw[10 .. ^1], plaintext)\n\nlet Header: array[4, byte] = [137'u8, 80'u8, 78'u8, 71'u8]\n\nif plaintext[0 .. 3] == Header:\n    writeFile(\"heart.png\", plaintext)",
+      "language": "nim",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "strings",
+    "file",
+    "john",
+    "ghidra"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:05:17.942375+00:00",
+  "updated_at": "2026-11-27T10:05:17.942391+00:00"
+}

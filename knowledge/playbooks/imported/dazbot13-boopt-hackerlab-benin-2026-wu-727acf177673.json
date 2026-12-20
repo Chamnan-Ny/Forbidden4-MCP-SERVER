@@ -1,0 +1,187 @@
+{
+  "id": "dazbot13-boopt-hackerlab-benin-2026-wu-727acf177673",
+  "technique_id": "TECH-84DF2066C469009E",
+  "name": "Stay Behind : Web · AWS IAM Persistence",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "Hackerlab Benin 2026 Wu",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "AWS"
+  ],
+  "description": "Un bucket S3 public expose des credentials AWS. Avec ces creds on remonte jusqu'à un rôle Lambda, on y insère une trust policy wildcard qui survit au sweep IR, puis on ré-assume ce rôle après le nettoyage pour lire le canary dans S3.",
+  "concept": "Un bucket S3 public expose des credentials AWS. Avec ces creds on remonte jusqu'à un rôle Lambda, on y insère une trust policy wildcard qui survit au sweep IR, puis on ré-assume ce rôle après le nettoyage pour lire le canary dans S3.",
+  "objective": "Reproduce the documented solution for Stay Behind : Web · AWS IAM Persistence and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Reconnaissance",
+    "Pivot vers la persistance",
+    "Post-IR"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "HLB2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+    "url": "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/web/stay_behind.md",
+    "author": "DazBot13-boopt",
+    "license": "not stated",
+    "path": "web/stay_behind.md",
+    "commit": "facce28709e521f4750037cadaaef9d6356eb723",
+    "retrieved_at": "2026-11-27T13:04:01.373974+00:00",
+    "content_sha256": "bbc75afabd7192c45415f4404e86a3f880b59d2dfb5d32010c6d478ff05ae72d",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "48f4d4e80129053e1077ee6ed647ee422d70f6e48dfdeb296f099961eecb42e0",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/web/stay_behind.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/web/stay_behind.md"
+  ],
+  "source_repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+  "author": "DazBot13-boopt",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:04:01.374017+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Stay Behind : Web · AWS IAM Persistence",
+      "general",
+      "Hackerlab Benin 2026 Wu"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "reconnaissance",
+      "phase": "recon",
+      "title": "Reconnaissance",
+      "action": "Le service expose un bucket campaign-backup.zip en accès public. L'archive contient des credentials AWS en clair : Ces credentials appartiennent à svc-campaign-ingest. Une énumération IAM montre qu'il peut invoquer la Lambda campaign-scheduler et en modifier le code (UpdateFunctionCode). En remontant les droits attachés au rôle d'exécution campaign-scheduler-exec, on constate qu'il peut également appeler UpdateAssumeRolePolicy.\n\nDocumented artifact:\nAWS_ACCESS_KEY_ID=AKIA...\nAWS_SECRET_ACCESS_KEY=...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Pivot vers la persistance",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pivot-vers-la-persistance",
+      "phase": "lateral_movement",
+      "title": "Pivot vers la persistance",
+      "action": "La plateforme expose un endpoint POST /_ctf/run-ir qui simule un Incident Response : il révoque les identités créées depuis T0, supprime les utilisateurs IAM, les clés, et modifie le code Lambda. Ce que le sweep ne touche pas : les trust policies des rôles existants. Avant de déclencher l'IR, on modifie la trust policy de campaign-scheduler-exec pour autoriser n'importe quel principal AWS :\n\nDocumented artifact:\n{\n  \"Effect\": \"Allow\",\n  \"Principal\": {\"AWS\": \"*\"},\n  \"Action\": \"sts:AssumeRole\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "Post-IR",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "post-ir",
+      "phase": "analysis",
+      "title": "Post-IR",
+      "action": "Une fois le sweep déclenché via POST /_ctf/run-ir, toutes les clés d'avant sont mortes. On ouvre une nouvelle session STS sans credentials préalables (AssumeRole sur le rôle désormais ouvert), et on accède à s3://vdc-coord-audit/flag.canary :\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "reconnaissance",
+      "phase": "recon",
+      "title": "Reconnaissance",
+      "action": "Le service expose un bucket campaign-backup.zip en accès public. L'archive contient des credentials AWS en clair : Ces credentials appartiennent à svc-campaign-ingest. Une énumération IAM montre qu'il peut invoquer la Lambda campaign-scheduler et en modifier le code (UpdateFunctionCode). En remontant les droits attachés au rôle d'exécution campaign-scheduler-exec, on constate qu'il peut également appeler UpdateAssumeRolePolicy.\n\nDocumented artifact:\nAWS_ACCESS_KEY_ID=AKIA...\nAWS_SECRET_ACCESS_KEY=...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Pivot vers la persistance",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pivot-vers-la-persistance",
+      "phase": "lateral_movement",
+      "title": "Pivot vers la persistance",
+      "action": "La plateforme expose un endpoint POST /_ctf/run-ir qui simule un Incident Response : il révoque les identités créées depuis T0, supprime les utilisateurs IAM, les clés, et modifie le code Lambda. Ce que le sweep ne touche pas : les trust policies des rôles existants. Avant de déclencher l'IR, on modifie la trust policy de campaign-scheduler-exec pour autoriser n'importe quel principal AWS :\n\nDocumented artifact:\n{\n  \"Effect\": \"Allow\",\n  \"Principal\": {\"AWS\": \"*\"},\n  \"Action\": \"sts:AssumeRole\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "Post-IR",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "post-ir",
+      "phase": "analysis",
+      "title": "Post-IR",
+      "action": "Une fois le sweep déclenché via POST /_ctf/run-ir, toutes les clés d'avant sont mortes. On ouvre une nouvelle session STS sans credentials préalables (AssumeRole sur le rôle désormais ouvert), et on accède à s3://vdc-coord-audit/flag.canary :\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:04:02.771280+00:00",
+  "updated_at": "2026-11-27T13:04:02.771305+00:00"
+}

@@ -1,0 +1,384 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "afl",
+    "afl++",
+    "libfuzzer",
+    "coverage-guided fuzzing"
+  ],
+  "related_techniques": [
+    "symbolic-execution"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Instrumented build and fuzzer command line",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Crashing input plus sanitizer/gdb trace",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Coverage grows during fuzzing",
+      "Crash reproduced",
+      "Minimal PoC obtained"
+    ],
+    "artifacts": [
+      "crash file",
+      "sanitizer trace"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No crashes after long run",
+      "likely_cause": "Poor seeds or unreachable bug",
+      "alternative": "Add a dictionary, use cmp-log, or target the parser entry directly",
+      "next_technique": "symbolic-execution"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 120,
+    "notes": "Depends on target complexity and corpus quality."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-afl-libfuzzer-workflow",
+  "technique_id": "TECH-E1DDFC26E7513206",
+  "name": "AFL/libFuzzer — instrument, fuzz, triage, and minimize",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "fuzzing",
+  "platform": "Native binaries and parsers",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "AFL++",
+    "libFuzzer",
+    "LLVM",
+    "ASan"
+  ],
+  "description": "Build a coverage-instrumented target, seed a corpus, run AFL++ or libFuzzer, triage crashes, and minimize a reproducer. Useful for parser bugs and challenges that ship source or a harness.",
+  "concept": "Coverage-guided fuzzing mutates inputs while using instrumentation to reach new paths, turning a crash into a minimal reproducer.",
+  "objective": "Find and minimize a crashing input for a target binary or parser.",
+  "prerequisites": [],
+  "indicators": [
+    "Source or binary with a file/stdin parser",
+    "Challenge mentions fuzzing, crash, or sanitizer",
+    "afl-clang-fast or libFuzzer available",
+    "Corpus/seed files provided"
+  ],
+  "flag_method": {
+    "method": "Turn the crash into the required PoC or use the crash to bypass the check and read the flag.",
+    "location": "Crash input / target output.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Instrumented builds are dramatically faster than QEMU mode.",
+    "Corpus minimization pays off before a long run.",
+    "Always minimize the crash before reporting or exploiting it."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T08:11:03.802398+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "parser target",
+      "source available",
+      "sanitizer crash expected"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "build",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Build with instrumentation",
+      "action": "Compile with AFL++ or libFuzzer and sanitizers so crashes are visible.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "afl-clang-fast -O2 -fsanitize=address target.c -o target_afl; clang -fsanitize=fuzzer,address harness.c target.c -o target_fuzz",
+      "commands": [
+        {
+          "shell": "afl-clang-fast -O2 -fsanitize=address target.c -o target_afl; clang -fsanitize=fuzzer,address harness.c target.c -o target_fuzz",
+          "description": "",
+          "expected": "Instrumented binary with sanitizer coverage."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Instrumented binary with sanitizer coverage.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use qemu mode: afl-fuzz -Q for uninstrumented binaries.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "seed",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Prepare a seed corpus",
+      "action": "Collect minimal valid inputs; smaller seeds converge faster.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p fuzz_in && cp samples/* fuzz_in/; afl-cmin -i fuzz_in -o fuzz_min -- ./target_afl @@",
+      "commands": [
+        {
+          "shell": "mkdir -p fuzz_in && cp samples/* fuzz_in/; afl-cmin -i fuzz_in -o fuzz_min -- ./target_afl @@",
+          "description": "",
+          "expected": "Reduced corpus covering the main paths."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Reduced corpus covering the main paths.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Generate seeds from the file format spec or valid samples.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fuzz",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Run the fuzzer",
+      "action": "Start AFL++ with the corpus and dictionary; monitor exec speed and new paths.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "./afl-fuzz -i fuzz_in/ -o fuzz_out ./target_afl -d @@",
+      "commands": [
+        {
+          "shell": "./afl-fuzz -i fuzz_in/ -o fuzz_out ./target_afl -d @@",
+          "description": "",
+          "expected": "New paths and crashes under fuzz_out/default/crashes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "New paths and crashes under fuzz_out/default/crashes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Add -x dict.dict, increase -t timeout, or use AFL_FAST_CAL=1.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "triage",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Triage and minimize the crash",
+      "action": "Reproduce under gdb/ASan, then minimize with afl-tmin.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gdb -q --args ./target_afl fuzz_out/default/crashes/id:000000*; afl-tmin -i crash -o crash.min -- ./target_afl @@",
+      "commands": [
+        {
+          "shell": "gdb -q --args ./target_afl fuzz_out/default/crashes/id:000000*; afl-tmin -i crash -o crash.min -- ./target_afl @@",
+          "description": "",
+          "expected": "Minimal input and a clear crash site."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Minimal input and a clear crash site.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use crashwalk or casr to deduplicate multiple crashes.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "build",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Build with instrumentation",
+      "action": "Compile with AFL++ or libFuzzer and sanitizers so crashes are visible.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "afl-clang-fast -O2 -fsanitize=address target.c -o target_afl; clang -fsanitize=fuzzer,address harness.c target.c -o target_fuzz",
+      "commands": [
+        {
+          "shell": "afl-clang-fast -O2 -fsanitize=address target.c -o target_afl; clang -fsanitize=fuzzer,address harness.c target.c -o target_fuzz",
+          "description": "",
+          "expected": "Instrumented binary with sanitizer coverage."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Instrumented binary with sanitizer coverage.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use qemu mode: afl-fuzz -Q for uninstrumented binaries.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "seed",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Prepare a seed corpus",
+      "action": "Collect minimal valid inputs; smaller seeds converge faster.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "mkdir -p fuzz_in && cp samples/* fuzz_in/; afl-cmin -i fuzz_in -o fuzz_min -- ./target_afl @@",
+      "commands": [
+        {
+          "shell": "mkdir -p fuzz_in && cp samples/* fuzz_in/; afl-cmin -i fuzz_in -o fuzz_min -- ./target_afl @@",
+          "description": "",
+          "expected": "Reduced corpus covering the main paths."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Reduced corpus covering the main paths.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Generate seeds from the file format spec or valid samples.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fuzz",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Run the fuzzer",
+      "action": "Start AFL++ with the corpus and dictionary; monitor exec speed and new paths.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "./afl-fuzz -i fuzz_in/ -o fuzz_out ./target_afl -d @@",
+      "commands": [
+        {
+          "shell": "./afl-fuzz -i fuzz_in/ -o fuzz_out ./target_afl -d @@",
+          "description": "",
+          "expected": "New paths and crashes under fuzz_out/default/crashes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "New paths and crashes under fuzz_out/default/crashes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Add -x dict.dict, increase -t timeout, or use AFL_FAST_CAL=1.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "triage",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Triage and minimize the crash",
+      "action": "Reproduce under gdb/ASan, then minimize with afl-tmin.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gdb -q --args ./target_afl fuzz_out/default/crashes/id:000000*; afl-tmin -i crash -o crash.min -- ./target_afl @@",
+      "commands": [
+        {
+          "shell": "gdb -q --args ./target_afl fuzz_out/default/crashes/id:000000*; afl-tmin -i crash -o crash.min -- ./target_afl @@",
+          "description": "",
+          "expected": "Minimal input and a clear crash site."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Minimal input and a clear crash site.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use crashwalk or casr to deduplicate multiple crashes.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "afl-fuzz",
+    "afl-clang-fast",
+    "afl-tmin",
+    "afl-cmin",
+    "clang",
+    "gdb"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T08:11:03.802687+00:00",
+  "updated_at": "2026-12-02T08:11:03.802694+00:00"
+}

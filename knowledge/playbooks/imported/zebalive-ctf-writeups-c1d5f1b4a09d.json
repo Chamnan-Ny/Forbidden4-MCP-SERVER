@@ -1,0 +1,262 @@
+{
+  "id": "zebalive-ctf-writeups-c1d5f1b4a09d",
+  "technique_id": "TECH-F77A88A257F54F0F",
+  "name": "Flag Szop",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "ssrf",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "PHP",
+    "Python"
+  ],
+  "description": "This challenge involves exploiting a PHP type juggling vulnerability, bypassing SSRF protection, and navigating proxy header limitations to upload and execute a PHP webshell. TL;DR: Exploit MD5 hash comparison with loose equality, use imgproxy SSRF to access localhost-only admin panel, discover that multiple header= parameters don't work in the proxy, combine headers into a single parameter with \\r\\n separator, upload PHP shell with password+file in one multipart request, execute /var/www/html/readflag binary.",
+  "concept": "Reproduce the documented solution for Flag Szop and recover the flag.",
+  "objective": "Reproduce the documented solution for Flag Szop and recover the flag.",
+  "prerequisites": [
+    "Python 3 with requests library curl Browser developer tools"
+  ],
+  "indicators": [
+    "Initial Reconnaissance",
+    "1. PHP Type Juggling (Critical)",
+    "Challenge 2: Multipart Request with Password and File",
+    "Challenge 3: The Proxy Header Bug (Critical Discovery!)"
+  ],
+  "flag_method": {
+    "method": "← Back to ECSC 2025",
+    "location": "Flag",
+    "format": "ECSC{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "ZebaLive/ctf-writeups",
+    "url": "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2025/ecsc/web/flag-szop/writeup.md",
+    "author": "ZebaLive",
+    "license": "MIT",
+    "path": "docs/2025/ecsc/web/flag-szop/writeup.md",
+    "commit": "dbf15d82f8ec91bab6a2e1198691d8cfe38a7516",
+    "retrieved_at": "2026-11-25T14:55:19.580524+00:00",
+    "content_sha256": "815cbfde873dea485c1eba7a1f177a289df893c62d41e4fc475bbbbbff87f87a",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "906d24c6f1a1ea389b20eb648aaa229d96cd9138db0d68294bf1d99f0bbd44ea",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2025/ecsc/web/flag-szop/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2025/ecsc/web/flag-szop/writeup.md"
+  ],
+  "source_repository": "ZebaLive/ctf-writeups",
+  "author": "ZebaLive",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T14:55:19.580601+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed.",
+  "when": {
+    "signals": [
+      "Flag Szop",
+      "ssrf",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-reconnaissance",
+      "phase": "recon",
+      "title": "Initial Reconnaissance",
+      "action": "The challenge presents a web application with an image proxy at /imgproxy. Looking at the source code (script.php), we identified the admin panel at /admin with several security checks: 1. Accept-Language Check: Must contain \"id\" (Indonesian) 2. IP Address Check: Must be from 127.0.0.1 or ::1 (localhost only) 3. Password Authentication: Checks MD5 hash against 0e198271987298738473298472398488 4. File Upload: After authentication, allows uploading files with preserved extensions The imgproxy allo",
+      "purpose": "",
+      "precondition": "Python 3 with requests library curl Browser developer tools",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "/imgproxy?url=http://127.0.0.1/admin&method=POST&data=...&header=...",
+      "next_step": "1. PHP Type Juggling (Critical)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-php-type-juggling-critical",
+      "phase": "analysis",
+      "title": "1. PHP Type Juggling (Critical)",
+      "action": "The password check uses loose comparison: The hash 0e198271987298738473298472398488 starts with 0e followed by only digits. PHP interprets this as scientific notation (0 × 10^...). Any password whose MD5 also starts with 0e followed by digits will equal 0. Magic password found: 240610708 → MD5: 0e462097431906509019562988736854",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (md5($_POST['pass']) != $szop_pass_hash)",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "Challenge 2: Multipart Request with Password and File",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge-2-multipart-request-with-password-and-file",
+      "phase": "analysis",
+      "title": "Challenge 2: Multipart Request with Password and File",
+      "action": "Idea: Send a multipart POST that contains both: pass field with value 240610708 file field with our PHP shell Problem: When we tried to add a Content-Type header for multipart: The Accept-Language check started failing!",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "&header=Accept-Language:%20id&header=Content-Type:%20multipart/form-data",
+      "next_step": "Challenge 3: The Proxy Header Bug (Critical Discovery!)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge-3-the-proxy-header-bug-critical-discovery",
+      "phase": "recon",
+      "title": "Challenge 3: The Proxy Header Bug (Critical Discovery!)",
+      "action": "Debugging process: 1. Simple auth works: ✓ ?url=...&method=POST&data=pass=240610708&header=Accept-Language:%20id 2. Adding second header fails: ✗ ?url=...&data=...&header=Accept-Language:%20id&header=Content-Type:... Discovery: The imgproxy only supports ONE header= parameter! When you add a second one, it ignores or overwrites the first. Solution: Combine multiple headers into a single parameter using \\r\\n (URL encoded as %0D%0A):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "header=Accept-Language:%20id%0D%0AContent-Type:%20multipart/form-data;%20boundary=...",
+      "next_step": "Final Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-exploit",
+      "phase": "exploitation",
+      "title": "Final Exploit",
+      "action": "1. Construct multipart body with both password and file: 2. Combine headers in single parameter: 3. Send request through imgproxy: 4. Extract filename from \"OK: /img/xxxxx.php\" response 5. Execute commands via uploaded shell:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "--boundary\nContent-Disposition: form-data; name=\"pass\"\n\n240610708\n--boundary\nContent-Disposition: form-data; name=\"file\"; filename=\"shell.php\"\nContent-Type: application/x-php\n\n--boundary--\n...\nAccept-Language:%20id%0D%0AContent-Type:%20multipart/form-data;%20boundary=boundary\n...\n/imgproxy?url=http://127.0.0.1/admin&method=POST&header=&data=\n...\n/img/xxxxx.php?c=/var/www/html/readflag",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-reconnaissance",
+      "phase": "recon",
+      "title": "Initial Reconnaissance",
+      "action": "The challenge presents a web application with an image proxy at /imgproxy. Looking at the source code (script.php), we identified the admin panel at /admin with several security checks: 1. Accept-Language Check: Must contain \"id\" (Indonesian) 2. IP Address Check: Must be from 127.0.0.1 or ::1 (localhost only) 3. Password Authentication: Checks MD5 hash against 0e198271987298738473298472398488 4. File Upload: After authentication, allows uploading files with preserved extensions The imgproxy allo",
+      "purpose": "",
+      "precondition": "Python 3 with requests library curl Browser developer tools",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "/imgproxy?url=http://127.0.0.1/admin&method=POST&data=...&header=...",
+      "next_step": "1. PHP Type Juggling (Critical)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-php-type-juggling-critical",
+      "phase": "analysis",
+      "title": "1. PHP Type Juggling (Critical)",
+      "action": "The password check uses loose comparison: The hash 0e198271987298738473298472398488 starts with 0e followed by only digits. PHP interprets this as scientific notation (0 × 10^...). Any password whose MD5 also starts with 0e followed by digits will equal 0. Magic password found: 240610708 → MD5: 0e462097431906509019562988736854",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (md5($_POST['pass']) != $szop_pass_hash)",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "Challenge 2: Multipart Request with Password and File",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge-2-multipart-request-with-password-and-file",
+      "phase": "analysis",
+      "title": "Challenge 2: Multipart Request with Password and File",
+      "action": "Idea: Send a multipart POST that contains both: pass field with value 240610708 file field with our PHP shell Problem: When we tried to add a Content-Type header for multipart: The Accept-Language check started failing!",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "&header=Accept-Language:%20id&header=Content-Type:%20multipart/form-data",
+      "next_step": "Challenge 3: The Proxy Header Bug (Critical Discovery!)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge-3-the-proxy-header-bug-critical-discovery",
+      "phase": "recon",
+      "title": "Challenge 3: The Proxy Header Bug (Critical Discovery!)",
+      "action": "Debugging process: 1. Simple auth works: ✓ ?url=...&method=POST&data=pass=240610708&header=Accept-Language:%20id 2. Adding second header fails: ✗ ?url=...&data=...&header=Accept-Language:%20id&header=Content-Type:... Discovery: The imgproxy only supports ONE header= parameter! When you add a second one, it ignores or overwrites the first. Solution: Combine multiple headers into a single parameter using \\r\\n (URL encoded as %0D%0A):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "header=Accept-Language:%20id%0D%0AContent-Type:%20multipart/form-data;%20boundary=...",
+      "next_step": "Final Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-exploit",
+      "phase": "exploitation",
+      "title": "Final Exploit",
+      "action": "1. Construct multipart body with both password and file: 2. Combine headers in single parameter: 3. Send request through imgproxy: 4. Extract filename from \"OK: /img/xxxxx.php\" response 5. Execute commands via uploaded shell:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "--boundary\nContent-Disposition: form-data; name=\"pass\"\n\n240610708\n--boundary\nContent-Disposition: form-data; name=\"file\"; filename=\"shell.php\"\nContent-Type: application/x-php\n\n--boundary--\n...\nAccept-Language:%20id%0D%0AContent-Type:%20multipart/form-data;%20boundary=boundary\n...\n/imgproxy?url=http://127.0.0.1/admin&method=POST&header=&data=\n...\n/img/xxxxx.php?c=/var/www/html/readflag",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T14:55:19.601703+00:00",
+  "updated_at": "2026-11-25T16:19:47.689607+00:00"
+}

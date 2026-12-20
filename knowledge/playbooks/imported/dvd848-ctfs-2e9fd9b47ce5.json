@@ -1,0 +1,129 @@
+{
+  "id": "dvd848-ctfs-2e9fd9b47ce5",
+  "technique_id": "TECH-EEB102F84E98CD80",
+  "name": "NLP",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "2021 Shabak",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A jaded attacker, who installed a malware on your computer, was able to access all your text files and a managed to encrypt them all. By analysing the timestamps, he used the last document you worked on and iterated over it sentence by sentence, and for each sentence used a pre-trained BERT model to create a 768D embedding vector which was persisted to permanent storage. The vector he created was computed using the 'bert-base-multilingual-uncased' model. The vector is an average of the second-to-last hidden layer outputs, over all tokens (including special ones). Subsequently, he erased the document from your hard-drive and kept a copy to himself. Knowing how significant the loss of the document is to you, he challenges you to solve a riddle to gain back access to your files. He provides you with a single feature vector (a 768d embedding), of a specific sentence in the document. He guara",
+  "concept": "A jaded attacker, who installed a malware on your computer, was able to access all your text files and a managed to encrypt them all. By analysing the timestamps, he used the last document you worked on and iterated over it sentence by sentence, and for each sentence used a pre-trained BERT model to create a 768D embedding vector which was persisted to permanent storage. The vector he created was computed using the 'bert-base-multilingual-uncased' model. The vector is an average of the second-to-last hidden layer outputs, over all tokens (including special ones). Subsequently, he erased the document from your hard-drive and kept a copy to himself. Knowing how significant the loss of the document is to you, he challenges you to solve a riddle to gain back access to your files. He provides you with a single feature vector (a 768d embedding), of a specific sentence in the document. He guara",
+  "objective": "Reproduce the documented solution for NLP and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution:"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_Shabak/NLP.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2021_Shabak/NLP.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:57:03.443104+00:00",
+    "content_sha256": "246692c82c0245dfa3be983f5a283949c4f499319ca86ce293082f2c2c6c31ef",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b8ebae5455099c0152127888002a3686a50fdbf4d314bb345cb69549159a082c",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_Shabak/NLP.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_Shabak/NLP.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:57:03.443145+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "NLP",
+      "general",
+      "2021 Shabak"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "So, according to the description, we have a 768D embedding vector which is the result of running some kind of algorithm on a sentence from one of our documents. We need to somehow recover the original sentence from the vector. Luckily, we have a hint: This is just the ISA logo. But if we open it with stegsolve and browse the planes, we can find a hidden message: It's a bit hard to identify the hidden message with the stegsolve output, this website does a much better job: This is the arabic word",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport numpy as np\nfrom scipy import spatial\nfrom transformers import BertTokenizer, BertModel, BertConfig\nimport os\n\ntokenizer = BertTokenizer.from_pretrained('bert-base-multilingual-uncased')\nconfig    = BertConfig.from_pretrained(\"bert-base-multilingual-uncased\", output_hidden_states = True)\nmodel     = BertModel.from_pretrained(\"bert-base-multilingual-uncased\", config = config)\n\nVECTOR_LEN = 768\n\ndef calc_layers_average(layers):\n    res = np.zeros(VECTOR_LEN)\n\n    count = 0\n    for layer in layers:\n        for level1 in layer:\n            for level2 in level1:\n                assert(len(level2) == VECTOR_LEN)\n                res += level2.detach().numpy()\n                count += 1\n\n    res /= count\n    return res\n\ndef calc_score(text):\n    inputs = tokenizer(text, return_tensors=\"pt\")\n    outputs = model(**inputs)\n\n    hidden_states = outputs[2]\n\n    embedding_output = hidden_states[0]\n    attention_hidden_states = hidden_states[1:]\n\n    return calc_layers_average(attention_hidden_states)\n\nscores = []\n\nwith log.progress('Calculating scores...') as p:\n    with open(\"AlBaqarah.txt\", encoding = \"utf8\") as f:\n        line_num = 0\n        for line in f:\n            line = line.strip()\n            if line != \"\":\n                p.status(f\"Working on line #{line_num}\")\n                scores.append(calc_score(line))\n                line_num += 1\n\nwith log.progress('Searching for best match...'):\n    data = np.load(\"nlp_embedding.npy\")\n    tree = spatial.KDTree(scores)\n    res = tree.query(data)\n\nlog.success(f\"Best match: line #{res[1] + 1}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/shabak/NLP# python3 solve.py\n[+] Calculating scores...: Done\n[+] Searching for best match...: Done\n[+] Best match: line #147",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "So, according to the description, we have a 768D embedding vector which is the result of running some kind of algorithm on a sentence from one of our documents. We need to somehow recover the original sentence from the vector. Luckily, we have a hint: This is just the ISA logo. But if we open it with stegsolve and browse the planes, we can find a hidden message: It's a bit hard to identify the hidden message with the stegsolve output, this website does a much better job: This is the arabic word",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport numpy as np\nfrom scipy import spatial\nfrom transformers import BertTokenizer, BertModel, BertConfig\nimport os\n\ntokenizer = BertTokenizer.from_pretrained('bert-base-multilingual-uncased')\nconfig    = BertConfig.from_pretrained(\"bert-base-multilingual-uncased\", output_hidden_states = True)\nmodel     = BertModel.from_pretrained(\"bert-base-multilingual-uncased\", config = config)\n\nVECTOR_LEN = 768\n\ndef calc_layers_average(layers):\n    res = np.zeros(VECTOR_LEN)\n\n    count = 0\n    for layer in layers:\n        for level1 in layer:\n            for level2 in level1:\n                assert(len(level2) == VECTOR_LEN)\n                res += level2.detach().numpy()\n                count += 1\n\n    res /= count\n    return res\n\ndef calc_score(text):\n    inputs = tokenizer(text, return_tensors=\"pt\")\n    outputs = model(**inputs)\n\n    hidden_states = outputs[2]\n\n    embedding_output = hidden_states[0]\n    attention_hidden_states = hidden_states[1:]\n\n    return calc_layers_average(attention_hidden_states)\n\nscores = []\n\nwith log.progress('Calculating scores...') as p:\n    with open(\"AlBaqarah.txt\", encoding = \"utf8\") as f:\n        line_num = 0\n        for line in f:\n            line = line.strip()\n            if line != \"\":\n                p.status(f\"Working on line #{line_num}\")\n                scores.append(calc_score(line))\n                line_num += 1\n\nwith log.progress('Searching for best match...'):\n    data = np.load(\"nlp_embedding.npy\")\n    tree = spatial.KDTree(scores)\n    res = tree.query(data)\n\nlog.success(f\"Best match: line #{res[1] + 1}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/shabak/NLP# python3 solve.py\n[+] Calculating scores...: Done\n[+] Searching for best match...: Done\n[+] Best match: line #147",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:57:03.863364+00:00",
+  "updated_at": "2026-11-26T13:57:03.863382+00:00"
+}

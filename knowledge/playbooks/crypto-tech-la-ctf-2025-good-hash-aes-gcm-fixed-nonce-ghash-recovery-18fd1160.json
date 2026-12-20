@@ -1,0 +1,255 @@
+{
+  "id": "crypto-tech-la-ctf-2025-good-hash-aes-gcm-fixed-nonce-ghash-recovery-18fd1160",
+  "technique_id": "TECH-ADBF634DCEF14AD4",
+  "name": "LA CTF 2025 — good_hash (AES-GCM fixed-nonce GHASH recovery)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "LA CTF 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "AES-GCM",
+    "GHASH",
+    "GF(2^128)"
+  ],
+  "description": "The service encrypts leftextend || secret || rightextend with AES-GCM under one fixed 12-byte nonce and returns only the 16-byte tag. Reusing the nonce means the E_K(J0) mask is constant. Three chosen queries with zero-filled left/right fields produce three tag equations whose differences isolate H^3*secret, H^2*secret, H^4*secret. Solving the resulting polynomial identity over GF(2^128) recovers H and then the 16-byte secret.",
+  "concept": "The service encrypts leftextend || secret || rightextend with AES-GCM under one fixed 12-byte nonce and returns only the 16-byte tag. Reusing the nonce means the E_K(J0) mask is constant. Three chosen queries with zero-filled left/right fields produce three tag equations whose differences isolate H^3*secret, H^2*secret, H^4*secret. Solving the resulting polynomial identity over GF(2^128) recovers H and then the 16-byte secret.",
+  "objective": "Recover the 16-byte GCM 'secret' from chosen-message tags under a fixed nonce.",
+  "prerequisites": [],
+  "indicators": [
+    "AES-GCM",
+    "fixed nonce",
+    "chosen-message tag oracle",
+    "GHASH"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "GCM nonce reuse cancels the E_K(J0) mask and turns tags into polynomial equations in H.",
+    "Even without ciphertext, chosen plaintexts that shift a hidden block expose GHASH coefficients."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "sajjadium/ctf-archives",
+    "url": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/LA/2025/crypto/good_hash/README.md",
+    "author": "sajjadium",
+    "license": "MIT",
+    "path": "ctfs/LA/2025/crypto/good_hash/README.md",
+    "commit": "39d1e8aae2d41a7424265874ec97f6c64f8f20f1",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "8f1bfa6d5001e764e4db9267d6e75b8ac761e938e175ea1627d4c703a3fafacb",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "external_writeups": [
+      "https://blog.malosdaf.me/posts/write-up-lactf-2025/"
+    ],
+    "source_urls": [
+      "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/LA/2025/crypto/good_hash/README.md",
+      "https://blog.malosdaf.me/posts/write-up-lactf-2025/"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/LA/2025/crypto/good_hash/README.md",
+    "https://blog.malosdaf.me/posts/write-up-lactf-2025/"
+  ],
+  "source_repository": "sajjadium/ctf-archives",
+  "author": "sajjadium",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/LA/2025/crypto/good_hash/README.md; https://blog.malosdaf.me/posts/write-up-lactf-2025/",
+    "updated_at": "2026-11-28T01:55:05.178300+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/LA/2025/crypto/good_hash/README.md; https://blog.malosdaf.me/posts/write-up-lactf-2025/",
+  "when": {
+    "signals": [
+      "AES-GCM",
+      "fixed nonce",
+      "chosen-message tag oracle",
+      "GHASH"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "confirm-nonce-reuse-and-tag-only-output",
+      "phase": "recon",
+      "title": "Confirm nonce reuse and tag-only output",
+      "action": "Read server.py. Note that iv is generated once outside the query loop and every query prints only the GCM tag, not the ciphertext.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Fixed nonce; tag is the only output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "collect-three-chosen-queries",
+      "phase": "exploitation",
+      "title": "Collect three chosen queries",
+      "action": "Send three MAC queries with zero-filled fields arranged so the secret occupies each of the three blocks in turn (e.g. left=32 zero bytes; left=16, right=16; right=32).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "q1 = encrypt(0x00*32, b'')      # secret in block 2\nq2 = encrypt(0x00*16, 0x00*16)  # secret in block 1\nq3 = encrypt(b'', 0x00*32)      # secret in block 0",
+      "language": "python",
+      "tool": "",
+      "expected": "Three tags over the same keystream with the secret in different blocks.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "difference-the-tags",
+      "phase": "exploitation",
+      "title": "Difference the tags",
+      "action": "The E_K(J0) term cancels in tag differences. With zero plaintext blocks each ciphertext block equals the corresponding keystream block. Form f1 = t1+t2, f2 = t1+t3, f3 = t2+t3.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "f1 = t1 ^ t2  # H^4*secret + H^3*secret\nf2 = t1 ^ t3  # H^4*secret + H^2*secret\nf3 = t2 ^ t3  # H^3*secret + H^2*secret",
+      "language": "python",
+      "tool": "",
+      "expected": "Three equations in H and secret over GF(2^128).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve-for-h-and-secret",
+      "phase": "exploitation",
+      "title": "Solve for H and secret",
+      "action": "Interpret the 128-bit blocks as elements of GF(2^128) with the GCM reduction polynomial. Use f1/f2 = (H^3+H^2)/(H^4+H^2) to solve for H, then secret = f1/(H^3+H^2).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "R.<h> = GF(2^128, modulus=x^128+x^7+x^2+x+1)\nH = ((h^4+h^3) - f1/f2*(h^4+h^2)).roots()[0][0]\nsecret = f1 / (H^3 + H^2)",
+      "language": "sage",
+      "tool": "",
+      "expected": "The GHASH key H and the 16-byte secret.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-secret",
+      "phase": "verification",
+      "title": "Submit the secret",
+      "action": "Send the recovered secret to the guess option before the four-query budget is exhausted.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "confirm-nonce-reuse-and-tag-only-output",
+      "phase": "recon",
+      "title": "Confirm nonce reuse and tag-only output",
+      "action": "Read server.py. Note that iv is generated once outside the query loop and every query prints only the GCM tag, not the ciphertext.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Fixed nonce; tag is the only output.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "collect-three-chosen-queries",
+      "phase": "exploitation",
+      "title": "Collect three chosen queries",
+      "action": "Send three MAC queries with zero-filled fields arranged so the secret occupies each of the three blocks in turn (e.g. left=32 zero bytes; left=16, right=16; right=32).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "q1 = encrypt(0x00*32, b'')      # secret in block 2\nq2 = encrypt(0x00*16, 0x00*16)  # secret in block 1\nq3 = encrypt(b'', 0x00*32)      # secret in block 0",
+      "language": "python",
+      "tool": "",
+      "expected": "Three tags over the same keystream with the secret in different blocks.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "difference-the-tags",
+      "phase": "exploitation",
+      "title": "Difference the tags",
+      "action": "The E_K(J0) term cancels in tag differences. With zero plaintext blocks each ciphertext block equals the corresponding keystream block. Form f1 = t1+t2, f2 = t1+t3, f3 = t2+t3.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "f1 = t1 ^ t2  # H^4*secret + H^3*secret\nf2 = t1 ^ t3  # H^4*secret + H^2*secret\nf3 = t2 ^ t3  # H^3*secret + H^2*secret",
+      "language": "python",
+      "tool": "",
+      "expected": "Three equations in H and secret over GF(2^128).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve-for-h-and-secret",
+      "phase": "exploitation",
+      "title": "Solve for H and secret",
+      "action": "Interpret the 128-bit blocks as elements of GF(2^128) with the GCM reduction polynomial. Use f1/f2 = (H^3+H^2)/(H^4+H^2) to solve for H, then secret = f1/(H^3+H^2).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "R.<h> = GF(2^128, modulus=x^128+x^7+x^2+x+1)\nH = ((h^4+h^3) - f1/f2*(h^4+h^2)).roots()[0][0]\nsecret = f1 / (H^3 + H^2)",
+      "language": "sage",
+      "tool": "",
+      "expected": "The GHASH key H and the 16-byte secret.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-secret",
+      "phase": "verification",
+      "title": "Submit the secret",
+      "action": "Send the recovered secret to the guess option before the four-query budget is exhausted.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "SageMath",
+    "Python"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:55:05.178352+00:00",
+  "updated_at": "2026-11-28T01:55:05.178354+00:00"
+}

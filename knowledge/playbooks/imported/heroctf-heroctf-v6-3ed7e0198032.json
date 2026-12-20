@@ -1,0 +1,130 @@
+{
+  "id": "heroctf-heroctf-v6-3ed7e0198032",
+  "technique_id": "TECH-9576CE8090223CE1",
+  "name": "Interpolation",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "hash_cracking",
+  "platform": "HeroCTF V 6",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Has missing data really ever stopped anyone ? Host : nc crypto.heroctf.fr 9000 Format : <REDACTED_FLAG> Author : Alol",
+  "concept": "Has missing data really ever stopped anyone ? Host : nc crypto.heroctf.fr 9000 Format : <REDACTED_FLAG> Author : Alol",
+  "objective": "Reproduce the documented solution for Interpolation and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Write up"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "Hero{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "HeroCTF/HeroCTF_v6",
+    "url": "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Interpolation/README.md",
+    "author": "HeroCTF",
+    "license": "not stated",
+    "path": "Crypto/Interpolation/README.md",
+    "commit": "2908eb81a8677da569a6a6b0007de8afcda3de20",
+    "retrieved_at": "2026-11-26T15:57:24.784286+00:00",
+    "content_sha256": "612553b53aa39cb9672aabfa67b0f08c4a016776b74c384e30d81900ea968330",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "eeb60c68fd70d4c821b9ed1c81ff3482ff2ff1d971804c147517fbc9a4aa6a82",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated triple-quoted string literal (detected at line 57) (<step-1>, line 33)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Interpolation/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Crypto/Interpolation/README.md"
+  ],
+  "source_repository": "HeroCTF/HeroCTF_v6",
+  "author": "HeroCTF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:57:24.784317+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Interpolation",
+      "general",
+      "HeroCTF V 6"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The challenge generates coefficients for a polynomial of degree 23 by splitting the flag into chunks of four bytes and hashing them. The challenge then gives the user 23 random points. The naive approach would be to use Lagrange interpolation to recover the original polynomial given these points but that requires n+1 points, here we only have n. Thankfully, we know that from the way the polynomial was generated, the coefficient of x_{0} is the SHA256 hash of the bytes b'Hero'. This means that f(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import long_to_bytes, bytes_to_long\nfrom itertools import product\nimport hashlib\nimport string\nimport tqdm\nimport pwn\n\nCHARSET = string.ascii_letters + string.digits + \"_{}\"\n\nF = FiniteField(2**256 - 189)\nR = PolynomialRing(F, \"x\")\nH = lambda n: int(hashlib.sha256(n).hexdigest(), 16)\n\nr = pwn.remote(\"crypto.heroctf.fr\", int(9000))\n\npoints = eval(r.recvlineS())\npoints += [[0, H(b\"Hero\")]]\n\nf = R.lagrange_polynomial(points)\nprint(\"Found polynomial\", f)\n\ncoeffs = [*map(int, f.coefficients())]\nflag = [b\"____\"] * len(coeffs)\n\nfor a, b, c, d in product(CHARSET, repeat=4):\n    p = (a + b + c + d).encode()\n    h = int(H(p))\n\n    if h in coeffs:\n        flag[coeffs.index(h)] = p\n        print(b\"\".join(flag))\n\n\"\"\"\nFound polynomial 91356407137791927144958613770622174607926961061379368852376771002781151613901*x^23 + 58688474918974956495962699109478986243962548972465028067725936901754910032197*x^22 + 71177914266346294875020009514904614231152252028035180341047573071890295627281*x^21 + 9286536496641678624961072298289256247776902880262474453231051084428770229931*x^20 + 48478433129988933656911497337570454952912987663301800112434018755270886790086*x^19 + 105484582062398143020926667398250530293520625898492636870365251172877956081489*x^18 + 91842050171741174464568525719602040646922469791657773826919079592778110767648*x^17 + 43594818259201189283635356607462328520192502107771693650896092861477784342431*x^16 + 66681440692524165569992671994842901187406728987456386756946647843877275534778*x^15 + 7092396080272228853132842491037895182885372693653833621714864119915575351959*x^14 + 115533839068795212658451397535765278473898133068309149603041276877934373391258*x^13 + 32403908412257070302225532346590438994349383666861558172214850130936584778364*x^12 + 15596341609452054024790211046165535925702287406391095849367220616094959319247*x^11 + 98676420105970876355731743378079563095438931888109560800924537433679751968410*x^10 + 4587316730151077745530345853110346550953429707066041958662730783235705675823*x^9 + 4244268215373067710299345981438357655695365045434952475766578691548900068884*x^8 + 78645989056858155953548111309497253790838184388240819797824701948971210482613*x^7 + 10009681240064642703458239750230614173777134131788316383198404412696086812123*x^6 + 16605552275238206773988750913306730384585706182539455749829662274657349564685*x^5 + 42828444749577646348433379946210116268681295505955485156998041972023283883825*x^4 + 78252810134582863205690878209501272813895928209727562041762503202357420752872*x^3 + 54922548012150305957596790093591596584466927559339793497872781061995644787934*x^2 + 37382279584575671665412736907293996338695993273870192478675632069138612724862*x + 51862623363251592162508517414206794722184767070638202339849823866691337237984\nb'________________________________________________________h0_c____________________________________'\nb'________________________________l3_1____________________h0_c____________________________________'\nb'________________________________l3_1____________________h0_c________________________mpl3________'\nb'________________________________l3_1n_th________________h0_c________________________mpl3________'\nb'________________________________l3_1n_th________________h0_c________p0l4____________mpl3________'\nb'____________________________p30pl3_1n_th________________h0_c________p0l4____________mpl3________'\nb'____________________________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'____________r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3t3_d____'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_t________p30pl3_1n_th________________h0_c________p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_t________p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_typ35____p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th____0rld________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th____0rld________h0_c____xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c____xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld____53_wh0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld_th053_wh0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ3",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The challenge generates coefficients for a polynomial of degree 23 by splitting the flag into chunks of four bytes and hashing them. The challenge then gives the user 23 random points. The naive approach would be to use Lagrange interpolation to recover the original polynomial given these points but that requires n+1 points, here we only have n. Thankfully, we know that from the way the polynomial was generated, the coefficient of x_{0} is the SHA256 hash of the bytes b'Hero'. This means that f(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import long_to_bytes, bytes_to_long\nfrom itertools import product\nimport hashlib\nimport string\nimport tqdm\nimport pwn\n\nCHARSET = string.ascii_letters + string.digits + \"_{}\"\n\nF = FiniteField(2**256 - 189)\nR = PolynomialRing(F, \"x\")\nH = lambda n: int(hashlib.sha256(n).hexdigest(), 16)\n\nr = pwn.remote(\"crypto.heroctf.fr\", int(9000))\n\npoints = eval(r.recvlineS())\npoints += [[0, H(b\"Hero\")]]\n\nf = R.lagrange_polynomial(points)\nprint(\"Found polynomial\", f)\n\ncoeffs = [*map(int, f.coefficients())]\nflag = [b\"____\"] * len(coeffs)\n\nfor a, b, c, d in product(CHARSET, repeat=4):\n    p = (a + b + c + d).encode()\n    h = int(H(p))\n\n    if h in coeffs:\n        flag[coeffs.index(h)] = p\n        print(b\"\".join(flag))\n\n\"\"\"\nFound polynomial 91356407137791927144958613770622174607926961061379368852376771002781151613901*x^23 + 58688474918974956495962699109478986243962548972465028067725936901754910032197*x^22 + 71177914266346294875020009514904614231152252028035180341047573071890295627281*x^21 + 9286536496641678624961072298289256247776902880262474453231051084428770229931*x^20 + 48478433129988933656911497337570454952912987663301800112434018755270886790086*x^19 + 105484582062398143020926667398250530293520625898492636870365251172877956081489*x^18 + 91842050171741174464568525719602040646922469791657773826919079592778110767648*x^17 + 43594818259201189283635356607462328520192502107771693650896092861477784342431*x^16 + 66681440692524165569992671994842901187406728987456386756946647843877275534778*x^15 + 7092396080272228853132842491037895182885372693653833621714864119915575351959*x^14 + 115533839068795212658451397535765278473898133068309149603041276877934373391258*x^13 + 32403908412257070302225532346590438994349383666861558172214850130936584778364*x^12 + 15596341609452054024790211046165535925702287406391095849367220616094959319247*x^11 + 98676420105970876355731743378079563095438931888109560800924537433679751968410*x^10 + 4587316730151077745530345853110346550953429707066041958662730783235705675823*x^9 + 4244268215373067710299345981438357655695365045434952475766578691548900068884*x^8 + 78645989056858155953548111309497253790838184388240819797824701948971210482613*x^7 + 10009681240064642703458239750230614173777134131788316383198404412696086812123*x^6 + 16605552275238206773988750913306730384585706182539455749829662274657349564685*x^5 + 42828444749577646348433379946210116268681295505955485156998041972023283883825*x^4 + 78252810134582863205690878209501272813895928209727562041762503202357420752872*x^3 + 54922548012150305957596790093591596584466927559339793497872781061995644787934*x^2 + 37382279584575671665412736907293996338695993273870192478675632069138612724862*x + 51862623363251592162508517414206794722184767070638202339849823866691337237984\nb'________________________________________________________h0_c____________________________________'\nb'________________________________l3_1____________________h0_c____________________________________'\nb'________________________________l3_1____________________h0_c________________________mpl3________'\nb'________________________________l3_1n_th________________h0_c________________________mpl3________'\nb'________________________________l3_1n_th________________h0_c________p0l4____________mpl3________'\nb'____________________________p30pl3_1n_th________________h0_c________p0l4____________mpl3________'\nb'____________________________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'____________r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3________'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4____r0m_____mpl3t3_d____'\nb'________r3_4r3_t____________p30pl3_1n_th________________h0_c________p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_t________p30pl3_1n_th________________h0_c________p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_t________p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'________r3_4r3_tw0_typ35____p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th________________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th____0rld________h0_c____xtr4p0l4t3_fr0m_____mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th____0rld________h0_c____xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c____xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d____'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld________h0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld____53_wh0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ35____p30pl3_1n_th15_w0rld_th053_wh0_c4n_3xtr4p0l4t3_fr0m_1nc0mpl3t3_d474}'\nb'Hero____r3_4r3_tw0_typ3",
+      "language": "py",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "pwntools",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:57:25.445838+00:00",
+  "updated_at": "2026-11-29T12:11:20+00:00"
+}

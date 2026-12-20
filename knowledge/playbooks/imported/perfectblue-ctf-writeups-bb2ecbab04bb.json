@@ -1,0 +1,133 @@
+{
+  "id": "perfectblue-ctf-writeups-bb2ecbab04bb",
+  "technique_id": "TECH-3948704A8CADA94D",
+  "name": "The Rise of Sky",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "Lo and behold, here be live streaming on the SKY810. nc {target_ip} 9999 attachment An CramFS Filesystem image is given. The filesystem image can be mounted in Linux, and the mounted filesystem had a RTSP daemon inside it. /usr/bin/server is an ELF file with C-SKY 810 CPU. There is an official toolchain for compiler and disassembler; we built buildroot, qemu and binutils-gdb from c-sky for testing and disassembling the binary. However, IDA Pro, Binary Ninja and Ghidra does not support it. While radare2 seemed to support C-SKY as a variant of MCore CPU, the disassembler didn't work well in this case. (endian issue?) So we relied on the output of objdump command. We also ran strings against the daemon, it seemed like Micro-RTSP project has the exact same string as the binary has.",
+  "concept": "There is a buffer-overflow vulnerability in Micro-RTSP (10000 - 1024) which the destination buffer is in .bss section: [1] copies the request from the socket, and [2] copies client_port part. Since aRequestSize and the size of CurRequest have the maximum size of RTSP_BUFFER_SIZE bytes (10000) and CP is 1024 bytes, we can overwrite up to 8976 bytes on the .bss section since CP is defined as a static variable. However, after reproducing the vulnerability against the given binary, we found that it actually triggers a stack buffer overflow, modifying the PC register. After analysis, it seemed like instead of stack -> .bss flow, it had .bss -> stack flow of strcpy. Since the binary does not have",
+  "objective": "Reproduce the documented solution for The Rise of Sky and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Vulnerability"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "perfectblue/ctf-writeups",
+    "url": "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2022/realworld-ctf-2022/riseofsky/README.md",
+    "author": "perfectblue",
+    "license": "not stated",
+    "path": "2022/realworld-ctf-2022/riseofsky/README.md",
+    "commit": "db9b964bf35c210567ea508383e91a9c423adaee",
+    "retrieved_at": "2026-11-26T13:51:23.990000+00:00",
+    "content_sha256": "d52e3058b10feeee254985c4f179537fb6e0bfded9d9415ffc7327a36cf9ca1c",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "fcc354dfa033f3685c6633cbd4ab3bdd066a868407f0c04ad6a309fac2a300c4",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2022/realworld-ctf-2022/riseofsky/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2022/realworld-ctf-2022/riseofsky/README.md"
+  ],
+  "source_repository": "perfectblue/ctf-writeups",
+  "author": "perfectblue",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:51:23.990030+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "The Rise of Sky",
+      "buffer_overflow",
+      "2022"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "vulnerability",
+      "phase": "analysis",
+      "title": "Vulnerability",
+      "action": "There is a buffer-overflow vulnerability in Micro-RTSP (10000 - 1024) which the destination buffer is in .bss section: [1] copies the request from the socket, and [2] copies client_port part. Since aRequestSize and the size of CurRequest have the maximum size of RTSP_BUFFER_SIZE bytes (10000) and CP is 1024 bytes, we can overwrite up to 8976 bytes on the .bss section since CP is defined as a static variable. However, after reproducing the vulnerability against the given binary, we found that it\n\nDocumented artifact:\nbool CRtspSession::ParseRtspRequest(char const * aRequest, unsigned aRequestSize)\n{\n    char CmdName[RTSP_PARAM_STRING_MAX];\n    static char CurRequest[RTSP_BUFFER_SIZE]; // Note: we assume single threaded, this large buf we keep off of the tiny stack\n    unsigned CurRequestSize;\n\n    Init();\n    CurRequestSize = aRequestSize;\n    memcpy(CurRequest,aRequest,aRequestSize); // [1]\n...\n    static char CP[1024];\n...\n    ClientPortPtr = strstr(CurRequest,\"client_port\");\n    if (ClientPortPtr != nullptr)\n    {\n        TmpPtr = strstr(ClientPortPtr,\"\\r\\n\");\n        if (TmpPtr != nullptr)\n        {\n            TmpPtr[0] = 0x00;\n            strcpy(CP,ClientPortPtr); // [2]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "c++",
+      "tool": "",
+      "expected": "return address to point our request buffer, which contains the shellcode.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "vulnerability",
+      "phase": "analysis",
+      "title": "Vulnerability",
+      "action": "There is a buffer-overflow vulnerability in Micro-RTSP (10000 - 1024) which the destination buffer is in .bss section: [1] copies the request from the socket, and [2] copies client_port part. Since aRequestSize and the size of CurRequest have the maximum size of RTSP_BUFFER_SIZE bytes (10000) and CP is 1024 bytes, we can overwrite up to 8976 bytes on the .bss section since CP is defined as a static variable. However, after reproducing the vulnerability against the given binary, we found that it\n\nDocumented artifact:\nbool CRtspSession::ParseRtspRequest(char const * aRequest, unsigned aRequestSize)\n{\n    char CmdName[RTSP_PARAM_STRING_MAX];\n    static char CurRequest[RTSP_BUFFER_SIZE]; // Note: we assume single threaded, this large buf we keep off of the tiny stack\n    unsigned CurRequestSize;\n\n    Init();\n    CurRequestSize = aRequestSize;\n    memcpy(CurRequest,aRequest,aRequestSize); // [1]\n...\n    static char CP[1024];\n...\n    ClientPortPtr = strstr(CurRequest,\"client_port\");\n    if (ClientPortPtr != nullptr)\n    {\n        TmpPtr = strstr(ClientPortPtr,\"\\r\\n\");\n        if (TmpPtr != nullptr)\n        {\n            TmpPtr[0] = 0x00;\n            strcpy(CP,ClientPortPtr); // [2]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "c++",
+      "tool": "",
+      "expected": "return address to point our request buffer, which contains the shellcode.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "gdb",
+    "checksec",
+    "objdump",
+    "strings",
+    "file",
+    "ghidra",
+    "ida",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:51:24.337621+00:00",
+  "updated_at": "2026-11-26T13:51:24.337639+00:00"
+}

@@ -1,0 +1,151 @@
+{
+  "id": "acisoru-goctf2026-taskbased-814f754501fd",
+  "technique_id": "TECH-E72B710F63030F5E",
+  "name": "ghostwatch.bpf",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "general",
+  "platform": "GoCTF 2026 TaskBased",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include \"vmlinux.h\" include  include  include  include \"flag_blob.h\"",
+  "concept": "include \"vmlinux.h\" include  include  include  include \"flag_blob.h\"",
+  "objective": "Use the documented ghostwatch.bpf script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "ghostwatch.bpf",
+    "forensics"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "acisoru/GoCTF2026-TaskBased",
+    "url": "https://github.com/acisoru/GoCTF2026-TaskBased/blob/c9086f7e926761c9576436b6ec667acb38d60515/forensic/hard/src/challenge/ebpf/ghostwatch.bpf.c",
+    "author": "acisoru",
+    "license": "not stated",
+    "path": "forensic/hard/src/challenge/ebpf/ghostwatch.bpf.c",
+    "commit": "c9086f7e926761c9576436b6ec667acb38d60515",
+    "retrieved_at": "2026-11-27T12:59:10.276533+00:00",
+    "content_sha256": "8b034593ae67c473ba5b5e33937788b58accd98f795008bc03c899e99e3d71a5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b7b2a95985f13fc3e594929c11aa3f8b1e63cabb33d98b6863d41bdd719c959b",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/acisoru/GoCTF2026-TaskBased/blob/c9086f7e926761c9576436b6ec667acb38d60515/forensic/hard/src/challenge/ebpf/ghostwatch.bpf.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/acisoru/GoCTF2026-TaskBased/blob/c9086f7e926761c9576436b6ec667acb38d60515/forensic/hard/src/challenge/ebpf/ghostwatch.bpf.c"
+  ],
+  "source_repository": "acisoru/GoCTF2026-TaskBased",
+  "author": "acisoru",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:59:10.276586+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "ghostwatch.bpf",
+      "forensics"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  include  include \"flag_blob.h\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ghostwatch-bpf",
+      "phase": "exploitation",
+      "title": "ghostwatch.bpf",
+      "action": "Run the documented ghostwatch.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n\n#include \n#include \n#include \n\n#include \"flag_blob.h\"\n\nchar LICENSE[] SEC(\"license\") = \"GPL\";\n\nstruct ghostwatch_event {\n    __u32 pid;\n    __u32 tgid;\n    __u32 event_type;\n    char comm[16];\n    char path[64];\n};\n\nenum ghostwatch_event_type {\n    EVENT_EXEC = 1,\n    EVENT_TRIGGER = 2,\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_RINGBUF);\n    __uint(max_entries, 1 pid = (__u32)bpf_get_current_pid_tgid();\n    event->tgid = (__u32)(bpf_get_current_pid_tgid() >> 32);\n    event->event_type = event_type;\n    bpf_get_current_comm(event->comm, sizeof(event->comm));\n\n    if (path) {\n        __builtin_memcpy(event->path, path, sizeof(event->path));\n    } else {\n        event->path[0] = '\\0';\n    }\n\n    bpf_ringbuf_submit(event, 0);\n}\n\nstatic __always_inline void reveal_flag(void)\n{\n    __u32 zero = 0;\n    __u32 one = 1;\n    __u32 *state = bpf_map_lookup_elem(&armed, &zero);\n\n    if (state && *state == 1) {\n        return;\n    }\n\n    GHOSTWATCH_UPDATE_FLAG_CHUNKS(flag_chunks);\n    bpf_map_update_elem(&armed, &zero, &one, BPF_ANY);\n}\n\nSEC(\"tracepoint/syscalls/sys_enter_execve\")\nint handle_exec(struct trace_event_raw_sys_enter *ctx)\n{\n    const char *filename = (const char *)ctx->args[0];\n    char path[64] = {};\n\n    if (!has_target_comm()) {\n        return 0;\n    }\n\n    if (!copy_user_string(path, sizeof(path), filename)) {\n        return 0;\n    }\n\n    emit_event(EVENT_EXEC, path);\n    return 0;\n}\n\nSEC(\"tracepoint/syscalls/sys_enter_openat\")\nint handle_openat(struct trace_event_raw_sys_enter *ctx)\n{\n    const char *filename = (const char *)ctx->args[1];\n    char path[64] = {};\n\n    if (!has_target_comm()) {\n        return 0;\n    }\n\n    if (!copy_user_string(path, sizeof(path), filename)) {\n        return 0;\n    }\n\n    if (__builtin_memcmp(path, GHOSTWATCH_TRIGGER_PATH, sizeof(GHOSTWATCH_TRIGGER_PATH)) == 0) {\n        reveal_flag();\n        emit_event(EVENT_TRIGGER, path);\n    }\n\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  include  include \"flag_blob.h\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ghostwatch-bpf",
+      "phase": "exploitation",
+      "title": "ghostwatch.bpf",
+      "action": "Run the documented ghostwatch.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n\n#include \n#include \n#include \n\n#include \"flag_blob.h\"\n\nchar LICENSE[] SEC(\"license\") = \"GPL\";\n\nstruct ghostwatch_event {\n    __u32 pid;\n    __u32 tgid;\n    __u32 event_type;\n    char comm[16];\n    char path[64];\n};\n\nenum ghostwatch_event_type {\n    EVENT_EXEC = 1,\n    EVENT_TRIGGER = 2,\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_RINGBUF);\n    __uint(max_entries, 1 pid = (__u32)bpf_get_current_pid_tgid();\n    event->tgid = (__u32)(bpf_get_current_pid_tgid() >> 32);\n    event->event_type = event_type;\n    bpf_get_current_comm(event->comm, sizeof(event->comm));\n\n    if (path) {\n        __builtin_memcpy(event->path, path, sizeof(event->path));\n    } else {\n        event->path[0] = '\\0';\n    }\n\n    bpf_ringbuf_submit(event, 0);\n}\n\nstatic __always_inline void reveal_flag(void)\n{\n    __u32 zero = 0;\n    __u32 one = 1;\n    __u32 *state = bpf_map_lookup_elem(&armed, &zero);\n\n    if (state && *state == 1) {\n        return;\n    }\n\n    GHOSTWATCH_UPDATE_FLAG_CHUNKS(flag_chunks);\n    bpf_map_update_elem(&armed, &zero, &one, BPF_ANY);\n}\n\nSEC(\"tracepoint/syscalls/sys_enter_execve\")\nint handle_exec(struct trace_event_raw_sys_enter *ctx)\n{\n    const char *filename = (const char *)ctx->args[0];\n    char path[64] = {};\n\n    if (!has_target_comm()) {\n        return 0;\n    }\n\n    if (!copy_user_string(path, sizeof(path), filename)) {\n        return 0;\n    }\n\n    emit_event(EVENT_EXEC, path);\n    return 0;\n}\n\nSEC(\"tracepoint/syscalls/sys_enter_openat\")\nint handle_openat(struct trace_event_raw_sys_enter *ctx)\n{\n    const char *filename = (const char *)ctx->args[1];\n    char path[64] = {};\n\n    if (!has_target_comm()) {\n        return 0;\n    }\n\n    if (!copy_user_string(path, sizeof(path), filename)) {\n        return 0;\n    }\n\n    if (__builtin_memcmp(path, GHOSTWATCH_TRIGGER_PATH, sizeof(GHOSTWATCH_TRIGGER_PATH)) == 0) {\n        reveal_flag();\n        emit_event(EVENT_TRIGGER, path);\n    }\n\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:01:46.310116+00:00",
+  "updated_at": "2026-11-27T13:01:46.310142+00:00"
+}

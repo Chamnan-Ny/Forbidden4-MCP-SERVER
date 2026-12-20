@@ -1,0 +1,235 @@
+{
+  "id": "turan-sec-cyberhackconf-2026-writeups-53ade7631754",
+  "technique_id": "TECH-4F0005802F8E88EF",
+  "name": "SafeGreet",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "This greeting service was hardened by the security team. They enabled a stack canary to prevent buffer overflows. But there's something odd about how the server handles connections... nc 4445 Attachment: safegreet (stripped binary)",
+  "concept": "The fork symbol tells us the server forks for each connection. Forking (not execing) means every child inherits the parent's stack canary.",
+  "objective": "Reproduce the documented solution for SafeGreet and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Strings analysis",
+    "Find vuln()",
+    "Find vuln() (command 2)",
+    "Step 3 — Canary Brute-Force Theory"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "0x{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "turan-sec/cyberhackconf-2026-writeups",
+    "url": "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/pwn/safegreet/README.md",
+    "author": "turan-sec",
+    "license": "not stated",
+    "path": "pwn/safegreet/README.md",
+    "commit": "dfe53e6f25be99e66c21152e77343fad0cd1f590",
+    "retrieved_at": "2026-11-27T10:15:16.010508+00:00",
+    "content_sha256": "b9b4ad4958da77737f814f01a32d38f78a5b28b32a35ae8ca79082d343a26cac",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "48e1a09fcd657edc53bad1dbbce4dbd771bb301176b4b3ac975b16acfb21ed20",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "bash",
+          "error": "bash: line 2: `fork          ← fork-based server (key observation!)'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/pwn/safegreet/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/pwn/safegreet/README.md"
+  ],
+  "source_repository": "turan-sec/cyberhackconf-2026-writeups",
+  "author": "turan-sec",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:15:16.010544+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "SafeGreet",
+      "buffer_overflow",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "strings-analysis",
+      "phase": "analysis",
+      "title": "Strings analysis",
+      "action": "The fork symbol tells us the server forks for each connection. Forking (not execing) means every child inherits the parent's stack canary.",
+      "purpose": "",
+      "precondition": "",
+      "command": "strings safegreet\nfork          ← fork-based server (key observation!)\nflag.txt\nCanary cracked! Flag:    ← win function exists\nName:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Find vuln()",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "find-vuln",
+      "phase": "analysis",
+      "title": "Find vuln()",
+      "action": "The function called after the banner has: Stack layout: Offset to canary: 72 bytes Offset to saved RIP: 88 bytes (after correct canary)\n\nDocumented artifact:\nsub $0x50, %rsp           ; allocates 80 bytes\nmov %fs:0x28, %rax        ; load canary from thread-local storage\nmov %rax, -0x8(%rbp)      ; store canary at RBP-0x08\n...\nlea -0x50(%rbp), %rax     ; buf address = RBP-0x50\nmov $0x80, %edx           ; read 128 bytes  ← overflow!\ncall read@plt\n...\nmov -0x8(%rbp), %rax      ; check canary\nsub %fs:0x28, %rax\nje   .normal_return\ncall __stack_chk_fail      ; canary mismatch → abort",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Canary Brute-Force Theory",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "find-vuln-command-2",
+      "phase": "analysis",
+      "title": "Find vuln() (command 2)",
+      "action": "The function called after the banner has: Stack layout: Offset to canary: 72 bytes Offset to saved RIP: 88 bytes (after correct canary)\n\nDocumented artifact:\nRBP-0x50 → buf[64]      (64 bytes)\n         → padding[8]   (8 bytes of alignment)\nRBP-0x08 → canary[8]    ← 72 bytes from start of buf\nRBP+0x00 → saved RBP    (8 bytes)\nRBP+0x08 → saved RIP    (8 bytes)  ← target",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Canary Brute-Force Theory",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-canary-brute-force-theory",
+      "phase": "exploitation",
+      "title": "Step 3 — Canary Brute-Force Theory",
+      "action": "On x86-64, the stack canary is: 8 bytes long Byte 0 (LSB) is always 0x00 (prevents strcpy-based leaks) Bytes 1–7 are random per process (set once at startup, inherited on fork) Since the server forks (not execs) for each connection, the canary is the same in every child. We can recover it byte-by-byte: Worst case: 1 + 7 × 256 = 1793 reconnections. Distinguishing correct vs wrong: Correct byte: function completes normally → \"Goodbye!\\n\" in response Wrong byte: stack_chk_fail kills the child → con\n\nDocumented artifact:\nFor i in 0..7:\n  canary[i] = 0x00  (for i=0)\n  or:\n  For b in 0x00..0xFF:\n    Send: b'A'*72 + known_canary[:i] + bytes([b])\n    If \"Goodbye!\" received → b is correct; break\n    If connection drops → wrong byte (stack check failed)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "strings-analysis",
+      "phase": "analysis",
+      "title": "Strings analysis",
+      "action": "The fork symbol tells us the server forks for each connection. Forking (not execing) means every child inherits the parent's stack canary.",
+      "purpose": "",
+      "precondition": "",
+      "command": "strings safegreet\nfork          ← fork-based server (key observation!)\nflag.txt\nCanary cracked! Flag:    ← win function exists\nName:",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Find vuln()",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "find-vuln",
+      "phase": "analysis",
+      "title": "Find vuln()",
+      "action": "The function called after the banner has: Stack layout: Offset to canary: 72 bytes Offset to saved RIP: 88 bytes (after correct canary)\n\nDocumented artifact:\nsub $0x50, %rsp           ; allocates 80 bytes\nmov %fs:0x28, %rax        ; load canary from thread-local storage\nmov %rax, -0x8(%rbp)      ; store canary at RBP-0x08\n...\nlea -0x50(%rbp), %rax     ; buf address = RBP-0x50\nmov $0x80, %edx           ; read 128 bytes  ← overflow!\ncall read@plt\n...\nmov -0x8(%rbp), %rax      ; check canary\nsub %fs:0x28, %rax\nje   .normal_return\ncall __stack_chk_fail      ; canary mismatch → abort",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Canary Brute-Force Theory",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "find-vuln-command-2",
+      "phase": "analysis",
+      "title": "Find vuln() (command 2)",
+      "action": "The function called after the banner has: Stack layout: Offset to canary: 72 bytes Offset to saved RIP: 88 bytes (after correct canary)\n\nDocumented artifact:\nRBP-0x50 → buf[64]      (64 bytes)\n         → padding[8]   (8 bytes of alignment)\nRBP-0x08 → canary[8]    ← 72 bytes from start of buf\nRBP+0x00 → saved RBP    (8 bytes)\nRBP+0x08 → saved RIP    (8 bytes)  ← target",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Canary Brute-Force Theory",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-canary-brute-force-theory",
+      "phase": "exploitation",
+      "title": "Step 3 — Canary Brute-Force Theory",
+      "action": "On x86-64, the stack canary is: 8 bytes long Byte 0 (LSB) is always 0x00 (prevents strcpy-based leaks) Bytes 1–7 are random per process (set once at startup, inherited on fork) Since the server forks (not execs) for each connection, the canary is the same in every child. We can recover it byte-by-byte: Worst case: 1 + 7 × 256 = 1793 reconnections. Distinguishing correct vs wrong: Correct byte: function completes normally → \"Goodbye!\\n\" in response Wrong byte: stack_chk_fail kills the child → con\n\nDocumented artifact:\nFor i in 0..7:\n  canary[i] = 0x00  (for i=0)\n  or:\n  For b in 0x00..0xFF:\n    Send: b'A'*72 + known_canary[:i] + bytes([b])\n    If \"Goodbye!\" received → b is correct; break\n    If connection drops → wrong byte (stack check failed)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "pwntools",
+    "checksec",
+    "objdump",
+    "strings",
+    "file",
+    "ghidra"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:15:16.882261+00:00",
+  "updated_at": "2026-11-27T10:15:16.882277+00:00"
+}

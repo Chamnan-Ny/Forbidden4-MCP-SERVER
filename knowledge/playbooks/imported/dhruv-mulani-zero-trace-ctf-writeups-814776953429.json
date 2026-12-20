@@ -1,0 +1,194 @@
+{
+  "id": "dhruv-mulani-zero-trace-ctf-writeups-814776953429",
+  "technique_id": "TECH-9616D284C60C0905",
+  "name": "Pauses Speak Louder — HackCTF Challenge Writeup",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "dns"
+  ],
+  "technologies": [
+    "Python",
+    ".NET"
+  ],
+  "description": "Challenge: Pauses Speak Louder Category: Forensics / Network Steganography / Covert Channels Points: 200 Flag:",
+  "concept": "Reproduce the documented solution for Pauses Speak Louder — HackCTF Challenge Writeup and recover the flag.",
+  "objective": "Reproduce the documented solution for Pauses Speak Louder — HackCTF Challenge Writeup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "3. Extracting the Decryption Key from the Pauses",
+    "4. Reassembling and Decrypting the ICMP Packets",
+    "5. Bitmap Font Reconstruction"
+  ],
+  "flag_method": {
+    "method": "",
+    "location": "6. Final Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DHRUV-MULANI/zero-trace-ctf-writeups",
+    "url": "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Pauses_Speak_Louder_Writeup.md",
+    "author": "DHRUV-MULANI",
+    "license": "MIT",
+    "path": "Pauses_Speak_Louder_Writeup.md",
+    "commit": "1d1ac62c4855690109197871d1eea9d5e4b35b71",
+    "retrieved_at": "2026-11-25T14:55:23.867513+00:00",
+    "content_sha256": "8b10440cc00d4d8e0e2ebe923ec15f63218ac077af8340f1930a90d22dd8b8a2",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "8a579d861e315504a3320e3c0974b4d533c06ba4f7999e461448162ccff063b1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Pauses_Speak_Louder_Writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Pauses_Speak_Louder_Writeup.md"
+  ],
+  "source_repository": "DHRUV-MULANI/zero-trace-ctf-writeups",
+  "author": "DHRUV-MULANI",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T14:55:23.867590+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Pauses Speak Louder — HackCTF Challenge Writeup",
+      "network_forensics",
+      "Unknown"
+    ],
+    "services": [
+      "dns"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "3-extracting-the-decryption-key-from-the-pauses",
+      "phase": "exploitation",
+      "title": "3. Extracting the Decryption Key from the Pauses",
+      "action": "Analyzing the inter-query arrival times ($\\Delta t = t_{i+1} - t_i$) for {target_ip} queries to update.cdn-sync.net: Total queries = 129 $\\rightarrow 128$ inter-packet gaps. Strictly bimodal distribution: Short intervals ($\\approx 0.20\\text{ s}$): Bit 0 Long intervals ($\\approx 0.55\\text{ s}$): Bit 1 The 128 decoded bits form a 16-byte key: Hex representation: 030d259e7be3efeca5178488cdb1bab5",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "00000011 00001101 00100101 10011110 01111011 11100011 11101111 11101100\n10100101 00010111 10000100 10001000 11001101 10110001 10111010 10110101",
+      "next_step": "4. Reassembling and Decrypting the ICMP Packets",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-reassembling-and-decrypting-the-icmp-packets",
+      "phase": "exploitation",
+      "title": "4. Reassembling and Decrypting the ICMP Packets",
+      "action": "The 52 ICMP packets from {target_ip} contain a 2-byte sequence header (0x0000 to 0x0033) followed by 900 bytes of data (last packet has 228 bytes), totaling 46,128 bytes: Bytes 0..16: Initialization Vector (IV) Bytes 16..46128: AES-128-CBC Ciphertext Decrypting with AES-128-CBC using the extracted pause key and decompressing with zlib yields 46,080 bytes of decompressed PCM audio (23,040 16-bit signed samples).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\nimport zlib\n\nraw_payload = b\"\".join(chunks[i] for i in sorted(chunks.keys()))\niv = raw_payload[:16]\nct = raw_payload[16:]\nkey = bytes.fromhex(\"030d259e7be3efeca5178488cdb1bab5\")\n\ncipher = Cipher(algorithms.AES(key), modes.CBC(iv))\ndecryptor = cipher.decryptor()\npt = decryptor.update(ct) + decryptor.finalize()\ndecompressed = zlib.decompress(pt)  # 46,080 bytes",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Bitmap Font Reconstruction",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-bitmap-font-reconstruction",
+      "phase": "recon",
+      "title": "5. Bitmap Font Reconstruction",
+      "action": "Examining the LSB of the 23,040 samples reveals a binary raster image of dimensions $96 \\times 240$ (or $192 \\times 120$): Alternating rows are inverted (arr[r, c] ^ (r % 2)). Realigning the alternating rows unmasks a 14-pixel tall bitmap font reading:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "3-extracting-the-decryption-key-from-the-pauses",
+      "phase": "exploitation",
+      "title": "3. Extracting the Decryption Key from the Pauses",
+      "action": "Analyzing the inter-query arrival times ($\\Delta t = t_{i+1} - t_i$) for {target_ip} queries to update.cdn-sync.net: Total queries = 129 $\\rightarrow 128$ inter-packet gaps. Strictly bimodal distribution: Short intervals ($\\approx 0.20\\text{ s}$): Bit 0 Long intervals ($\\approx 0.55\\text{ s}$): Bit 1 The 128 decoded bits form a 16-byte key: Hex representation: 030d259e7be3efeca5178488cdb1bab5",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "00000011 00001101 00100101 10011110 01111011 11100011 11101111 11101100\n10100101 00010111 10000100 10001000 11001101 10110001 10111010 10110101",
+      "next_step": "4. Reassembling and Decrypting the ICMP Packets",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-reassembling-and-decrypting-the-icmp-packets",
+      "phase": "exploitation",
+      "title": "4. Reassembling and Decrypting the ICMP Packets",
+      "action": "The 52 ICMP packets from {target_ip} contain a 2-byte sequence header (0x0000 to 0x0033) followed by 900 bytes of data (last packet has 228 bytes), totaling 46,128 bytes: Bytes 0..16: Initialization Vector (IV) Bytes 16..46128: AES-128-CBC Ciphertext Decrypting with AES-128-CBC using the extracted pause key and decompressing with zlib yields 46,080 bytes of decompressed PCM audio (23,040 16-bit signed samples).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\nimport zlib\n\nraw_payload = b\"\".join(chunks[i] for i in sorted(chunks.keys()))\niv = raw_payload[:16]\nct = raw_payload[16:]\nkey = bytes.fromhex(\"030d259e7be3efeca5178488cdb1bab5\")\n\ncipher = Cipher(algorithms.AES(key), modes.CBC(iv))\ndecryptor = cipher.decryptor()\npt = decryptor.update(ct) + decryptor.finalize()\ndecompressed = zlib.decompress(pt)  # 46,080 bytes",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Bitmap Font Reconstruction",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-bitmap-font-reconstruction",
+      "phase": "recon",
+      "title": "5. Bitmap Font Reconstruction",
+      "action": "Examining the LSB of the 23,040 samples reveals a binary raster image of dimensions $96 \\times 240$ (or $192 \\times 120$): Alternating rows are inverted (arr[r, c] ^ (r % 2)). Realigning the alternating rows unmasks a 14-pixel tall bitmap font reading:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T14:55:23.890760+00:00",
+  "updated_at": "2026-11-26T14:18:17.800894+00:00"
+}

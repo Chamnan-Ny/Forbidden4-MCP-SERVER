@@ -1,0 +1,381 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Documented HKDF/AES-GCM recipe and wire format",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Header hash value and gateway ID",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Volume Droid GUID from the LNK tracker block",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Ciphertext blob",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "output",
+      "description": "Authenticated plaintext with the matching settlement entry",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 60,
+    "notes": "Most time is spent enumerating hash-prefix lengths and GUID representations; the AEAD check is instant."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "hkdf-gcm-truncated-header-hash-prefix",
+  "technique_id": "TECH-9E4E2A82F23FCB61",
+  "name": "HKDF/AES-GCM with an ambiguous header-hash input — test truncated prefixes",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "key_derivation",
+  "platform": "General CTF forensics/crypto (AICA-style document + mail + LNK bundle)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "HKDF-SHA256",
+    "AES-256-GCM",
+    "DKIM bh",
+    "OOXML/VBA",
+    "LNK tracker GUID"
+  ],
+  "description": "A document macro documents an HKDF-SHA256 + AES-256-GCM package whose salt is SHA256(Gateway_ID + ':' + Header_Hash). The visible header hash has more hex characters than the value actually used by the generator, so the full displayed value fails authentication. Testing prefixes of the header hash (8 bytes / 16 hex chars, then 12/16/18/20/24 bytes) recovers the key.",
+  "concept": "When a KDF recipe consumes a checksum/hash copied from a message header, the header may be a display-truncated or full-length representation while the generator used a fixed-width prefix. Treat the hash length as a variable: try the first 8, 12, 16, 18, 20 and 24 bytes (and the corresponding hex-string lengths) against the AEAD tag.",
+  "objective": "Recover the AES-GCM plaintext from a documented HKDF recipe when the visible header hash does not authenticate as-is.",
+  "prerequisites": [],
+  "indicators": [
+    "A macro or README documents Salt = SHA256(Gateway_ID & ':' & Header_Hash)",
+    "AES-256-GCM wire format [Nonce 12][Tag 16][Ciphertext]",
+    "The header hash is a hex/base64 string whose length differs from the hash length used by the KDF",
+    "The full header value fails tag authentication but the remaining inputs are unambiguous"
+  ],
+  "flag_method": {
+    "method": "Decrypt the package and read the settlement_auth_code for the entry matching the challenge amount/entity.",
+    "location": "Authenticated JSON/CSV plaintext.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A displayed header hash may be longer than the generator's fixed-width input; test 8-byte/16-hex prefixes before assuming the KDF is wrong.",
+    "The AEAD tag is the oracle: if every non-hash input is unambiguous, vary the hash representation and length systematically.",
+    "Decrypted schedules can contain decoy auth codes; select the entry matching the narrative amount and transaction reference."
+  ],
+  "negative_results": [],
+  "source": {},
+  "source_urls": [],
+  "source_repository": "",
+  "author": "",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Recovered the AICA hidden-escrow plaintext and matching settlement auth code from the artifact; not platform-verified.",
+    "evidence": "AES-GCM tag authenticated with the 16-hex-character DKIM bh prefix; plaintext JSON contained three schedules and the 38.6M settlement entry.",
+    "method": "HKDF-SHA256 + AES-256-GCM",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "artifact",
+    "reviewer": "",
+    "updated_at": "2026-12-05T04:45:00Z"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Recovered the AICA hidden-escrow plaintext and matching settlement auth code from the artifact; not platform-verified. AES-GCM tag authenticated with the 16-hex-character DKIM bh prefix; plaintext JSON contained three schedules and the 38.6M settlement entry.",
+  "when": {
+    "signals": [
+      "documented HKDF salt includes a mail header hash",
+      "AES-GCM tag never authenticates with the full displayed hash",
+      "DKIM bh or similar header value is longer than the generator's hash input",
+      "GUID/volume identifier must be extracted from an LNK tracker block"
+    ],
+    "services": [],
+    "os": [],
+    "not_for": [
+      "unauthenticated stream ciphers with no tag",
+      "challenges where the header hash is already exactly the generator input"
+    ]
+  },
+  "steps": [
+    {
+      "id": "inventory-inputs",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract every documented KDF input",
+      "action": "Parse the mail headers, the LNK tracker block and the document macro. Record Gateway_ID, the header hash, the volume Droid GUID and the HKDF info string exactly as displayed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "exiftool",
+        "LnkParse3",
+        "olevba"
+      ],
+      "command": "exiftool shortcut.lnk; python3 -c \"import olefile; print(olefile.OleFileIO('email.msg').listdir())\"",
+      "commands": [
+        {
+          "shell": "exiftool shortcut.lnk; python3 -c \"import olefile; print(olefile.OleFileIO('email.msg').listdir())\"",
+          "description": "",
+          "expected": "Gateway ID, header hash, droid_volume_identifier, HKDF info."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Gateway ID, header hash, droid_volume_identifier, HKDF info.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use LnkParse3 for the tracker block and olevba for the macro comments.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reference-gcm",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Implement the reference HKDF/AES-GCM decryption",
+      "action": "Build the key as HKDF-SHA256(salt=SHA256(Gateway_ID + ':' + hash_candidate), ikm=SHA256(Droid_GUID), info=Info, length=32) and decrypt [nonce 12][tag 16][ciphertext] with AESGCM(nonce, ct+tag, aad=None).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "python3",
+        "cryptography"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nfrom cryptography.hazmat.primitives.kdf.hkdf import HKDF\nfrom cryptography.hazmat.primitives import hashes\nfrom cryptography.hazmat.primitives.ciphers.aead import AESGCM\nsalt=hashlib.sha256(gateway+b':'+hash_candidate).digest()\nikm=hashlib.sha256(guid).digest()\nkey=HKDF(algorithm=hashes.SHA256(),length=32,salt=salt,info=info).derive(ikm)\npt=AESGCM(key).decrypt(blob[:12],blob[28:]+blob[12:28],None)",
+      "language": "python",
+      "tool": "",
+      "expected": "Tag authenticates and plaintext is readable JSON/text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the alternate wire layout [nonce][ciphertext][tag] and 16-byte nonce.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hash-prefix-sweep",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Sweep hash prefixes and representations",
+      "action": "Test the full header hash first, then prefixes: first 8 bytes (16 hex chars), then 12, 16, 18, 20 and 24 bytes; also test the raw digest, uppercase/lowercase hex, and base64-decoded bytes. Stop when the GCM tag authenticates.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "python3"
+      ],
+      "command": "for n in 8 12 16 18 20 24; do python3 try_key.py --hash-prefix $n; done",
+      "commands": [
+        {
+          "shell": "for n in 8 12 16 18 20 24; do python3 try_key.py --hash-prefix $n; done",
+          "description": "",
+          "expected": "One prefix authenticates and yields the package JSON/CSV."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One prefix authenticates and yields the package JSON/CSV.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no prefix works, vary the GUID byte order (bytes_le vs bytes), braces/case, and the HKDF info encoding (UTF-8 vs UTF-16LE).",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "triage-plaintext-decoys",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Match the decrypted schedule to the challenge amount",
+      "action": "The plaintext often contains several plausible auth codes. Select the entry whose entity, jurisdiction, transaction reference and amount match the challenge narrative and the hidden sheet; reject entries flagged reserve/decoy.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "python3"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A single matching settlement authorization code.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Cross-check the hidden sheet values and the challenge description amount.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inventory-inputs",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract every documented KDF input",
+      "action": "Parse the mail headers, the LNK tracker block and the document macro. Record Gateway_ID, the header hash, the volume Droid GUID and the HKDF info string exactly as displayed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "exiftool",
+        "LnkParse3",
+        "olevba"
+      ],
+      "command": "exiftool shortcut.lnk; python3 -c \"import olefile; print(olefile.OleFileIO('email.msg').listdir())\"",
+      "commands": [
+        {
+          "shell": "exiftool shortcut.lnk; python3 -c \"import olefile; print(olefile.OleFileIO('email.msg').listdir())\"",
+          "description": "",
+          "expected": "Gateway ID, header hash, droid_volume_identifier, HKDF info."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Gateway ID, header hash, droid_volume_identifier, HKDF info.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use LnkParse3 for the tracker block and olevba for the macro comments.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reference-gcm",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Implement the reference HKDF/AES-GCM decryption",
+      "action": "Build the key as HKDF-SHA256(salt=SHA256(Gateway_ID + ':' + hash_candidate), ikm=SHA256(Droid_GUID), info=Info, length=32) and decrypt [nonce 12][tag 16][ciphertext] with AESGCM(nonce, ct+tag, aad=None).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "python3",
+        "cryptography"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nfrom cryptography.hazmat.primitives.kdf.hkdf import HKDF\nfrom cryptography.hazmat.primitives import hashes\nfrom cryptography.hazmat.primitives.ciphers.aead import AESGCM\nsalt=hashlib.sha256(gateway+b':'+hash_candidate).digest()\nikm=hashlib.sha256(guid).digest()\nkey=HKDF(algorithm=hashes.SHA256(),length=32,salt=salt,info=info).derive(ikm)\npt=AESGCM(key).decrypt(blob[:12],blob[28:]+blob[12:28],None)",
+      "language": "python",
+      "tool": "",
+      "expected": "Tag authenticates and plaintext is readable JSON/text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the alternate wire layout [nonce][ciphertext][tag] and 16-byte nonce.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hash-prefix-sweep",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Sweep hash prefixes and representations",
+      "action": "Test the full header hash first, then prefixes: first 8 bytes (16 hex chars), then 12, 16, 18, 20 and 24 bytes; also test the raw digest, uppercase/lowercase hex, and base64-decoded bytes. Stop when the GCM tag authenticates.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "python3"
+      ],
+      "command": "for n in 8 12 16 18 20 24; do python3 try_key.py --hash-prefix $n; done",
+      "commands": [
+        {
+          "shell": "for n in 8 12 16 18 20 24; do python3 try_key.py --hash-prefix $n; done",
+          "description": "",
+          "expected": "One prefix authenticates and yields the package JSON/CSV."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One prefix authenticates and yields the package JSON/CSV.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no prefix works, vary the GUID byte order (bytes_le vs bytes), braces/case, and the HKDF info encoding (UTF-8 vs UTF-16LE).",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "triage-plaintext-decoys",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Match the decrypted schedule to the challenge amount",
+      "action": "The plaintext often contains several plausible auth codes. Select the entry whose entity, jurisdiction, transaction reference and amount match the challenge narrative and the hidden sheet; reject entries flagged reserve/decoy.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "python3"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A single matching settlement authorization code.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Cross-check the hidden sheet values and the challenge description amount.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "cryptography",
+    "oletools",
+    "exiftool",
+    "LnkParse3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-05T04:45:39.514292+00:00",
+  "updated_at": "2026-12-05T04:45:45.346707+00:00"
+}

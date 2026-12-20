@@ -1,0 +1,163 @@
+{
+  "id": "pwning-public-writeup-72522a921088",
+  "technique_id": "TECH-D142E848B5188475",
+  "name": "engineTest",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "dynamic_analysis",
+  "platform": "0 CTF 2017",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "engineTest was a VM-keygenme style reversing challenge. The engineTest binary is not strictly a VM interpreter. Rather, it seemed to be a model-finder for a given system of boolean logical equations.",
+  "concept": "engineTest was a VM-keygenme style reversing challenge. The engineTest binary is not strictly a VM interpreter. Rather, it seemed to be a model-finder for a given system of boolean logical equations.",
+  "objective": "Reproduce the documented solution for engineTest and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution",
+    "Solution (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/0ctf2017/engineTest/readme.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "0ctf2017/engineTest/readme.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T11:39:34.459609+00:00",
+    "content_sha256": "3c021413a44a66bc205bbab0a756cbc041041ca1c0d0c184d767b69141e66881",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6491963524e8492da648ff99f5d66893ef40a07882fe25903a9caac02fc6fa2a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: Missing parentheses in call to 'print'. Did you mean print(...)? (<step-2>, line 19)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/0ctf2017/engineTest/readme.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/0ctf2017/engineTest/readme.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:39:34.459639+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "engineTest",
+      "dynamic_analysis",
+      "0 CTF 2017"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Even though engineTest is not strictly a VM interpreter, it can be solved like one. The second half of the program essentially executes a fixed sequence of boolean And/Or/Xor/Ite instructions (which are generated during the first half of program). Similar to many VMs (or real architectures), each of these instructions takes 2-3 source operands, performs its operation, and then stores the result into a destination operand. In memory, each instruction consists of 5 64-bit integers: the opcode (1 t",
+      "purpose": "",
+      "precondition": "",
+      "command": "set height unlimited\nset width unlimited\nb *0x402DD7\ncommands\nx/5gx $rax\ncontinue\nend\nrun",
+      "code": "",
+      "language": "gdb",
+      "tool": "",
+      "expected": "shows that for most inputs, a \"FAILURE\" message gets printed.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "Even though engineTest is not strictly a VM interpreter, it can be solved like one. The second half of the program essentially executes a fixed sequence of boolean And/Or/Xor/Ite instructions (which are generated during the first half of program). Similar to many VMs (or real architectures), each of these instructions takes 2-3 source operands, performs its operation, and then stores the result into a destination operand. In memory, each instruction consists of 5 64-bit integers: the opcode (1 t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from z3 import *\n\ntrace = eval(open('dump.txt').read())\n\nmaxidx = max(max(i) for i in trace)\nbits = [Bool('x%d' % i) for i in range(maxidx+1)]\n# This models the interpreter loop\nfor code, x, y, z, w in trace:\n  if   code == 1: bits[w] = And(bits[x], bits[y])\n  elif code == 2: bits[w] = Or(bits[x], bits[y])\n  elif code == 3: bits[w] = Xor(bits[x], bits[y])\n  elif code == 4: bits[w] = If(bits[x], bits[y], bits[z])\n  else: assert False\n\nS = Solver()\n# Bit 34792 controls whether the VM bytecode prints a\n# success or failure message.\nS.add(bits[34792])\nprint S.check()\n\n# Print the input that satisfies the constraint (i.e. the flag)\nfor i in range(2, 0x112, 8):\n  x = 0\n  for j in range(i, i+8)[::-1]:\n    x <<= 1\n    x |= int(str(m[Bool('x%d' % j)]) == 'True')\n  if x != 0:\n    print chr(x)",
+      "language": "python",
+      "tool": "",
+      "expected": "shows that for most inputs, a \"FAILURE\" message gets printed.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Even though engineTest is not strictly a VM interpreter, it can be solved like one. The second half of the program essentially executes a fixed sequence of boolean And/Or/Xor/Ite instructions (which are generated during the first half of program). Similar to many VMs (or real architectures), each of these instructions takes 2-3 source operands, performs its operation, and then stores the result into a destination operand. In memory, each instruction consists of 5 64-bit integers: the opcode (1 t",
+      "purpose": "",
+      "precondition": "",
+      "command": "set height unlimited\nset width unlimited\nb *0x402DD7\ncommands\nx/5gx $rax\ncontinue\nend\nrun",
+      "code": "",
+      "language": "gdb",
+      "tool": "",
+      "expected": "shows that for most inputs, a \"FAILURE\" message gets printed.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "Even though engineTest is not strictly a VM interpreter, it can be solved like one. The second half of the program essentially executes a fixed sequence of boolean And/Or/Xor/Ite instructions (which are generated during the first half of program). Similar to many VMs (or real architectures), each of these instructions takes 2-3 source operands, performs its operation, and then stores the result into a destination operand. In memory, each instruction consists of 5 64-bit integers: the opcode (1 t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from z3 import *\n\ntrace = eval(open('dump.txt').read())\n\nmaxidx = max(max(i) for i in trace)\nbits = [Bool('x%d' % i) for i in range(maxidx+1)]\n# This models the interpreter loop\nfor code, x, y, z, w in trace:\n  if   code == 1: bits[w] = And(bits[x], bits[y])\n  elif code == 2: bits[w] = Or(bits[x], bits[y])\n  elif code == 3: bits[w] = Xor(bits[x], bits[y])\n  elif code == 4: bits[w] = If(bits[x], bits[y], bits[z])\n  else: assert False\n\nS = Solver()\n# Bit 34792 controls whether the VM bytecode prints a\n# success or failure message.\nS.add(bits[34792])\nprint S.check()\n\n# Print the input that satisfies the constraint (i.e. the flag)\nfor i in range(2, 0x112, 8):\n  x = 0\n  for j in range(i, i+8)[::-1]:\n    x <<= 1\n    x |= int(str(m[Bool('x%d' % j)]) == 'True')\n  if x != 0:\n    print chr(x)",
+      "language": "python",
+      "tool": "",
+      "expected": "shows that for most inputs, a \"FAILURE\" message gets printed.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "gdb",
+    "z3"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:39:34.690863+00:00",
+  "updated_at": "2026-11-26T11:39:34.690879+00:00"
+}

@@ -1,0 +1,175 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "Punk Security DevSecOps Birthday CTF",
+    "task": "Kubernetes - 5",
+    "tags": [],
+    "team": "balls",
+    "original_url": "https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline"
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "full_text",
+    "untrusted_external_content"
+  ],
+  "id": "ctftime-2023-36954",
+  "technique_id": "TECH-5D914AC45F51BD92",
+  "name": "Kubernetes - 5 — Punk Security DevSecOps Birthday CTF",
+  "category": "misc",
+  "schema_category": "misc",
+  "subcategory": "general",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Kubernetes - 5 Using kubectl auth can-i --list we find we can only create pods and look at their logs, but not exec into them. If we try the payload from the previous stage, we also find that there are now pod security policies in effect. It mentions we're using the baseline policy, which is described here ( https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline (https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline)). Initially, I created a pod suc",
+  "concept": "Kubernetes - 5 Using kubectl auth can-i --list we find we can only create pods and look at their logs, but not exec into them. If we try the payload from the previous stage, we also find that there are now pod security policies in effect. It mentions we're using the baseline policy, which is described here ( https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline (https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline)). Initially, I created a pod suc",
+  "objective": "Kubernetes - 5 Using kubectl auth can-i --list we find we can only create pods and look at their logs, but not exec into them. If we try the payload from the previous stage, we also find that there are now pod security policies in effect. It mentions we're using the baseline policy, which is described here ( https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline (https://kubernetes.io/docs/concepts/security/pod-security-standards/ baseline)). Initially, I created a pod suc",
+  "prerequisites": [],
+  "indicators": [],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2023",
+    "url": "https://ctftime.org/writeup/36954",
+    "author": "balls",
+    "license": "respective authors",
+    "path": "writeup/36954",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "8d4e1a6103c1568dd5d04fe18a082a274a7f9feb17d587a1330a32bae64174ea",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://ctftime.org/writeup/36954",
+      "https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline",
+      "https://docs.docker.com/engine/api/v1.42/"
+    ]
+  },
+  "source_urls": [
+    "https://ctftime.org/writeup/36954",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline",
+    "https://docs.docker.com/engine/api/v1.42/"
+  ],
+  "source_repository": "ctftime/2023",
+  "author": "balls",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced.",
+  "when": {
+    "signals": [
+      "Kubernetes - 5",
+      "Punk Security DevSecOps Birthday CTF"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Kubernetes - 5",
+      "action": "Using `kubectl auth can-i --list` we find we can only create pods and look at their logs, but not exec into them.\n\nIf we try the payload from the previous stage, we also find that there are now pod security policies in effect. It mentions we're using the baseline policy, which is described [here]([https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline](https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline)).\n\nInitially, I created a pod such as below to dump all the secrets being mounted, which included a token for the default service account for the namespace. I was hoping this would have more permissions, but it ended up a dead end.\n\n```yaml apiVersion: v1 kind: Pod metadata: name: get-sa-token spec: containers: - name: get-sa-token image: busybox imagePullPolicy: IfNotPresent securityContext: runAsUser: 0 command: [ \"/bin/sh\", \"-c\", \"--\" ] args: [ \"while true; do find /var/run/secrets -exec cat {} \\\\; ; sleep 30; done;\" ] ```\n\nInspecting the running container though, we can see the IP of the host that runs it is `{target_ip}`.\n\nWe use the built in `pscan` function of busybox to port scan this IP - we do this because sometimes kubelets are misconfigured to allow anonymous access or similar, so we want to investigate. (the exact arg was `\"while true; do pscan -P 10000 {target_ip}; sleep 30; done;\"`).\n\nAfter trying to access the kubelet and failing, the only other open port other than SSH is port 2375. Googling for it, this port usually indicates an unauthenticated docker socket.\n\nUnfortunately we don't have a docker CLI available to interact directly, so we need to use their [API]([https://docs.docker.com/engine/api/v1.42/](https://docs.docker.com/engine/api/v1.42/)) directly, using wget.\n\nThe container we create is equivalent to `docker run -v /:/host --user=0 busybox cat /host/etc/kubernetes/admin.conf`, and we then read the output through the logs endpoint. Unfortunately I lost my exact payloads for this :(.\n\nOnce we have this, we list the secrets and print them out as before to get the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Kubernetes - 5",
+      "action": "Using `kubectl auth can-i --list` we find we can only create pods and look at their logs, but not exec into them.\n\nIf we try the payload from the previous stage, we also find that there are now pod security policies in effect. It mentions we're using the baseline policy, which is described [here]([https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline](https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline)).\n\nInitially, I created a pod such as below to dump all the secrets being mounted, which included a token for the default service account for the namespace. I was hoping this would have more permissions, but it ended up a dead end.\n\n```yaml apiVersion: v1 kind: Pod metadata: name: get-sa-token spec: containers: - name: get-sa-token image: busybox imagePullPolicy: IfNotPresent securityContext: runAsUser: 0 command: [ \"/bin/sh\", \"-c\", \"--\" ] args: [ \"while true; do find /var/run/secrets -exec cat {} \\\\; ; sleep 30; done;\" ] ```\n\nInspecting the running container though, we can see the IP of the host that runs it is `{target_ip}`.\n\nWe use the built in `pscan` function of busybox to port scan this IP - we do this because sometimes kubelets are misconfigured to allow anonymous access or similar, so we want to investigate. (the exact arg was `\"while true; do pscan -P 10000 {target_ip}; sleep 30; done;\"`).\n\nAfter trying to access the kubelet and failing, the only other open port other than SSH is port 2375. Googling for it, this port usually indicates an unauthenticated docker socket.\n\nUnfortunately we don't have a docker CLI available to interact directly, so we need to use their [API]([https://docs.docker.com/engine/api/v1.42/](https://docs.docker.com/engine/api/v1.42/)) directly, using wget.\n\nThe container we create is equivalent to `docker run -v /:/host --user=0 busybox cat /host/etc/kubernetes/admin.conf`, and we then read the output through the logs endpoint. Unfortunately I lost my exact payloads for this :(.\n\nOnce we have this, we list the secrets and print them out as before to get the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/36954",
+      "name": "Kubernetes - 5",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2023 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-29T09:37:40.627640+00:00",
+  "updated_at": "2026-11-29T12:11:26+00:00"
+}

@@ -1,0 +1,124 @@
+{
+  "id": "apoirrier-ctfs-writeups-yet-another-ridiculous-acronym-32da4a0",
+  "technique_id": "TECH-9C78C29B193E0818",
+  "name": "Yet Another Ridiculous Acronym",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "DGHack 2021",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "When I look at the binaries, I see that running them will print a flag. The goal of this challenge is to find the correct binary given the information provided by the picture. Thanks to the name of the picture (r2.png), I discovered this was radare2. I had already guessed the meaning of the first 3 commands, but could not infer the meaning of the fourth without reading the radare2 documentation. Thus we need to find a binary which has the following characteristics: NX disabled xor ebp, ebp as instruction at 0x00401020 the MD5 hash of the 0x20 bytes at 0x0040404f is  there exists some data, which xored with a byte would yield the bytes 636978696369786928b2b2 (in hexadecimal).",
+  "concept": "Reproduce the documented solution for Yet Another Ridiculous Acronym and recover the flag.",
+  "objective": "Reproduce the documented solution for Yet Another Ridiculous Acronym and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "sample{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Détection/YARA.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "DGHack2021/Détection/YARA.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:56.016605+00:00",
+    "content_sha256": "2ce22148fda1e60316de8a3b0f0a2cca572aff3d060274a48b898230773a6bd4",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "021be1e10e213a0cb9207c682f12fdee4af7d88fe14d6577ee0513ece3fd95c1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Détection/YARA.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Détection/YARA.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:56.016665+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Yet Another Ridiculous Acronym",
+      "xor",
+      "DGHack 2021"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Given the challenge name and description, I believe we were expected to write a set of YARA rules to find the correct binary. I don't know YARA and can do it very easily with Python, so this is what I did. I will use the pwntools library. First I create a list of potential candidates. Those who pass the filter will go in next_valids. Then for each criteria, I load each valid binary and test if the criteria matches. Only sample256 matches, which gives me the flag. Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport hashlib\nfrom Crypto.Util.strxor import strxor\n\nvalids = list(range(1, 912))\nnext_valids = []\n\n# NX disabled\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    if not candidate.nx:\n        next_valids.append(i)\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after NX filter:\", len(valids))\n\n# First instruction is xor ebp, ebp, which is 1\\xed in bytes\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    if candidate.read(0x401020, 2) == b'1\\xed':\n        next_valids.append(i)\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after xor filter:\", len(valids))\n\n# Compute md5 and check\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    m = hashlib.md5()\n    m.update(candidate.read(0x40404f, 0x20))\n    if m.hexdigest() == \"f3ea40bcc61066261ea3a018560434e2\":\n        next_valids.append(i)\nvalids = next_valids.copy()\n\nprint(\"Remaining after md5 filter:\", len(valids))\n\n# Execute the xor with all 255 possibilities and check if such a string exists\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    valid_string = b\"\\x63\\x69\\x78\\x69\\x63\\x69\\x78\\x69\\x28\\xb2\"\n    for j in range(255):\n        test_string = strxor(valid_string, bytes([j] * len(valid_string)))\n        if len(list(candidate.search(test_string))) > 0:\n            next_valids.append(i)\n            break\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after offset filter:\", len(valids))\nprint(valids)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Given the challenge name and description, I believe we were expected to write a set of YARA rules to find the correct binary. I don't know YARA and can do it very easily with Python, so this is what I did. I will use the pwntools library. First I create a list of potential candidates. Those who pass the filter will go in next_valids. Then for each criteria, I load each valid binary and test if the criteria matches. Only sample256 matches, which gives me the flag. Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport hashlib\nfrom Crypto.Util.strxor import strxor\n\nvalids = list(range(1, 912))\nnext_valids = []\n\n# NX disabled\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    if not candidate.nx:\n        next_valids.append(i)\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after NX filter:\", len(valids))\n\n# First instruction is xor ebp, ebp, which is 1\\xed in bytes\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    if candidate.read(0x401020, 2) == b'1\\xed':\n        next_valids.append(i)\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after xor filter:\", len(valids))\n\n# Compute md5 and check\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    m = hashlib.md5()\n    m.update(candidate.read(0x40404f, 0x20))\n    if m.hexdigest() == \"f3ea40bcc61066261ea3a018560434e2\":\n        next_valids.append(i)\nvalids = next_valids.copy()\n\nprint(\"Remaining after md5 filter:\", len(valids))\n\n# Execute the xor with all 255 possibilities and check if such a string exists\nnext_valids = []\nfor i in valids:\n    candidate = ELF('samples/sample{}'.format(i), False)\n    valid_string = b\"\\x63\\x69\\x78\\x69\\x63\\x69\\x78\\x69\\x28\\xb2\"\n    for j in range(255):\n        test_string = strxor(valid_string, bytes([j] * len(valid_string)))\n        if len(list(candidate.search(test_string))) > 0:\n            next_valids.append(i)\n            break\n\nvalids = next_valids.copy()\n\nprint(\"Remaining after offset filter:\", len(valids))\nprint(valids)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "radare2",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:56.022834+00:00",
+  "updated_at": "2026-11-25T16:19:41.977386+00:00"
+}

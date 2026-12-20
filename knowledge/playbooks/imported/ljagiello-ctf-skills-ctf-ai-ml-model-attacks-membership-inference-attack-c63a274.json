@@ -1,0 +1,156 @@
+{
+  "id": "ljagiello-ctf-skills-ctf-ai-ml-model-attacks-membership-inference-attack-c63a274",
+  "technique_id": "TECH-A5311F24D1C9B0AA",
+  "name": "CTF AI/ML - Model Attacks - Membership Inference Attack",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "CTF Skills",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Determine whether a specific data sample was part of the model's training set. Training data members typically produce higher confidence predictions and lower loss values than non-members, because the model has memorized them to some degree.",
+  "concept": "Apply the documented Membership Inference Attack technique when a challenge shows the same pattern.",
+  "objective": "Apply the documented Membership Inference Attack technique when a challenge shows the same pattern.",
+  "prerequisites": [],
+  "indicators": [
+    "Determine whether a specific data sample was part of the model's training set. Training data members typically produce higher confidence predictions and lower loss values than non-",
+    "Membership Inference Attack"
+  ],
+  "flag_method": {
+    "method": "Not applicable; this is a reusable technique extracted from a public handbook.",
+    "location": "",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "ljagiello/ctf-skills",
+    "url": "https://github.com/ljagiello/ctf-skills/blob/20d182d9377f0467830f314bb0f843cae4dbf55e/ctf-ai-ml/model-attacks.md#membership-inference-attack",
+    "author": "ljagiello",
+    "license": "MIT",
+    "path": "ctf-ai-ml/model-attacks.md",
+    "commit": "20d182d9377f0467830f314bb0f843cae4dbf55e",
+    "retrieved_at": "2026-11-23T21:44:02.204754+00:00",
+    "content_sha256": "5ecff96546090e28f716dd8c68947d72097fbfb7ce3f9880c7c8290ada12f6d4",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "3991765e45a152d424c29a303653ea8013312071e45afccdd0abadfdfdda736f",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/ljagiello/ctf-skills/blob/20d182d9377f0467830f314bb0f843cae4dbf55e/ctf-ai-ml/model-attacks.md#membership-inference-attack"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ljagiello/ctf-skills/blob/20d182d9377f0467830f314bb0f843cae4dbf55e/ctf-ai-ml/model-attacks.md#membership-inference-attack"
+  ],
+  "source_repository": "ljagiello/ctf-skills",
+  "author": "ljagiello",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public technique handbook; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:44:02.204817+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public technique handbook; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Membership Inference Attack",
+      "general",
+      "miscellaneous"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "recognize-membership-inference-attack",
+      "phase": "analysis",
+      "title": "Recognize Membership Inference Attack",
+      "action": "Determine whether a specific data sample was part of the model's training set. Training data members typically produce higher confidence predictions and lower loss values than non-members, because the model has memorized them to some degree.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Membership Inference Attack",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "membership-inference-attack",
+      "phase": "exploitation",
+      "title": "Membership Inference Attack",
+      "action": "Apply the documented membership inference attack technique with challenge-specific parameters and inspect the result.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import torch\nimport torch.nn.functional as F\nimport numpy as np\nfrom sklearn.metrics import roc_auc_score\n\n# Load challenge model (weights_only=False required on PyTorch 2.6+ for pickled models)\nmodel = torch.load(\"target_model.pt\", map_location=\"cpu\", weights_only=False)\nmodel.eval()\n\ndef get_prediction_metrics(model, x, true_label):\n    \"\"\"Compute metrics that distinguish members from non-members.\"\"\"\n    with torch.no_grad():\n        logits = model(x.unsqueeze(0))\n        probs = F.softmax(logits, dim=1)\n        confidence = probs[0, true_label].item()\n        loss = F.cross_entropy(logits, torch.tensor([true_label])).item()\n        entropy = -(probs * torch.log(probs + 1e-10)).sum().item()\n    return {\n        \"confidence\": confidence,\n        \"loss\": loss,\n        \"entropy\": entropy,\n        \"top1_margin\": (probs.max() - probs.topk(2).values[0, 1]).item(),\n    }\n\n# Method 1: Simple threshold attack\n# Members typically have higher confidence and lower loss\ndef threshold_attack(metrics, threshold=0.9):\n    \"\"\"Predict membership based on confidence threshold.\"\"\"\n    return metrics[\"confidence\"] > threshold\n\n# Method 2: Shadow model attack (more sophisticated)\n# Train shadow models on known in/out splits to learn the membership signal\ndef shadow_model_attack(target_model, candidate_samples, candidate_labels):\n    \"\"\"Use multiple metrics to predict membership.\"\"\"\n    results = []\n    for x, y in zip(candidate_samples, candidate_labels):\n        m = get_prediction_metrics(target_model, x, y)\n        # High confidence + low loss + low entropy = likely member\n        score = m[\"confidence\"] - 0.5 * m[\"entropy\"]\n        results.append({\n            \"sample_label\": y,\n            \"member_score\": score,\n            **m,\n        })\n\n    # Sort by membership likelihood\n    results.sort(key=lambda r: r[\"member_score\"], reverse=True)\n    return results\n\n# Example usage\ncandidate = torch.randn(3, 224, 224)  # single candidate image\nlabel = 5  # true class\nmetrics = get_prediction_metrics(model, candidate, label)\nprint(f\"Confidence: {metrics['confidence']:.4f}\")\nprint(f\"Loss: {metrics['loss']:.4f}\")\nprint(f\"Entropy: {metrics['entropy']:.4f}\")\nprint(f\"Likely member: {threshold_attack(metrics)}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "recognize-membership-inference-attack",
+      "phase": "analysis",
+      "title": "Recognize Membership Inference Attack",
+      "action": "Determine whether a specific data sample was part of the model's training set. Training data members typically produce higher confidence predictions and lower loss values than non-members, because the model has memorized them to some degree.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Membership Inference Attack",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "membership-inference-attack",
+      "phase": "exploitation",
+      "title": "Membership Inference Attack",
+      "action": "Apply the documented membership inference attack technique with challenge-specific parameters and inspect the result.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import torch\nimport torch.nn.functional as F\nimport numpy as np\nfrom sklearn.metrics import roc_auc_score\n\n# Load challenge model (weights_only=False required on PyTorch 2.6+ for pickled models)\nmodel = torch.load(\"target_model.pt\", map_location=\"cpu\", weights_only=False)\nmodel.eval()\n\ndef get_prediction_metrics(model, x, true_label):\n    \"\"\"Compute metrics that distinguish members from non-members.\"\"\"\n    with torch.no_grad():\n        logits = model(x.unsqueeze(0))\n        probs = F.softmax(logits, dim=1)\n        confidence = probs[0, true_label].item()\n        loss = F.cross_entropy(logits, torch.tensor([true_label])).item()\n        entropy = -(probs * torch.log(probs + 1e-10)).sum().item()\n    return {\n        \"confidence\": confidence,\n        \"loss\": loss,\n        \"entropy\": entropy,\n        \"top1_margin\": (probs.max() - probs.topk(2).values[0, 1]).item(),\n    }\n\n# Method 1: Simple threshold attack\n# Members typically have higher confidence and lower loss\ndef threshold_attack(metrics, threshold=0.9):\n    \"\"\"Predict membership based on confidence threshold.\"\"\"\n    return metrics[\"confidence\"] > threshold\n\n# Method 2: Shadow model attack (more sophisticated)\n# Train shadow models on known in/out splits to learn the membership signal\ndef shadow_model_attack(target_model, candidate_samples, candidate_labels):\n    \"\"\"Use multiple metrics to predict membership.\"\"\"\n    results = []\n    for x, y in zip(candidate_samples, candidate_labels):\n        m = get_prediction_metrics(target_model, x, y)\n        # High confidence + low loss + low entropy = likely member\n        score = m[\"confidence\"] - 0.5 * m[\"entropy\"]\n        results.append({\n            \"sample_label\": y,\n            \"member_score\": score,\n            **m,\n        })\n\n    # Sort by membership likelihood\n    results.sort(key=lambda r: r[\"member_score\"], reverse=True)\n    return results\n\n# Example usage\ncandidate = torch.randn(3, 224, 224)  # single candidate image\nlabel = 5  # true class\nmetrics = get_prediction_metrics(model, candidate, label)\nprint(f\"Confidence: {metrics['confidence']:.4f}\")\nprint(f\"Loss: {metrics['loss']:.4f}\")\nprint(f\"Entropy: {metrics['entropy']:.4f}\")\nprint(f\"Likely member: {threshold_attack(metrics)}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "numpy"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:44:02.259316+00:00",
+  "updated_at": "2026-11-25T16:19:44.416488+00:00"
+}

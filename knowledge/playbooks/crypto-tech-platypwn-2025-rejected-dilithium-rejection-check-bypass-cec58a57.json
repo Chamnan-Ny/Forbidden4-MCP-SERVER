@@ -1,0 +1,252 @@
+{
+  "id": "crypto-tech-platypwn-2025-rejected-dilithium-rejection-check-bypass-cec58a57",
+  "technique_id": "TECH-69A347723CEF0A53",
+  "name": "Platypwn 2025 — rejected (Dilithium rejection-check bypass)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "lattice",
+  "platform": "Platypwn 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Dilithium",
+    "Lattices",
+    "Post-quantum signatures"
+  ],
+  "description": "The service signs with a Dilithium implementation patched so that polyvecl_chknorm is negated: signatures with ||z||inf >= gamma1 - beta are accepted instead of rejected. Signatures therefore leak z = y + c*s1 with y small and z oversized. Collecting many signatures yields an LWE-style linear system for the secret s1, which can be solved by lattice reduction and then used to forge the required message.",
+  "concept": "The service signs with a Dilithium implementation patched so that polyvecl_chknorm is negated: signatures with ||z||inf >= gamma1 - beta are accepted instead of rejected. Signatures therefore leak z = y + c*s1 with y small and z oversized. Collecting many signatures yields an LWE-style linear system for the secret s1, which can be solved by lattice reduction and then used to forge the required message.",
+  "objective": "Exploit the inverted rejection check to recover the Dilithium secret key and forge a signature for 'forge me for flag'.",
+  "prerequisites": [],
+  "indicators": [
+    "Dilithium",
+    "ML-DSA",
+    "rejection sampling",
+    "chknorm",
+    "LWE"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Rejection sampling is a security check, not just a correctness check; disabling it leaks the secret through oversized z.",
+    "Dilithium signatures are linear equations in s1 with small noise, suitable for lattice key recovery."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "sajjadium/ctf-archives",
+    "url": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/Platypwn/2025/crypto/rejected/README.md",
+    "author": "sajjadium",
+    "license": "MIT",
+    "path": "ctfs/Platypwn/2025/crypto/rejected/README.md",
+    "commit": "39d1e8aae2d41a7424265874ec97f6c64f8f20f1",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "1feb7d0e4a5b7b93cccdc7d358ab1aa72148346e09cd272c148d234b91cf8ccc",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "source_urls": [
+      "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/Platypwn/2025/crypto/rejected/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/Platypwn/2025/crypto/rejected/README.md"
+  ],
+  "source_repository": "sajjadium/ctf-archives",
+  "author": "sajjadium",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/Platypwn/2025/crypto/rejected/README.md",
+    "updated_at": "2026-11-28T01:55:05.337802+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/Platypwn/2025/crypto/rejected/README.md",
+  "when": {
+    "signals": [
+      "Dilithium",
+      "ML-DSA",
+      "rejection sampling",
+      "chknorm",
+      "LWE"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "confirm-the-patch",
+      "phase": "recon",
+      "title": "Confirm the patch",
+      "action": "Compare src/verify_sig.c and src/generate_sigs.c with the reference Dilithium code. The check is `if(!polyvecl_chknorm(&z, GAMMA1 - BETA)) goto rej;`, so oversized z values are kept.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The rejection bound is inverted.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "collect-signatures",
+      "phase": "exploitation",
+      "title": "Collect signatures",
+      "action": "Request several chunks of signatures from /generate and download the files. Parse each signature into (z, c) and the signed message.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for sig in signatures:\n    z, c = parse_dilithium_signature(sig)",
+      "language": "python",
+      "tool": "",
+      "expected": "Many (z,c) pairs where z = y + c*s1.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "build-the-key-recovery-system",
+      "phase": "exploitation",
+      "title": "Build the key-recovery system",
+      "action": "Each signature gives z - c*s1 = y with y small. Stack the equations over the ring and solve for s1 with a lattice attack (BKZ/LLL) or linear algebra over the challenge's small dimension.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "A = matrix([c_i])\nb = vector([z_i])\n# solve A*s1 = b - y with y small",
+      "language": "python",
+      "tool": "",
+      "expected": "The secret vector s1.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "forge-the-target-signature",
+      "phase": "exploitation",
+      "title": "Forge the target signature",
+      "action": "Use the recovered s1 to run the signing procedure for the message 'forge me for flag', or construct a valid (z,h,c) directly and submit it to /flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A signature that verifies for the required message.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-signature-file",
+      "phase": "verification",
+      "title": "Submit the signature file",
+      "action": "POST the forged signature file to /flag; the service returns the flag when the message matches.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "confirm-the-patch",
+      "phase": "recon",
+      "title": "Confirm the patch",
+      "action": "Compare src/verify_sig.c and src/generate_sigs.c with the reference Dilithium code. The check is `if(!polyvecl_chknorm(&z, GAMMA1 - BETA)) goto rej;`, so oversized z values are kept.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The rejection bound is inverted.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "collect-signatures",
+      "phase": "exploitation",
+      "title": "Collect signatures",
+      "action": "Request several chunks of signatures from /generate and download the files. Parse each signature into (z, c) and the signed message.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for sig in signatures:\n    z, c = parse_dilithium_signature(sig)",
+      "language": "python",
+      "tool": "",
+      "expected": "Many (z,c) pairs where z = y + c*s1.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "build-the-key-recovery-system",
+      "phase": "exploitation",
+      "title": "Build the key-recovery system",
+      "action": "Each signature gives z - c*s1 = y with y small. Stack the equations over the ring and solve for s1 with a lattice attack (BKZ/LLL) or linear algebra over the challenge's small dimension.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "A = matrix([c_i])\nb = vector([z_i])\n# solve A*s1 = b - y with y small",
+      "language": "python",
+      "tool": "",
+      "expected": "The secret vector s1.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "forge-the-target-signature",
+      "phase": "exploitation",
+      "title": "Forge the target signature",
+      "action": "Use the recovered s1 to run the signing procedure for the message 'forge me for flag', or construct a valid (z,h,c) directly and submit it to /flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A signature that verifies for the required message.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-signature-file",
+      "phase": "verification",
+      "title": "Submit the signature file",
+      "action": "POST the forged signature file to /flag; the service returns the flag when the message matches.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "Python",
+    "SageMath"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:55:05.337846+00:00",
+  "updated_at": "2026-11-28T01:55:05.337848+00:00"
+}

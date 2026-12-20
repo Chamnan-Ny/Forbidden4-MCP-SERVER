@@ -1,0 +1,236 @@
+{
+  "id": "hax1ng-sunshinectf-2026-ee462b5b4e66",
+  "technique_id": "TECH-7CE782D47ABDC661",
+  "name": "VecNet",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "PHP",
+    "Python",
+    "Git"
+  ],
+  "description": "VecNet makes use of AI embedding technologies to speed up your database needs. Get started today! https://vec.web.2026.sunshinectf.games/",
+  "concept": "Reproduce the documented solution for VecNet and recover the flag.",
+  "objective": "Reproduce the documented solution for VecNet and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. Dump the exposed Git history",
+    "4. Invert the embedding (the AI part)",
+    "5. Crack the archive password",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "sun{...}"
+  },
+  "lessons_learned": [
+    "A leaked .git directory is a full-source disclosure; always try /.git/HEAD.",
+    "Old secrets and whitelisted internal routes live in git history, not just HEAD.",
+    "Embeddings are not one-way. vec2text can recover the text behind a sentence",
+    "Chain discipline: creds → proxy → vector store → embedding inversion → hash crack."
+  ],
+  "source": {
+    "repository": "hax1ng/SunshineCTF-2026",
+    "url": "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/misc/vecnet/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "misc/vecnet/README.md",
+    "commit": "f0ff67fee71c2224b2bd50ceef0e3c3a62e20620",
+    "retrieved_at": "2026-11-25T15:07:31.979232+00:00",
+    "content_sha256": "47733ed63266831aaed8375e92655b2585777df0af480352619b26b6228fb40a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "48a61497ef9e9a714a174a82ec25267383f91e0cd6bb99ef0b77aeec12655260",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/misc/vecnet/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/misc/vecnet/README.md"
+  ],
+  "source_repository": "hax1ng/SunshineCTF-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:31.979369+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "VecNet",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-dump-the-exposed-git-history",
+      "phase": "exfiltration",
+      "title": "1. Dump the exposed Git history",
+      "action": "dump_git.py reads /.git/HEAD, follows the ref to a commit, then recursively walks every commit → tree → blob object, decompressing each with zlib: This recovered five commits. A historical config.php (commit c3cd120) disclosed the MailHog basic-auth credentials, and a historical fetch.php revealed a server-side fetch route whitelisted to exactly one URL: http://localhost/files/specs.7z.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "BASE = \"https://vec.web.2026.sunshinectf.games/.git/\"\nhead = get(\"HEAD\")                      # ref: refs/heads/master\nsha  = get(ref).decode().strip()        # tip commit\nfetch(sha)                              # recurse tree/parent objects",
+      "language": "python",
+      "tool": "",
+      "expected": "revealed a server-side fetch route whitelisted to exactly one URL: http://localhost/files/specs.",
+      "next_step": "4. Invert the embedding (the AI part)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-invert-the-embedding-the-ai-part",
+      "phase": "analysis",
+      "title": "4. Invert the embedding (the AI part)",
+      "action": "vec2text can approximately reverse a sentence embedding back to text. invert.py loads the GTR-base corrector and inverts the leaked vector with the exact parameters the mail disclosed (this is GPU work — it was offloaded to a GPU host): Reconstructed text: The user's first and last initials, three special characters followed by the magic string.*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "corrector = vec2text.load_pretrained_corrector(\"gtr-base\")\nresult = vec2text.invert_embeddings(\n    embeddings=embedding,          # the 768-d vector from collection.json\n    corrector=corrector,\n    num_steps=4,\n    sequence_beam_width=5,\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Crack the archive password",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-crack-the-archive-password",
+      "phase": "analysis",
+      "title": "5. Crack the archive password",
+      "action": "The recovered rule + the known SHA-256 define a tiny search space: sunshinectf8_. GPU hashcat found the exact preimage almost instantly: That password decrypts specs.7z:",
+      "purpose": "",
+      "precondition": "",
+      "command": "7z x specs.7z -p'GR$*#sunshinectf8_'\ncat flag.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "GR$*#sunshinectf8_",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-dump-the-exposed-git-history",
+      "phase": "exfiltration",
+      "title": "1. Dump the exposed Git history",
+      "action": "dump_git.py reads /.git/HEAD, follows the ref to a commit, then recursively walks every commit → tree → blob object, decompressing each with zlib: This recovered five commits. A historical config.php (commit c3cd120) disclosed the MailHog basic-auth credentials, and a historical fetch.php revealed a server-side fetch route whitelisted to exactly one URL: http://localhost/files/specs.7z.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "BASE = \"https://vec.web.2026.sunshinectf.games/.git/\"\nhead = get(\"HEAD\")                      # ref: refs/heads/master\nsha  = get(ref).decode().strip()        # tip commit\nfetch(sha)                              # recurse tree/parent objects",
+      "language": "python",
+      "tool": "",
+      "expected": "revealed a server-side fetch route whitelisted to exactly one URL: http://localhost/files/specs.",
+      "next_step": "4. Invert the embedding (the AI part)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-invert-the-embedding-the-ai-part",
+      "phase": "analysis",
+      "title": "4. Invert the embedding (the AI part)",
+      "action": "vec2text can approximately reverse a sentence embedding back to text. invert.py loads the GTR-base corrector and inverts the leaked vector with the exact parameters the mail disclosed (this is GPU work — it was offloaded to a GPU host): Reconstructed text: The user's first and last initials, three special characters followed by the magic string.*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "corrector = vec2text.load_pretrained_corrector(\"gtr-base\")\nresult = vec2text.invert_embeddings(\n    embeddings=embedding,          # the 768-d vector from collection.json\n    corrector=corrector,\n    num_steps=4,\n    sequence_beam_width=5,\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Crack the archive password",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-crack-the-archive-password",
+      "phase": "analysis",
+      "title": "5. Crack the archive password",
+      "action": "The recovered rule + the known SHA-256 define a tiny search space: sunshinectf8_. GPU hashcat found the exact preimage almost instantly: That password decrypts specs.7z:",
+      "purpose": "",
+      "precondition": "",
+      "command": "7z x specs.7z -p'GR$*#sunshinectf8_'\ncat flag.txt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "GR$*#sunshinectf8_",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "hashcat",
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:32.054971+00:00",
+  "updated_at": "2026-11-25T16:19:43.756779+00:00"
+}

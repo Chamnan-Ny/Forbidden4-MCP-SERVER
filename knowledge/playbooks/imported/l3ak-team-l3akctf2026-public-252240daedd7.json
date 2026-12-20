@@ -1,0 +1,151 @@
+{
+  "id": "l3ak-team-l3akctf2026-public-252240daedd7",
+  "technique_id": "TECH-1EC2E9F95EF699E7",
+  "name": "xalloc",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "L 3 AkCTF 2026 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "xalloc.c -- Fail-fast memory allocation wrappers.",
+  "concept": "xalloc.c -- Fail-fast memory allocation wrappers.",
+  "objective": "Use the documented xalloc script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "xalloc",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "L3AK-TEAM/L3akCTF2026-public",
+    "url": "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/xalloc.c",
+    "author": "L3AK-TEAM",
+    "license": "MIT",
+    "path": "rev/omega/src/host/xalloc.c",
+    "commit": "ef5544013db8fd89ad49bac55544f9c0ad12d755",
+    "retrieved_at": "2026-11-27T06:47:20.294375+00:00",
+    "content_sha256": "aeb9ff34608f11db588af2d2e3b889825f5779196eb9418085fa306104f1cec1",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "895e00f4dd1f107b4a2f18f8adc44ef695ef97c800eda7dc9a6af5e6d7ee3d5a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/xalloc.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/xalloc.c"
+  ],
+  "source_repository": "L3AK-TEAM/L3akCTF2026-public",
+  "author": "L3AK-TEAM",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:47:20.294421+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "xalloc",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "xalloc.c -- Fail-fast memory allocation wrappers.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "xalloc",
+      "phase": "exploitation",
+      "title": "xalloc",
+      "action": "Run the documented xalloc script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* xalloc.c -- Fail-fast memory allocation wrappers. */\n\n#include \"xalloc.h\"\n\n#include \"compiler.h\"\n#include \n#include \n#include \n#include \n\nstatic ATTR_NORETURN ATTR_COLD ATTR_FORMAT(printf, 1,\n                                           2) void xalloc_die(const char *fmt,\n                                                              ...) {\n    char buf[128];\n    va_list args;\n\n    va_start(args, fmt);\n    int n = vsnprintf(buf, sizeof buf, fmt, args);\n    va_end(args);\n\n    if (n > 0) {\n        size_t len = (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1;\n        ssize_t rv = write(STDERR_FILENO, buf, len);\n        (void)rv;\n    } else {\n        static const char fb[] = \"xalloc: fatal error\\n\";\n        ssize_t rv = write(STDERR_FILENO, fb, sizeof fb - 1);\n        (void)rv;\n    }\n\n    abort();\n}\n\nvoid *xmalloc(size_t size) {\n    void *p;\n\n    if (size == 0)\n        size = 1;\n\n    p = malloc(size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xmalloc (requested %zu bytes)\\n\",\n                   size);\n\n    return p;\n}\n\nvoid *xcalloc(size_t nmemb, size_t size) {\n    void *p;\n    size_t total;\n\n    if (nmemb == 0 || size == 0) {\n        nmemb = 1;\n        size = 1;\n    }\n\n    if (unlikely(__builtin_mul_overflow(nmemb, size, &total)))\n        xalloc_die(\"xalloc: fatal: xcalloc(%zu, %zu) overflows size_t\\n\", nmemb,\n                   size);\n\n    p = calloc(nmemb, size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xcalloc (requested %zu bytes)\\n\",\n                   total);\n\n    return p;\n}\n\nvoid *xrealloc(void *ptr, size_t size) {\n    void *p;\n\n    if (size == 0)\n        size = 1;\n\n    p = realloc(ptr, size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xrealloc (requested %zu bytes)\\n\",\n                   size);\n\n    return p;\n}\n\nvoid xfree(void *ptr) {\n    free(ptr);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "xalloc.c -- Fail-fast memory allocation wrappers.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "xalloc",
+      "phase": "exploitation",
+      "title": "xalloc",
+      "action": "Run the documented xalloc script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* xalloc.c -- Fail-fast memory allocation wrappers. */\n\n#include \"xalloc.h\"\n\n#include \"compiler.h\"\n#include \n#include \n#include \n#include \n\nstatic ATTR_NORETURN ATTR_COLD ATTR_FORMAT(printf, 1,\n                                           2) void xalloc_die(const char *fmt,\n                                                              ...) {\n    char buf[128];\n    va_list args;\n\n    va_start(args, fmt);\n    int n = vsnprintf(buf, sizeof buf, fmt, args);\n    va_end(args);\n\n    if (n > 0) {\n        size_t len = (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1;\n        ssize_t rv = write(STDERR_FILENO, buf, len);\n        (void)rv;\n    } else {\n        static const char fb[] = \"xalloc: fatal error\\n\";\n        ssize_t rv = write(STDERR_FILENO, fb, sizeof fb - 1);\n        (void)rv;\n    }\n\n    abort();\n}\n\nvoid *xmalloc(size_t size) {\n    void *p;\n\n    if (size == 0)\n        size = 1;\n\n    p = malloc(size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xmalloc (requested %zu bytes)\\n\",\n                   size);\n\n    return p;\n}\n\nvoid *xcalloc(size_t nmemb, size_t size) {\n    void *p;\n    size_t total;\n\n    if (nmemb == 0 || size == 0) {\n        nmemb = 1;\n        size = 1;\n    }\n\n    if (unlikely(__builtin_mul_overflow(nmemb, size, &total)))\n        xalloc_die(\"xalloc: fatal: xcalloc(%zu, %zu) overflows size_t\\n\", nmemb,\n                   size);\n\n    p = calloc(nmemb, size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xcalloc (requested %zu bytes)\\n\",\n                   total);\n\n    return p;\n}\n\nvoid *xrealloc(void *ptr, size_t size) {\n    void *p;\n\n    if (size == 0)\n        size = 1;\n\n    p = realloc(ptr, size);\n    if (unlikely(p == NULL))\n        xalloc_die(\"xalloc: out of memory in xrealloc (requested %zu bytes)\\n\",\n                   size);\n\n    return p;\n}\n\nvoid xfree(void *ptr) {\n    free(ptr);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:47:21.568311+00:00",
+  "updated_at": "2026-11-27T06:47:21.568342+00:00"
+}

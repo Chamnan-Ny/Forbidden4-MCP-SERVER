@@ -1,0 +1,287 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "one-time pad reuse",
+    "many-time pad",
+    "crib dragging",
+    "keystream reuse"
+  ],
+  "related_techniques": [
+    "xor-analysis"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Two ciphertexts or an encryption oracle proving keystream reuse",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered plaintext fragment and derived key",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Plaintext recovered",
+      "Key/keystream derived",
+      "Flag decrypted"
+    ],
+    "artifacts": [
+      "XOR output",
+      "crib hits",
+      "key bytes"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No readable XOR output",
+      "likely_cause": "Ciphertexts use different keys or are not aligned",
+      "alternative": "Check for nonce reuse in AES-CTR or a shorter keystream",
+      "next_technique": "known-plaintext"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 40,
+    "notes": "Crib quality drives the time."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-otp-many-time-pad",
+  "technique_id": "TECH-10866678675C9660",
+  "name": "OTP / many-time pad — XOR reuse and crib dragging",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "otp",
+  "platform": "Classical/stream cipher challenges",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "XOR",
+    "OTP",
+    "stream cipher"
+  ],
+  "description": "A one-time pad reused for multiple messages leaks the XOR of plaintexts. Recover text by crib dragging, known plaintext, or statistical scoring, then derive the key and decrypt the target ciphertext.",
+  "concept": "C1 xor C2 = P1 xor P2 when the same key is reused; English-like plaintext makes the XOR recoverable.",
+  "objective": "Recover the plaintext or flag from reused OTP/stream-cipher keystream.",
+  "prerequisites": [],
+  "indicators": [
+    "Hex ciphertexts of equal length",
+    "Challenge mentions OTP, one-time pad, or many-time pad",
+    "An encryption oracle returns ciphertext for chosen plaintext",
+    "A key or table is provided"
+  ],
+  "flag_method": {
+    "method": "Decrypt the target ciphertext with the recovered keystream.",
+    "location": "Provided ciphertext or oracle output.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "OTP security depends entirely on key uniqueness.",
+    "An encryption oracle is a keystream oracle.",
+    "Crib dragging works best with common English fragments."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T07:34:30.685940+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "same-length ciphertexts",
+      "encryption oracle",
+      "known plaintext fragment"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "pair",
+      "order": 1,
+      "phase": "analysis",
+      "title": "XOR ciphertext pairs",
+      "action": "XOR two ciphertexts of equal length; the result is the XOR of the plaintexts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "c1 = bytes.fromhex('{c1}')\nc2 = bytes.fromhex('{c2}')\nx = bytes([a ^ b for a, b in zip(c1, c2)])\nprint(x)",
+      "language": "python",
+      "tool": "",
+      "expected": "Mostly printable bytes where the plaintexts share spaces/letters.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Align by known plaintext prefix before XORing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "crib",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Crib-drag known words",
+      "action": "Guess a word in one plaintext and slide it across the XOR to reveal the other.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "crib = b' the '\nfor i in range(len(x) - len(crib)):\n    cand = bytes([x[i+j] ^ crib[j] for j in range(len(crib))])\n    if all(32 <= c < 127 for c in cand):\n        print(i, cand)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable fragments that expand into sentences.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use frequency scoring over a wordlist for automation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "key",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the flag",
+      "action": "Derive keystream bytes from recovered plaintext and apply them to the target ciphertext.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key = bytes([c ^ p for c, p in zip(c1, recovered_plaintext)])\nflag = bytes([c ^ k for c, k in zip(flag_ct, key)])\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "Full plaintext or flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the oracle is chosen-plaintext, request the flag prefix to align keystream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "pair",
+      "order": 1,
+      "phase": "analysis",
+      "title": "XOR ciphertext pairs",
+      "action": "XOR two ciphertexts of equal length; the result is the XOR of the plaintexts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "c1 = bytes.fromhex('{c1}')\nc2 = bytes.fromhex('{c2}')\nx = bytes([a ^ b for a, b in zip(c1, c2)])\nprint(x)",
+      "language": "python",
+      "tool": "",
+      "expected": "Mostly printable bytes where the plaintexts share spaces/letters.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Align by known plaintext prefix before XORing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "crib",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Crib-drag known words",
+      "action": "Guess a word in one plaintext and slide it across the XOR to reveal the other.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "crib = b' the '\nfor i in range(len(x) - len(crib)):\n    cand = bytes([x[i+j] ^ crib[j] for j in range(len(crib))])\n    if all(32 <= c < 127 for c in cand):\n        print(i, cand)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable fragments that expand into sentences.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use frequency scoring over a wordlist for automation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "key",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the flag",
+      "action": "Derive keystream bytes from recovered plaintext and apply them to the target ciphertext.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key = bytes([c ^ p for c, p in zip(c1, recovered_plaintext)])\nflag = bytes([c ^ k for c, k in zip(flag_ct, key)])\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "Full plaintext or flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the oracle is chosen-plaintext, request the flag prefix to align keystream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "CyberChef",
+    "xortool"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T07:34:30.686289+00:00",
+  "updated_at": "2026-12-02T07:34:30.686335+00:00"
+}

@@ -1,0 +1,153 @@
+{
+  "id": "dicegang-dicectf-2023-challenges-324c8ed4ceb0",
+  "technique_id": "TECH-AC680A789AC2DAA9",
+  "name": "src",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Dicectf 2023 Challenges",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include  include  include  include  if GEN_EXPECTED_FLAG else endif",
+  "concept": "include  include  include  include  if GEN_EXPECTED_FLAG else endif",
+  "objective": "Use the documented src script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "src",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DiceGang/dicectf-2023-challenges",
+    "url": "https://github.com/DiceGang/dicectf-2023-challenges/blob/938afcc0a09a2bebedd5d1c18d13b363ff1d54c7/rev/parallelism/src/main.c",
+    "author": "DiceGang",
+    "license": "not stated",
+    "path": "rev/parallelism/src/main.c",
+    "commit": "938afcc0a09a2bebedd5d1c18d13b363ff1d54c7",
+    "retrieved_at": "2026-11-26T15:12:10.361338+00:00",
+    "content_sha256": "dee4facd5caf150620eee478fdf1c25e85de043ba543864a274b8bacdbf0d80a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f90bd49384d74850f1a106dfac34f4d039738ad81d56de09c9e7c9d63d586264",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/DiceGang/dicectf-2023-challenges/blob/938afcc0a09a2bebedd5d1c18d13b363ff1d54c7/rev/parallelism/src/main.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DiceGang/dicectf-2023-challenges/blob/938afcc0a09a2bebedd5d1c18d13b363ff1d54c7/rev/parallelism/src/main.c"
+  ],
+  "source_repository": "DiceGang/dicectf-2023-challenges",
+  "author": "DiceGang",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:12:10.361373+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "src",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  if GEN_EXPECTED_FLAG else endif",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "src",
+      "phase": "exploitation",
+      "title": "src",
+      "action": "Run the documented src script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n\nstatic int size, rank;\nstatic char flag_buffer[9];\n\nbool distribute_flag() {\n    char input[64 + 2] = {0};\n    if (rank == 0) {\n#if GEN_EXPECTED_FLAG\n        FILE *flag_file = fopen(\"./flag.txt\", \"r\");\n        if (!flag_file) {\n            printf(\"Expected ./flag.txt to exist.\\n\");\n            exit(1);\n        }\n        fgets(input, sizeof(input), flag_file);\n        fclose(flag_file);\n#else\n        printf(\"Enter the flag: \");\n        fgets(input, sizeof(input), stdin);\n#endif\n        input[strcspn(input, \"\\n\")] = 0;\n\n        if (strlen(input) != 64)\n            return false;\n\n        int swaps[] = {26, 32, 14, 11, 3, 1, 32, 24, 13, 17, 3, 17, 2, 13, 19, 6, 12, 22, 3, 30, 10, 6, 8, 26, 6, 22,\n                       13, 1, 19, 1, 1, 29};\n        for (int i = 0; i < 32; ++i) {\n            char tmp = input[i];\n            input[i] = input[swaps[i] + 31];\n            input[swaps[i] + 31] = tmp;\n        }\n    }\n\n    MPI_Scatter(input, 8, MPI_CHAR, flag_buffer, 8, MPI_CHAR, 0, MPI_COMM_WORLD);\n\n    return true;\n}\n\nbool process() {\n    for (int iteration = 0; iteration < 10000; ++iteration) {\n        int slot = iteration % 8;\n\n        MPI_Request send_request;\n        MPI_Request recv_request;\n\n        int destination = ((rank - iteration) % size + size) % size;\n        MPI_Isend(&flag_buffer[slot], 1, MPI_CHAR, destination, destination, MPI_COMM_WORLD, &send_request);\n\n        char tmp;\n        int source = ((rank + iteration) % size + size) % size;\n        MPI_Irecv(&tmp, 1, MPI_CHAR, source, rank, MPI_COMM_WORLD, &recv_request);\n\n        MPI_Wait(&send_request, MPI_STATUS_IGNORE);\n        MPI_Wait(&recv_request, MPI_STATUS_IGNORE);\n\n        flag_buffer[slot] = tmp;\n\n        MPI_Barrier(MPI_COMM_WORLD);\n    }\n\n    return true;\n}\n\nbool verify() {\n    char processed[65] = {0};\n    MPI_Gather(flag_buffer, 8, MPI_CHAR, processed, 8, MPI_CHAR, 0, MPI_COMM_WORLD);\n\n    if (rank == 0) {\n#ifdef GEN_EXPECTED_FLAG\n        FILE* processed_file = fopen(\"processed.txt\", \"w\");\n        fwrite(processed, 64, 1, processed_file);\n        fclose(processed_file);\n        printf(\"%s\", processed);\n#else\n        return memcmp(\"m_<REDACTED_FLAG>13Es4V73M4_ans\", processed, 64) == 0;\n#endif\n    }\n\n    return true;\n}\n\nint main(int argc, char **argv) {\n    setbuf(stdout, NULL);\n\n    MPI_Init(&argc, &argv);\n\n    MPI_Comm_size(MPI_COMM_WORLD, &size);\n    MPI_Comm_rank(MPI_COMM_WORLD, &rank);\n\n    if (size != 8) {\n        printf(\"Must be run with 8 processes\\n\");\n        goto cleanup;\n    }\n\n    if (!distribute_flag())\n        goto invalid;\n\n    if (!process())\n        goto invalid;\n\n    if (!verify())\n        goto invalid;\n\n    if (rank == 0) {\n        printf(\"Correct!\\n\");\n        goto cleanup;\n\n        invalid:\n        printf(\"Invalid flag!\\n\");\n    }\n\n    cleanup:\n    MPI_Finalize();\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  if GEN_EXPECTED_FLAG else endif",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "src",
+      "phase": "exploitation",
+      "title": "src",
+      "action": "Run the documented src script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n\nstatic int size, rank;\nstatic char flag_buffer[9];\n\nbool distribute_flag() {\n    char input[64 + 2] = {0};\n    if (rank == 0) {\n#if GEN_EXPECTED_FLAG\n        FILE *flag_file = fopen(\"./flag.txt\", \"r\");\n        if (!flag_file) {\n            printf(\"Expected ./flag.txt to exist.\\n\");\n            exit(1);\n        }\n        fgets(input, sizeof(input), flag_file);\n        fclose(flag_file);\n#else\n        printf(\"Enter the flag: \");\n        fgets(input, sizeof(input), stdin);\n#endif\n        input[strcspn(input, \"\\n\")] = 0;\n\n        if (strlen(input) != 64)\n            return false;\n\n        int swaps[] = {26, 32, 14, 11, 3, 1, 32, 24, 13, 17, 3, 17, 2, 13, 19, 6, 12, 22, 3, 30, 10, 6, 8, 26, 6, 22,\n                       13, 1, 19, 1, 1, 29};\n        for (int i = 0; i < 32; ++i) {\n            char tmp = input[i];\n            input[i] = input[swaps[i] + 31];\n            input[swaps[i] + 31] = tmp;\n        }\n    }\n\n    MPI_Scatter(input, 8, MPI_CHAR, flag_buffer, 8, MPI_CHAR, 0, MPI_COMM_WORLD);\n\n    return true;\n}\n\nbool process() {\n    for (int iteration = 0; iteration < 10000; ++iteration) {\n        int slot = iteration % 8;\n\n        MPI_Request send_request;\n        MPI_Request recv_request;\n\n        int destination = ((rank - iteration) % size + size) % size;\n        MPI_Isend(&flag_buffer[slot], 1, MPI_CHAR, destination, destination, MPI_COMM_WORLD, &send_request);\n\n        char tmp;\n        int source = ((rank + iteration) % size + size) % size;\n        MPI_Irecv(&tmp, 1, MPI_CHAR, source, rank, MPI_COMM_WORLD, &recv_request);\n\n        MPI_Wait(&send_request, MPI_STATUS_IGNORE);\n        MPI_Wait(&recv_request, MPI_STATUS_IGNORE);\n\n        flag_buffer[slot] = tmp;\n\n        MPI_Barrier(MPI_COMM_WORLD);\n    }\n\n    return true;\n}\n\nbool verify() {\n    char processed[65] = {0};\n    MPI_Gather(flag_buffer, 8, MPI_CHAR, processed, 8, MPI_CHAR, 0, MPI_COMM_WORLD);\n\n    if (rank == 0) {\n#ifdef GEN_EXPECTED_FLAG\n        FILE* processed_file = fopen(\"processed.txt\", \"w\");\n        fwrite(processed, 64, 1, processed_file);\n        fclose(processed_file);\n        printf(\"%s\", processed);\n#else\n        return memcmp(\"m_<REDACTED_FLAG>13Es4V73M4_ans\", processed, 64) == 0;\n#endif\n    }\n\n    return true;\n}\n\nint main(int argc, char **argv) {\n    setbuf(stdout, NULL);\n\n    MPI_Init(&argc, &argv);\n\n    MPI_Comm_size(MPI_COMM_WORLD, &size);\n    MPI_Comm_rank(MPI_COMM_WORLD, &rank);\n\n    if (size != 8) {\n        printf(\"Must be run with 8 processes\\n\");\n        goto cleanup;\n    }\n\n    if (!distribute_flag())\n        goto invalid;\n\n    if (!process())\n        goto invalid;\n\n    if (!verify())\n        goto invalid;\n\n    if (rank == 0) {\n        printf(\"Correct!\\n\");\n        goto cleanup;\n\n        invalid:\n        printf(\"Invalid flag!\\n\");\n    }\n\n    cleanup:\n    MPI_Finalize();\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:12:11.163939+00:00",
+  "updated_at": "2026-11-28T02:01:52.612605+00:00"
+}

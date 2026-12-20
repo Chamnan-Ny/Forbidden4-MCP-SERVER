@@ -1,0 +1,494 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "exif",
+      "description": "Timestamp, camera, and any GPS/offset fields from the image.",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "scene_match",
+      "description": "A satellite or Street View match for the canal, road, pylon, and billboard layout.",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "coordinate",
+      "description": "The exact lat/lon rounded to the flag's decimal places.",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 90,
+    "notes": "Depends on sign legibility and Overpass/satellite availability."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "photo-geolocation-powerline-canal",
+  "technique_id": "TECH-7D089D1FC7F49F00",
+  "name": "Photo geolocation by transmission tower, road, and canal",
+  "category": "osint",
+  "schema_category": "osint",
+  "subcategory": "image_geolocation",
+  "platform": "AICA Bro Got Lost (generalized technique)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "EXIF",
+    "Khmer OCR",
+    "OpenStreetMap/Overpass",
+    "Esri World Imagery",
+    "Open Location Code",
+    "Pillow"
+  ],
+  "description": "A roadside photo shows a high-voltage lattice tower, a two-lane road, a canal, a large retail billboard, and a green Khmer directional sign, but no GPS EXIF. Extract the capture-time sun heading, OCR the sign, then use the map signature (transmission tower within a few hundred metres of a trunk road and a waterway) to shortlist coordinates and confirm one on satellite.",
+  "concept": "Recover the exact camera coordinate from a photo with no GPS by matching visible infrastructure to OSM and satellite imagery.",
+  "objective": "Recover the exact camera coordinate from a photo with no GPS by matching visible infrastructure to OSM and satellite imagery.",
+  "prerequisites": [],
+  "indicators": [
+    "No GPS in EXIF but a precise capture timestamp and camera model",
+    "A large lattice transmission tower close to the road",
+    "A canal or river running beside the road",
+    "A green directional sign with a route shield and airport symbol",
+    "A large branded billboard at the roadside",
+    "Warehouses, shophouses, and active construction in the background"
+  ],
+  "flag_method": {
+    "method": "Match the mapped tower/road/water signature, confirm the camera spot on satellite, then format the coordinate.",
+    "location": "The roadside camera position next to the billboard/pylon.",
+    "format": "PREFIX{lat,lon}"
+  },
+  "lessons_learned": [
+    "A pylon is a strong map anchor because transmission towers are mapped and sparse.",
+    "A canal plus a trunk road plus a tower is a much tighter filter than a city name.",
+    "Khmer OCR on a low-resolution sign is unreliable; crop and rectify first and verify words on the map.",
+    "A Chip Mong billboard identifies a brand, not the coordinate; the store may be kilometres away.",
+    "The camera position is usually on the road shoulder near the billboard, not at the tower base.",
+    "Filtering the corridor scan to 230 kV moved the correct tower to rank 1; without the voltage hypothesis it was buried under 115 kV canal towers."
+  ],
+  "negative_results": [
+    "Do not accept a coordinate just because it is near a matching store or billboard.",
+    "Do not treat a reverse-image match to the same billboard as the exact location."
+  ],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on the AICA Bro Got Lost photo: EXIF had no GPS, the scene showed a lattice tower/canal/road/billboard, and the recovered coordinate was 11.XXXX,104.XXXX on the Tumnob Kob Srov road corridor.",
+    "evidence": "OSM 230 kV tower near 11.56XX,104.80XX; Google Maps satellite at 11.XXXX,104.XXXX shows the canal/road/warehouse layout.",
+    "method": "EXIF + sun heading + Khmer sign OCR + OSM tower/road/water corridor + satellite confirmation",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-04T07:42:30.802006+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on the AICA Bro Got Lost photo: EXIF had no GPS, the scene showed a lattice tower/canal/road/billboard, and the recovered coordinate was 11.XXXX,104.XXXX on the Tumnob Kob Srov road corridor. OSM 230 kV tower near 11.56XX,104.80XX; Google Maps satellite at 11.XXXX,104.XXXX shows the canal/road/warehouse layout.",
+  "when": {
+    "signals": [
+      "geolocation challenge with a photo and no GPS EXIF",
+      "photo shows a pylon, canal, road, and billboard",
+      "flag format is a coordinate pair such as AICA{lat,lon}",
+      "green road sign contains Khmer text and a route shield",
+      "the scene is in or near Phnom Penh, Cambodia"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "extract-exif-and-sun",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract EXIF and compute the capture-time shadow heading",
+      "action": "Read camera, timestamp, offset, GPS, digital zoom, and field of view. If GPS is missing, pass an approximate city coordinate to compute the sun azimuth and shadow heading; use the shadow direction to infer the road bearing.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "exiftool -a -G1 -s \"{attachment}\" | grep -aiE 'gps|date|offset|make|model|lens|focal|zoom|orientation|field of view'",
+      "commands": [
+        {
+          "shell": "exiftool -a -G1 -s \"{attachment}\" | grep -aiE 'gps|date|offset|make|model|lens|focal|zoom|orientation|field of view'",
+          "description": "",
+          "expected": "Timestamp and camera metadata; GPS if present; sun/shadow heading when a city coordinate is supplied."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Timestamp and camera metadata; GPS if present; sun/shadow heading when a city coordinate is supplied.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Pillow getexif() if exiftool is unavailable. Do not trust a timestamp without its offset.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ocr-the-sign",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Crop, rectify, and OCR the green sign",
+      "action": "Crop the sign or billboard, rectify its perspective, upscale, and run Tesseract with Khmer and English language packs. Read route numbers, province/district names, airport symbols, and distances.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tesseract /tmp/geo-sign.png stdout -l eng+khm --psm 6 --tessdata-dir /tmp/geo-tessdata -c tessedit_create_tsv=1",
+      "commands": [
+        {
+          "shell": "tesseract /tmp/geo-sign.png stdout -l eng+khm --psm 6 --tessdata-dir /tmp/geo-tessdata -c tessedit_create_tsv=1",
+          "description": "",
+          "expected": "Legible Khmer/English words such as Phnom Penh, Kandal, Ang Snuol, an airport symbol, and a route number."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Legible Khmer/English words such as Phnom Penh, Kandal, Ang Snuol, an airport symbol, and a route number.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Khmer OCR is noisy. Treat the result as a hint and verify every word against the map. Try psm 7 and a thresholded variant.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reverse-image-search",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Run reverse-image pivots",
+      "action": "Use Google Vision WEB_DETECTION or Bing Visual Search when keys are configured; otherwise use Lens/Yandex/TinEye links with a public image URL. Look for the exact billboard, shop, or landmark.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"print('set GOOGLE_VISION_API_KEY or BING_SEARCH_KEY; otherwise use Lens/Yandex/TinEye with a public URL')\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"print('set GOOGLE_VISION_API_KEY or BING_SEARCH_KEY; otherwise use Lens/Yandex/TinEye with a public URL')\"",
+          "description": "",
+          "expected": "Matching pages, a landmark name, or readable sign text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Matching pages, a landmark name, or readable sign text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "A visual match to the same billboard is not an exact coordinate; confirm on satellite.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corridor-scan",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Rank towers near roads near waterways",
+      "action": "Query Overpass around the likely city for power towers, power lines, trunk/primary roads, and canals/rivers/lakes. Compute the distance from each tower to the nearest road and water. Keep towers within ~200 m of a road and ~300 m of water. Filter by voltage: try 230000 first for a large double-circuit lattice tower, then 115000. Inspect the top candidates.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nimport json, urllib.parse, urllib.request\nlat, lon, radius = 11.55, 104.83, 4000\nq = f'[out:json][timeout:60];(node[\"power\"=\"tower\"](around:{radius},{lat},{lon});way[\"power\"=\"line\"](around:{radius},{lat},{lon});way[\"highway\"~\"^(trunk|primary|secondary)$\"](around:{radius},{lat},{lon});way[\"waterway\"~\"^(canal|river|stream|ditch|drain)$\"](around:{radius},{lat},{lon}););out geom tags;'\nreq = urllib.request.Request('https://overpass-api.de/api/interpreter', data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': 'ctf-geo/1.0'})\nprint(len(json.load(urllib.request.urlopen(req, timeout=90)).get('elements', [])))\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport json, urllib.parse, urllib.request\nlat, lon, radius = 11.55, 104.83, 4000\nq = f'[out:json][timeout:60];(node[\"power\"=\"tower\"](around:{radius},{lat},{lon});way[\"power\"=\"line\"](around:{radius},{lat},{lon});way[\"highway\"~\"^(trunk|primary|secondary)$\"](around:{radius},{lat},{lon});way[\"waterway\"~\"^(canal|river|stream|ditch|drain)$\"](around:{radius},{lat},{lon}););out geom tags;'\nreq = urllib.request.Request('https://overpass-api.de/api/interpreter', data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': 'ctf-geo/1.0'})\nprint(len(json.load(urllib.request.urlopen(req, timeout=90)).get('elements', [])))\nPY",
+          "description": "",
+          "expected": "A short list of tower coordinates with road/water distances."
+        }
+      ],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A short list of tower coordinates with road/water distances.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If Overpass is rate-limited, try the kumi/mail.ru mirrors or use the geo_corridor_scan MCP tool.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "satellite-confirm",
+      "order": 5,
+      "phase": "verification",
+      "title": "Confirm the exact spot on satellite",
+      "action": "Fetch a 3x3 Esri World Imagery mosaic around each top candidate. Compare the canal side, road width, pylon position, billboard, and building layout. The coordinate is the camera/billboard spot, not just the tower or store.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nimport io, math, urllib.request\nfrom PIL import Image\nlat, lon, z = 11.XXXX, 104.XXXX, 17\ndef n(lat, lon, z):\n    s=2**z; return ((lon+180)/360*s, (1-math.log(math.tan(math.radians(lat))+1/math.cos(math.radians(lat)))/math.pi)/2*s)\nx,y=n(lat,lon,z); tx,ty=int(x),int(y)\nim=Image.new('RGB',(768,768))\nfor dx in range(-1,2):\n    for dy in range(-1,2):\n        u=f'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{ty+dy}/{tx+dx}'\n        im.paste(Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ctf-geo/1.0'}),timeout=30).read())).convert('RGB'),((dx+1)*256,(dy+1)*256))\nim.save('/tmp/geo-mosaic.png')\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport io, math, urllib.request\nfrom PIL import Image\nlat, lon, z = 11.XXXX, 104.XXXX, 17\ndef n(lat, lon, z):\n    s=2**z; return ((lon+180)/360*s, (1-math.log(math.tan(math.radians(lat))+1/math.cos(math.radians(lat)))/math.pi)/2*s)\nx,y=n(lat,lon,z); tx,ty=int(x),int(y)\nim=Image.new('RGB',(768,768))\nfor dx in range(-1,2):\n    for dy in range(-1,2):\n        u=f'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{ty+dy}/{tx+dx}'\n        im.paste(Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ctf-geo/1.0'}),timeout=30).read())).convert('RGB'),((dx+1)*256,(dy+1)*256))\nim.save('/tmp/geo-mosaic.png')\nPY",
+          "description": "",
+          "expected": "A satellite crop whose canal, road, and pylon placement match the photo."
+        }
+      ],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A satellite crop whose canal, road, and pylon placement match the photo.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the imagery is older than the photo, use current Google Maps satellite via a browser screenshot.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "format-flag",
+      "order": 6,
+      "phase": "reporting",
+      "title": "Format the coordinate exactly as requested",
+      "action": "Round latitude and longitude to the required number of decimal places and wrap them in the challenge prefix. Keep the unrounded coordinate in the notes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"lat,lon=11.XXXX,104.XXXX; print(f'{lat:.4f},{lon:.4f}')\"",
+      "commands": [],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "PREFIX{XX.XXXX,XXX.XXXX} (use the recovered value; round as the regex requires).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the flag regex and decimal places before submitting.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "extract-exif-and-sun",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract EXIF and compute the capture-time shadow heading",
+      "action": "Read camera, timestamp, offset, GPS, digital zoom, and field of view. If GPS is missing, pass an approximate city coordinate to compute the sun azimuth and shadow heading; use the shadow direction to infer the road bearing.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "exiftool -a -G1 -s \"{attachment}\" | grep -aiE 'gps|date|offset|make|model|lens|focal|zoom|orientation|field of view'",
+      "commands": [
+        {
+          "shell": "exiftool -a -G1 -s \"{attachment}\" | grep -aiE 'gps|date|offset|make|model|lens|focal|zoom|orientation|field of view'",
+          "description": "",
+          "expected": "Timestamp and camera metadata; GPS if present; sun/shadow heading when a city coordinate is supplied."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Timestamp and camera metadata; GPS if present; sun/shadow heading when a city coordinate is supplied.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Pillow getexif() if exiftool is unavailable. Do not trust a timestamp without its offset.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ocr-the-sign",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Crop, rectify, and OCR the green sign",
+      "action": "Crop the sign or billboard, rectify its perspective, upscale, and run Tesseract with Khmer and English language packs. Read route numbers, province/district names, airport symbols, and distances.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tesseract /tmp/geo-sign.png stdout -l eng+khm --psm 6 --tessdata-dir /tmp/geo-tessdata -c tessedit_create_tsv=1",
+      "commands": [
+        {
+          "shell": "tesseract /tmp/geo-sign.png stdout -l eng+khm --psm 6 --tessdata-dir /tmp/geo-tessdata -c tessedit_create_tsv=1",
+          "description": "",
+          "expected": "Legible Khmer/English words such as Phnom Penh, Kandal, Ang Snuol, an airport symbol, and a route number."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Legible Khmer/English words such as Phnom Penh, Kandal, Ang Snuol, an airport symbol, and a route number.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Khmer OCR is noisy. Treat the result as a hint and verify every word against the map. Try psm 7 and a thresholded variant.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reverse-image-search",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Run reverse-image pivots",
+      "action": "Use Google Vision WEB_DETECTION or Bing Visual Search when keys are configured; otherwise use Lens/Yandex/TinEye links with a public image URL. Look for the exact billboard, shop, or landmark.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"print('set GOOGLE_VISION_API_KEY or BING_SEARCH_KEY; otherwise use Lens/Yandex/TinEye with a public URL')\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"print('set GOOGLE_VISION_API_KEY or BING_SEARCH_KEY; otherwise use Lens/Yandex/TinEye with a public URL')\"",
+          "description": "",
+          "expected": "Matching pages, a landmark name, or readable sign text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Matching pages, a landmark name, or readable sign text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "A visual match to the same billboard is not an exact coordinate; confirm on satellite.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corridor-scan",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Rank towers near roads near waterways",
+      "action": "Query Overpass around the likely city for power towers, power lines, trunk/primary roads, and canals/rivers/lakes. Compute the distance from each tower to the nearest road and water. Keep towers within ~200 m of a road and ~300 m of water. Filter by voltage: try 230000 first for a large double-circuit lattice tower, then 115000. Inspect the top candidates.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nimport json, urllib.parse, urllib.request\nlat, lon, radius = 11.55, 104.83, 4000\nq = f'[out:json][timeout:60];(node[\"power\"=\"tower\"](around:{radius},{lat},{lon});way[\"power\"=\"line\"](around:{radius},{lat},{lon});way[\"highway\"~\"^(trunk|primary|secondary)$\"](around:{radius},{lat},{lon});way[\"waterway\"~\"^(canal|river|stream|ditch|drain)$\"](around:{radius},{lat},{lon}););out geom tags;'\nreq = urllib.request.Request('https://overpass-api.de/api/interpreter', data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': 'ctf-geo/1.0'})\nprint(len(json.load(urllib.request.urlopen(req, timeout=90)).get('elements', [])))\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport json, urllib.parse, urllib.request\nlat, lon, radius = 11.55, 104.83, 4000\nq = f'[out:json][timeout:60];(node[\"power\"=\"tower\"](around:{radius},{lat},{lon});way[\"power\"=\"line\"](around:{radius},{lat},{lon});way[\"highway\"~\"^(trunk|primary|secondary)$\"](around:{radius},{lat},{lon});way[\"waterway\"~\"^(canal|river|stream|ditch|drain)$\"](around:{radius},{lat},{lon}););out geom tags;'\nreq = urllib.request.Request('https://overpass-api.de/api/interpreter', data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': 'ctf-geo/1.0'})\nprint(len(json.load(urllib.request.urlopen(req, timeout=90)).get('elements', [])))\nPY",
+          "description": "",
+          "expected": "A short list of tower coordinates with road/water distances."
+        }
+      ],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A short list of tower coordinates with road/water distances.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If Overpass is rate-limited, try the kumi/mail.ru mirrors or use the geo_corridor_scan MCP tool.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "satellite-confirm",
+      "order": 5,
+      "phase": "verification",
+      "title": "Confirm the exact spot on satellite",
+      "action": "Fetch a 3x3 Esri World Imagery mosaic around each top candidate. Compare the canal side, road width, pylon position, billboard, and building layout. The coordinate is the camera/billboard spot, not just the tower or store.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nimport io, math, urllib.request\nfrom PIL import Image\nlat, lon, z = 11.XXXX, 104.XXXX, 17\ndef n(lat, lon, z):\n    s=2**z; return ((lon+180)/360*s, (1-math.log(math.tan(math.radians(lat))+1/math.cos(math.radians(lat)))/math.pi)/2*s)\nx,y=n(lat,lon,z); tx,ty=int(x),int(y)\nim=Image.new('RGB',(768,768))\nfor dx in range(-1,2):\n    for dy in range(-1,2):\n        u=f'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{ty+dy}/{tx+dx}'\n        im.paste(Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ctf-geo/1.0'}),timeout=30).read())).convert('RGB'),((dx+1)*256,(dy+1)*256))\nim.save('/tmp/geo-mosaic.png')\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nimport io, math, urllib.request\nfrom PIL import Image\nlat, lon, z = 11.XXXX, 104.XXXX, 17\ndef n(lat, lon, z):\n    s=2**z; return ((lon+180)/360*s, (1-math.log(math.tan(math.radians(lat))+1/math.cos(math.radians(lat)))/math.pi)/2*s)\nx,y=n(lat,lon,z); tx,ty=int(x),int(y)\nim=Image.new('RGB',(768,768))\nfor dx in range(-1,2):\n    for dy in range(-1,2):\n        u=f'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{ty+dy}/{tx+dx}'\n        im.paste(Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ctf-geo/1.0'}),timeout=30).read())).convert('RGB'),((dx+1)*256,(dy+1)*256))\nim.save('/tmp/geo-mosaic.png')\nPY",
+          "description": "",
+          "expected": "A satellite crop whose canal, road, and pylon placement match the photo."
+        }
+      ],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A satellite crop whose canal, road, and pylon placement match the photo.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the imagery is older than the photo, use current Google Maps satellite via a browser screenshot.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "format-flag",
+      "order": 6,
+      "phase": "reporting",
+      "title": "Format the coordinate exactly as requested",
+      "action": "Round latitude and longitude to the required number of decimal places and wrap them in the challenge prefix. Keep the unrounded coordinate in the notes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"lat,lon=11.XXXX,104.XXXX; print(f'{lat:.4f},{lon:.4f}')\"",
+      "commands": [],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "PREFIX{XX.XXXX,XXX.XXXX} (use the recovered value; round as the regex requires).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the flag regex and decimal places before submitting.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "exiftool",
+    "tesseract",
+    "python3",
+    "curl",
+    "Pillow",
+    "requests"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[6].command"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-04T07:42:30.802485+00:00"
+    }
+  ],
+  "created_at": "2026-12-04T07:42:30.802530+00:00",
+  "updated_at": "2026-12-04T08:13:50.029981+00:00"
+}

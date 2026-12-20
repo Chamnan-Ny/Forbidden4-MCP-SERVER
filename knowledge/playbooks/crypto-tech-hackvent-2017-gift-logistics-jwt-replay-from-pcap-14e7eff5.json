@@ -1,0 +1,222 @@
+{
+  "id": "crypto-tech-hackvent-2017-gift-logistics-jwt-replay-from-pcap-14e7eff5",
+  "technique_id": "TECH-7B6FE7B898D07EDE",
+  "name": "Hackvent 2017 — Gift Logistics (JWT replay from pcap)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "Hackvent 2017",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "JWT",
+    "OIDC",
+    "HTTP"
+  ],
+  "description": "A packet capture of the GiftLogistics site contains a bearer JWT. The token's exp claim is far in the future, so the password reset was incomplete: the old token is still accepted by the userinfo endpoint. Replaying the captured token returns the protected profile, including the flag in the sub claim.",
+  "concept": "A packet capture of the GiftLogistics site contains a bearer JWT. The token's exp claim is far in the future, so the password reset was incomplete: the old token is still accepted by the userinfo endpoint. Replaying the captured token returns the protected profile, including the flag in the sub claim.",
+  "objective": "Extract a still-valid JWT from the capture and replay it to the userinfo endpoint.",
+  "prerequisites": [],
+  "indicators": [
+    "JWT",
+    "pcap",
+    "bearer token",
+    "token replay",
+    "expired credential"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "A password change does not revoke already-issued JWTs unless the server checks a revocation list or token version.",
+    "Traffic captures often contain long-lived bearer tokens in query strings."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "shiltemann/CTF-writeups-public",
+    "url": "https://github.com/shiltemann/CTF-writeups-public/blob/df8ae292ab30edd4317e92bf268c28e7eba5632f/website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md",
+    "author": "shiltemann",
+    "license": "see repository",
+    "path": "website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md",
+    "commit": "df8ae292ab30edd4317e92bf268c28e7eba5632f",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "eaed8828e11eb658527c21067f092837dd8f85f2277dcb97e5c1399f8c81d508",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/shiltemann/CTF-writeups-public/blob/df8ae292ab30edd4317e92bf268c28e7eba5632f/website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/shiltemann/CTF-writeups-public/blob/df8ae292ab30edd4317e92bf268c28e7eba5632f/website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md"
+  ],
+  "source_repository": "shiltemann/CTF-writeups-public",
+  "author": "shiltemann",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/shiltemann/CTF-writeups-public/blob/df8ae292ab30edd4317e92bf268c28e7eba5632f/website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md",
+    "updated_at": "2026-11-28T01:57:20.051370+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/shiltemann/CTF-writeups-public/blob/df8ae292ab30edd4317e92bf268c28e7eba5632f/website/writeups/Hackvent_2017/16-dec-12-giftlogistics.md",
+  "when": {
+    "signals": [
+      "JWT",
+      "pcap",
+      "bearer token",
+      "token replay",
+      "expired credential"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "extract-the-token-from-the-capture",
+      "phase": "recon",
+      "title": "Extract the token from the capture",
+      "action": "Open the pcap in Wireshark, follow the HTTP/TCP streams, and locate the Authorization: Bearer header or access_token query parameter.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "tshark -r giftlogistics.pcapng -Y http -T fields -e http.authorization -e http.request.uri",
+      "language": "python",
+      "tool": "",
+      "expected": "A base64url JWT in the request headers or query string.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decode-the-jwt-claims",
+      "phase": "exploitation",
+      "title": "Decode the JWT claims",
+      "action": "Split the token on dots and base64url-decode the header and payload. Check alg, sub (the user), and exp (expiry). A far-future exp means the token was not invalidated by the password change.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, json\npayload = token.split('.')[1]\nclaims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))",
+      "language": "python",
+      "tool": "",
+      "expected": "The token's subject and expiry.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "replay-the-token",
+      "phase": "exploitation",
+      "title": "Replay the token",
+      "action": "Send the captured token to the userinfo endpoint. If the service accepts it, it returns the profile JSON for the token's subject.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "curl -H \"Authorization: Bearer $TOKEN\" https://target/giftlogistics/userinfo",
+      "language": "python",
+      "tool": "",
+      "expected": "A 200 response containing the profile.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "read-the-flag-from-the-profile",
+      "phase": "verification",
+      "title": "Read the flag from the profile",
+      "action": "Inspect the JSON response; the flag is stored in the sub claim or another profile field.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag string.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "extract-the-token-from-the-capture",
+      "phase": "recon",
+      "title": "Extract the token from the capture",
+      "action": "Open the pcap in Wireshark, follow the HTTP/TCP streams, and locate the Authorization: Bearer header or access_token query parameter.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "tshark -r giftlogistics.pcapng -Y http -T fields -e http.authorization -e http.request.uri",
+      "language": "python",
+      "tool": "",
+      "expected": "A base64url JWT in the request headers or query string.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "decode-the-jwt-claims",
+      "phase": "exploitation",
+      "title": "Decode the JWT claims",
+      "action": "Split the token on dots and base64url-decode the header and payload. Check alg, sub (the user), and exp (expiry). A far-future exp means the token was not invalidated by the password change.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, json\npayload = token.split('.')[1]\nclaims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))",
+      "language": "python",
+      "tool": "",
+      "expected": "The token's subject and expiry.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "replay-the-token",
+      "phase": "exploitation",
+      "title": "Replay the token",
+      "action": "Send the captured token to the userinfo endpoint. If the service accepts it, it returns the profile JSON for the token's subject.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "curl -H \"Authorization: Bearer $TOKEN\" https://target/giftlogistics/userinfo",
+      "language": "python",
+      "tool": "",
+      "expected": "A 200 response containing the profile.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "read-the-flag-from-the-profile",
+      "phase": "verification",
+      "title": "Read the flag from the profile",
+      "action": "Inspect the JSON response; the flag is stored in the sub claim or another profile field.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag string.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "Wireshark",
+    "tshark",
+    "curl",
+    "Python"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:57:20.051488+00:00",
+  "updated_at": "2026-11-28T01:57:20.051493+00:00"
+}

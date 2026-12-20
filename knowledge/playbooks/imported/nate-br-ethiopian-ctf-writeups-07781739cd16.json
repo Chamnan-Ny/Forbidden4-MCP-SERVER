@@ -1,0 +1,269 @@
+{
+  "id": "nate-br-ethiopian-ctf-writeups-07781739cd16",
+  "technique_id": "TECH-F43803F27FAC20FC",
+  "name": "XOR Protector — Single Byte XOR",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "EACAS",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "In the shadows of the binary, a clever protector encrypted the flag using a single ancient technique — XOR. The data sits quietly in memory, waiting for the right key. Crack the encryption ritual and reveal the hidden message. Files: medium.zip → medium (ELF 64-bit LSB executable, x86-64, statically linked, not stripped)",
+  "concept": "In the shadows of the binary, a clever protector encrypted the flag using a single ancient technique — XOR. The data sits quietly in memory, waiting for the right key. Crack the encryption ritual and reveal the hidden message. Files: medium.zip → medium (ELF 64-bit LSB executable, x86-64, statically linked, not stripped)",
+  "objective": "Reproduce the documented solution for XOR Protector — Single Byte XOR and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. Initial Recon",
+    "2. Disassemble `decrypt",
+    "3. Find the Encrypted Data",
+    "4. Decrypt"
+  ],
+  "flag_method": {
+    "method": "[REDACTED]*",
+    "location": "Flag",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Single-byte XOR is trivial to spot — a loop that loads a byte, XORs with a constant (xor -0x5(%rbp),%al), and stores it back is unmistakable in disassembly.",
+    "The key is often stored right next to the loop — movb $0x42,-0x5(%rbp) initializes the key (0x42, 'B') immediately before the loop; check the stack frame setup first.",
+    "Encrypted blobs hide in movabs immediates — big constants loaded onto the stack are little-endian byte arrays; reassemble them in order before decrypting.",
+    "XOR self-inverts — the same decrypt routine that scrambles the data unscrambles it; the binary doubles as its own oracle.",
+    "strings won't find the flag — it's not stored as text anywhere; the \"Correct! The flag is %s\" format string is the only hint."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Nate-br/ethiopian-ctf-writeups",
+    "url": "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/XOR%20Protector%20—%20Single%20Byte%20XOR.md",
+    "author": "Nate-br",
+    "license": "MIT",
+    "path": "BunaByte/EACAS/reverse/XOR Protector — Single Byte XOR.md",
+    "commit": "d4d7fb1eb4726f6088db6b8db57db8802e6d1712",
+    "retrieved_at": "2026-11-27T10:21:32.770794+00:00",
+    "content_sha256": "d72e3d9098a8a50039aa45cdd379fe287821fe2e3118fa85de902e115858fab7",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "f0344cf0a04d61bd758199f352f92d01af658e7848a0ab43f55bd6757a3f8d92",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 2,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "bash",
+          "error": "bash: line 2: `medium: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/XOR%20Protector%20—%20Single%20Byte%20XOR.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/XOR%20Protector%20—%20Single%20Byte%20XOR.md"
+  ],
+  "source_repository": "Nate-br/ethiopian-ctf-writeups",
+  "author": "Nate-br",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:21:32.770842+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "XOR Protector — Single Byte XOR",
+      "decompilation",
+      "EACAS"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-initial-recon",
+      "phase": "recon",
+      "title": "1. Initial Recon",
+      "action": "The binary has a decrypt function and prints \"Correct! The flag is %s\" — likely the success path after the right password.",
+      "purpose": "",
+      "precondition": "",
+      "command": "file medium\nmedium: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped\n\nstrings medium | grep -i flag\nCorrect! The flag is %s\n\nnm medium | grep decrypt\n0000000000401905 T decrypt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "2. Disassemble `decrypt`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-disassemble-decrypt",
+      "phase": "exploitation",
+      "title": "2. Disassemble `decrypt`",
+      "action": "The decrypt function iterates over the buffer and XORs each byte with key 0x42.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "0000000000401905 :\n  401905:  endbr64\n  401909:  push   %rbp\n  40190a:  mov    %rsp,%rbp\n  40190d:  mov    %rdi,-0x18(%rbp)    ; buffer pointer\n  401911:  mov    %esi,-0x1c(%rbp)    ; length\n  401914:  movb   $0x42,-0x5(%rbp)    ; XOR KEY = 0x42 ('B')\n  401918:  movl   $0x0,-0x4(%rbp)     ; i = 0\n  40191f:  jmp    401947\n  401921:  mov    -0x4(%rbp),%eax     ; i\n  401924:  movslq %eax,%rdx\n  401927:  mov    -0x18(%rbp),%rax    ; buffer\n  40192b:  add    %rdx,%rax           ; &buffer[i]\n  40192e:  movzbl (%rax),%eax         ; load byte\n  401931:  mov    -0x4(%rbp),%edx     ; i\n  401934:  movslq %edx,%rcx\n  401937:  mov    -0x18(%rbp),%rdx    ; buffer\n  40193b:  add    %rcx,%rdx           ; &buffer[i]\n  40193e:  xor    -0x5(%rbp),%al      ; XOR with 0x42\n  401941:  mov    %al,(%rdx)          ; store back\n  401943:  addl   $0x1,-0x4(%rbp)     ; i++\n  401947:  mov    -0x4(%rbp),%eax     ; i < len\n  40194a:  cmp    -0x1c(%rbp),%eax\n  40194d:  jl     401921\n  40194f:  nop\n  401950:  nop\n  401951:  pop    %rbp\n  401952:  ret",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Find the Encrypted Data",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-find-the-encrypted-data",
+      "phase": "analysis",
+      "title": "3. Find the Encrypted Data",
+      "action": "In main, the encrypted data is loaded as immediate values onto the stack: Extracted bytes (little-endian):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "401971:  movabs $0x723a391103010307,%rax     ; bytes 0-7\n  40197b:  movabs $0x2f73311d31731d30,%rdx     ; bytes 8-15\n  401993:  movabs $0x3f712e322f7331,%rax       ; bytes 13-20 (+null)",
+      "language": "asm",
+      "tool": "",
+      "expected": "07 03 01 03 11 39 3a 72  30 1d 73 31 1d 31 73 2f\n32 2e 71 3f",
+      "next_step": "4. Decrypt",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-decrypt",
+      "phase": "exploitation",
+      "title": "4. Decrypt",
+      "action": "XOR each byte with 0x42:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "data = bytes([0x07, 0x03, 0x01, 0x03, 0x11, 0x39, 0x3a, 0x72,\n              0x30, 0x1d, 0x73, 0x31, 0x1d, 0x31, 0x73, 0x2f,\n              0x32, 0x2e, 0x71, 0x3f])\nflag = bytes(b ^ 0x42 for b in data)\nprint(flag.decode())  # [REDACTED]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "[REDACTED]*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-initial-recon",
+      "phase": "recon",
+      "title": "1. Initial Recon",
+      "action": "The binary has a decrypt function and prints \"Correct! The flag is %s\" — likely the success path after the right password.",
+      "purpose": "",
+      "precondition": "",
+      "command": "file medium\nmedium: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped\n\nstrings medium | grep -i flag\nCorrect! The flag is %s\n\nnm medium | grep decrypt\n0000000000401905 T decrypt",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "2. Disassemble `decrypt`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-disassemble-decrypt",
+      "phase": "exploitation",
+      "title": "2. Disassemble `decrypt`",
+      "action": "The decrypt function iterates over the buffer and XORs each byte with key 0x42.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "0000000000401905 :\n  401905:  endbr64\n  401909:  push   %rbp\n  40190a:  mov    %rsp,%rbp\n  40190d:  mov    %rdi,-0x18(%rbp)    ; buffer pointer\n  401911:  mov    %esi,-0x1c(%rbp)    ; length\n  401914:  movb   $0x42,-0x5(%rbp)    ; XOR KEY = 0x42 ('B')\n  401918:  movl   $0x0,-0x4(%rbp)     ; i = 0\n  40191f:  jmp    401947\n  401921:  mov    -0x4(%rbp),%eax     ; i\n  401924:  movslq %eax,%rdx\n  401927:  mov    -0x18(%rbp),%rax    ; buffer\n  40192b:  add    %rdx,%rax           ; &buffer[i]\n  40192e:  movzbl (%rax),%eax         ; load byte\n  401931:  mov    -0x4(%rbp),%edx     ; i\n  401934:  movslq %edx,%rcx\n  401937:  mov    -0x18(%rbp),%rdx    ; buffer\n  40193b:  add    %rcx,%rdx           ; &buffer[i]\n  40193e:  xor    -0x5(%rbp),%al      ; XOR with 0x42\n  401941:  mov    %al,(%rdx)          ; store back\n  401943:  addl   $0x1,-0x4(%rbp)     ; i++\n  401947:  mov    -0x4(%rbp),%eax     ; i < len\n  40194a:  cmp    -0x1c(%rbp),%eax\n  40194d:  jl     401921\n  40194f:  nop\n  401950:  nop\n  401951:  pop    %rbp\n  401952:  ret",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Find the Encrypted Data",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-find-the-encrypted-data",
+      "phase": "analysis",
+      "title": "3. Find the Encrypted Data",
+      "action": "In main, the encrypted data is loaded as immediate values onto the stack: Extracted bytes (little-endian):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "401971:  movabs $0x723a391103010307,%rax     ; bytes 0-7\n  40197b:  movabs $0x2f73311d31731d30,%rdx     ; bytes 8-15\n  401993:  movabs $0x3f712e322f7331,%rax       ; bytes 13-20 (+null)",
+      "language": "asm",
+      "tool": "",
+      "expected": "07 03 01 03 11 39 3a 72  30 1d 73 31 1d 31 73 2f\n32 2e 71 3f",
+      "next_step": "4. Decrypt",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-decrypt",
+      "phase": "exploitation",
+      "title": "4. Decrypt",
+      "action": "XOR each byte with 0x42:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "data = bytes([0x07, 0x03, 0x01, 0x03, 0x11, 0x39, 0x3a, 0x72,\n              0x30, 0x1d, 0x73, 0x31, 0x1d, 0x31, 0x73, 0x2f,\n              0x32, 0x2e, 0x71, 0x3f])\nflag = bytes(b ^ 0x42 for b in data)\nprint(flag.decode())  # [REDACTED]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "[REDACTED]*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:21:33.995211+00:00",
+  "updated_at": "2026-11-27T10:21:33.995226+00:00"
+}

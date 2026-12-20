@@ -1,0 +1,157 @@
+{
+  "id": "dazbot13-boopt-hackerlab-benin-2026-wu-a480847dcf52",
+  "technique_id": "TECH-A16B3D2318306221",
+  "name": "The Fall of JANUS : Q5 · No Witnesses (100 pts)",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Hackerlab Benin 2026 Wu",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "L'USN Journal ($Extend\\$J) garde l'historique des modifications sur chaque fichier. Flag : <REDACTED_FLAG>",
+  "concept": "L'USN Journal ($Extend\\$J) garde l'historique des modifications sur chaque fichier. Flag : <REDACTED_FLAG>",
+  "objective": "Reproduce the documented solution for The Fall of JANUS : Q5 · No Witnesses (100 pts) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Parse USN",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "Timezone : convention UTC pour ce chall (aligné avec Q4).",
+    "location": "Flag",
+    "format": "HLB2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+    "url": "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/05-no-witnesses.md",
+    "author": "DazBot13-boopt",
+    "license": "not stated",
+    "path": "janus/05-no-witnesses.md",
+    "commit": "facce28709e521f4750037cadaaef9d6356eb723",
+    "retrieved_at": "2026-11-27T13:03:35.306257+00:00",
+    "content_sha256": "d3c6e071a9e754b7c065950475632432cb47068f9e95c18a181671e1a5453709",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "ccb2a339101696d4cd71db1ae84e2134cb5c1fc77529696778e70ea013456eeb",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/05-no-witnesses.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/05-no-witnesses.md"
+  ],
+  "source_repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+  "author": "DazBot13-boopt",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:03:35.306286+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "The Fall of JANUS : Q5 · No Witnesses (100 pts)",
+      "encoding",
+      "Hackerlab Benin 2026 Wu"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "parse-usn",
+      "phase": "analysis",
+      "title": "Parse USN",
+      "action": "Sortie : La première suppression (18:28:59) est la trace de l'attaquant qui nettoie avant que le ransomware n'arrive 30 min plus tard. Arrondi à la minute supérieure (seconds > 30) → 18:29.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re, struct\nfrom datetime import datetime, timezone\n\nd = open(\"$J\",\"rb\").read()\npat = b\"v\\x00e\\x00r\\x00d\\x00i\\x00c\\x00t\\x00s\\x00_\\x00d\\x00u\\x00m\\x00p\"\n\ndef ft(x):\n    return datetime.fromtimestamp(x/1e7 - 11644473600, tz=timezone.utc)\n\nfor m in re.finditer(re.escape(pat), d):\n    pos = m.start()\n    for back in range(16, 512, 4):\n        s = pos - back\n        if s < 0: break\n        rl = struct.unpack(\"<I\", d[s:s+4])[0]\n        if 60 <= rl <= 1024 and struct.unpack(\"<H\", d[s+4:s+6])[0] in (2,3):\n            fnlen = struct.unpack(\"<H\", d[s+56:s+58])[0]\n            fnoff = struct.unpack(\"<H\", d[s+58:s+60])[0]\n            fname = d[s+fnoff:s+fnoff+fnlen].decode(\"utf-16-le\",\"replace\")\n            if \"verdicts_dump.sql\" in fname and fname.endswith(\".sql\"):\n                ts = struct.unpack(\"<Q\", d[s+32:s+40])[0]\n                reason = struct.unpack(\"<I\", d[s+40:s+44])[0]\n                if reason & 0x200:     # FILE_DELETE\n                    print(ft(ts), hex(reason), fname)\n            break",
+      "language": "python",
+      "tool": "",
+      "expected": "2026-11-08 18:28:59.834606 UTC   FILE_DELETE|CLOSE   verdicts_dump.sql\n2026-11-08 18:59:35.599018 UTC   FILE_DELETE|CLOSE   verdicts_dump.sql   # ransomware",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Timezone : convention UTC pour ce chall (aligné avec Q4).\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "parse-usn",
+      "phase": "analysis",
+      "title": "Parse USN",
+      "action": "Sortie : La première suppression (18:28:59) est la trace de l'attaquant qui nettoie avant que le ransomware n'arrive 30 min plus tard. Arrondi à la minute supérieure (seconds > 30) → 18:29.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re, struct\nfrom datetime import datetime, timezone\n\nd = open(\"$J\",\"rb\").read()\npat = b\"v\\x00e\\x00r\\x00d\\x00i\\x00c\\x00t\\x00s\\x00_\\x00d\\x00u\\x00m\\x00p\"\n\ndef ft(x):\n    return datetime.fromtimestamp(x/1e7 - 11644473600, tz=timezone.utc)\n\nfor m in re.finditer(re.escape(pat), d):\n    pos = m.start()\n    for back in range(16, 512, 4):\n        s = pos - back\n        if s < 0: break\n        rl = struct.unpack(\"<I\", d[s:s+4])[0]\n        if 60 <= rl <= 1024 and struct.unpack(\"<H\", d[s+4:s+6])[0] in (2,3):\n            fnlen = struct.unpack(\"<H\", d[s+56:s+58])[0]\n            fnoff = struct.unpack(\"<H\", d[s+58:s+60])[0]\n            fname = d[s+fnoff:s+fnoff+fnlen].decode(\"utf-16-le\",\"replace\")\n            if \"verdicts_dump.sql\" in fname and fname.endswith(\".sql\"):\n                ts = struct.unpack(\"<Q\", d[s+32:s+40])[0]\n                reason = struct.unpack(\"<I\", d[s+40:s+44])[0]\n                if reason & 0x200:     # FILE_DELETE\n                    print(ft(ts), hex(reason), fname)\n            break",
+      "language": "python",
+      "tool": "",
+      "expected": "2026-11-08 18:28:59.834606 UTC   FILE_DELETE|CLOSE   verdicts_dump.sql\n2026-11-08 18:59:35.599018 UTC   FILE_DELETE|CLOSE   verdicts_dump.sql   # ransomware",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Timezone : convention UTC pour ce chall (aligné avec Q4).\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:03:36.864757+00:00",
+  "updated_at": "2026-11-27T13:03:36.864773+00:00"
+}

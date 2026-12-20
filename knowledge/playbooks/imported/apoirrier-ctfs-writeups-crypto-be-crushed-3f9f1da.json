@@ -1,0 +1,228 @@
+{
+  "id": "apoirrier-ctfs-writeups-crypto-be-crushed-3f9f1da",
+  "technique_id": "TECH-F6AF7E586714DC68",
+  "name": "Crypto Be Crushed",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "DGHack 2021",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "We get the ciphertext encrypted with AES-CBC of a flag sent by Alice for the tenth challenge and need to find the flag. To help us, we get access to an encryption oracle that gives us the IV that will be used for encryption, then encrypts our message. Let's recall how AES encryption works. Given a message m, pad it by adding between 1 and 16 bytes so it is a multiple of 16 bytes, and split it as blocks pad(m) = m[1] | ... | m[n]. Then choose a random 16-bytes Initialisation Vector c[0] = m[0] and compute the ciphertext blocks for i > 0: which is summarized on this picture: The vulnerability is that IVs used for encryption are predictable. Thus we can get an oracle that tells us if some guess m[i] is the plaintext corresponding to ciphertext block c[i]. Indeed, to do that given a predictable next IV IV, we give P ^ IV ^ c[i-1] to encrypt. This gives back to us the ciphertext IV || AES(IV",
+  "concept": "Reproduce the documented solution for Crypto Be Crushed and recover the flag.",
+  "objective": "Reproduce the documented solution for Crypto Be Crushed and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Description of the vulnerability",
+    "Solution",
+    "Solution (command 2)",
+    "Solution (command 3)"
+  ],
+  "flag_method": {
+    "method": "The write-up states: the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice)",
+    "location": "solution text",
+    "format": "DGA{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/CBC.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "DGHack2021/Crypto/CBC.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:55.968523+00:00",
+    "content_sha256": "1fb037920af9d03eeb3328d14247794fe1cf4e830e956fcd112074a4a81c289e",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "c0075325b77b528f2392d750ca08c2ec941cd512ade93aab18a6585d17981080",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/CBC.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/CBC.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:55.968635+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Crypto Be Crushed",
+      "aes",
+      "DGHack 2021"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "description-of-the-vulnerability",
+      "phase": "analysis",
+      "title": "Description of the vulnerability",
+      "action": "We get the ciphertext encrypted with AES-CBC of a flag sent by Alice for the tenth challenge and need to find the flag. To help us, we get access to an encryption oracle that gives us the IV that will be used for encryption, then encrypts our message. Let's recall how AES encryption works. Given a message m, pad it by adding between 1 and 16 bytes so it is a multiple of 16 bytes, and split it as blocks pad(m) = m[1] | ... | m[n]. Then choose a random 16-bytes Initialisation Vector c[0] = m[0] an\n\nDocumented artifact:\nc[i] = AES(c[i-1] ^ m[i])",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us the IV that will be used for encryption, then encrypts our message.",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nfrom Crypto.Util.strxor import strxor\n\nCTXT = bytes.fromhex(\"61499b3f31cee611a72eaf3cbfcf7d1cebb228a44db94e7b0504c145fcf00e57d2e0b9e24c7259bbeebccd03c100a645f418f2f58cc073cc71f214eb64a3b20ddfb406f6ebbd6781119efe13116af3abfe52609961727213ea69b8f8f1e4298ed3a42bc9ae4b8f1785184153ee3e113a8c9d55ddec48c85c53d5aa4a4089e47c3026a0bdb4d5d2659e57c31a76cca407ea0a92430d8540b8ef677405e8c4b193\")\nN_BLOCKS = len(CTXT) // 16\n\ndef receive_iv():\n    sh.recvuntil(b\"IV for encryption (hex):\\n\")\n    iv = bytes.fromhex(sh.recvline().decode())\n    return iv\n\ndef oracle_encrypt(data):\n    sh.recvuntil(b\"Enter message (as a hex bytes string):\\n\")\n    sh.sendline(data.hex())\n    sh.recvuntil(b\"Ciphertext (hex):\")\n    ctxt = sh.recvline().decode()\n    return bytes.fromhex(ctxt)\n\ndef find_padding():\n    end_string = b'\"user\":\"Alice\",\"cid\":10}'\n    last_block = CTXT[16*(N_BLOCKS-1):]\n    previous_block = CTXT[16*(N_BLOCKS-2):16*(N_BLOCKS-1)]\n    print(last_block)\n    \n    for i in range(1, 17):\n        candidate_ptxt = end_string + bytes([i] * i)\n        candidate_ptxt = candidate_ptxt[len(candidate_ptxt)-16:]\n        current_iv = receive_iv()\n        block_to_send = strxor(current_iv, strxor(previous_block, candidate_ptxt))\n        candidate_ctxt = oracle_encrypt(block_to_send)[16:32]\n        if candidate_ctxt == last_block:\n            print(\"Found\", i)\n            return i",
+      "language": "python",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho\n\nDocumented artifact:\n| :\"DG'hAck-{{b516 | 13f7}}\",\"user\":\" | Alice\",\"cid\":10} | padding",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution (command 3)",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import itertools\nalphabet = \"0123456789abcdef\"\nC5 = CTXT[16*5:16*6]\nC6 = CTXT[16*6:16*7]\n\ndef test(PTXT):\n    current_iv = receive_iv()\n    block_to_send = strxor(current_iv, strxor(C5, PTXT))\n    candidate_ctxt = oracle_encrypt(block_to_send)[16:32]\n    return candidate_ctxt == C6\n\nfor v in itertools.product(alphabet, repeat=4):\n    plaintext = ':\"DG' + \"'\" + 'hAck-{{' + '{}{}{}{}'.format(v[0], v[1], v[2], v[3])\n    print(plaintext[12:])\n    if test(plaintext.encode()):\n        print(\"FOUND!!!\")\n        print(plaintext)\n        break",
+      "language": "python",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "description-of-the-vulnerability",
+      "phase": "analysis",
+      "title": "Description of the vulnerability",
+      "action": "We get the ciphertext encrypted with AES-CBC of a flag sent by Alice for the tenth challenge and need to find the flag. To help us, we get access to an encryption oracle that gives us the IV that will be used for encryption, then encrypts our message. Let's recall how AES encryption works. Given a message m, pad it by adding between 1 and 16 bytes so it is a multiple of 16 bytes, and split it as blocks pad(m) = m[1] | ... | m[n]. Then choose a random 16-bytes Initialisation Vector c[0] = m[0] an\n\nDocumented artifact:\nc[i] = AES(c[i-1] ^ m[i])",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us the IV that will be used for encryption, then encrypts our message.",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nfrom Crypto.Util.strxor import strxor\n\nCTXT = bytes.fromhex(\"61499b3f31cee611a72eaf3cbfcf7d1cebb228a44db94e7b0504c145fcf00e57d2e0b9e24c7259bbeebccd03c100a645f418f2f58cc073cc71f214eb64a3b20ddfb406f6ebbd6781119efe13116af3abfe52609961727213ea69b8f8f1e4298ed3a42bc9ae4b8f1785184153ee3e113a8c9d55ddec48c85c53d5aa4a4089e47c3026a0bdb4d5d2659e57c31a76cca407ea0a92430d8540b8ef677405e8c4b193\")\nN_BLOCKS = len(CTXT) // 16\n\ndef receive_iv():\n    sh.recvuntil(b\"IV for encryption (hex):\\n\")\n    iv = bytes.fromhex(sh.recvline().decode())\n    return iv\n\ndef oracle_encrypt(data):\n    sh.recvuntil(b\"Enter message (as a hex bytes string):\\n\")\n    sh.sendline(data.hex())\n    sh.recvuntil(b\"Ciphertext (hex):\")\n    ctxt = sh.recvline().decode()\n    return bytes.fromhex(ctxt)\n\ndef find_padding():\n    end_string = b'\"user\":\"Alice\",\"cid\":10}'\n    last_block = CTXT[16*(N_BLOCKS-1):]\n    previous_block = CTXT[16*(N_BLOCKS-2):16*(N_BLOCKS-1)]\n    print(last_block)\n    \n    for i in range(1, 17):\n        candidate_ptxt = end_string + bytes([i] * i)\n        candidate_ptxt = candidate_ptxt[len(candidate_ptxt)-16:]\n        current_iv = receive_iv()\n        block_to_send = strxor(current_iv, strxor(previous_block, candidate_ptxt))\n        candidate_ctxt = oracle_encrypt(block_to_send)[16:32]\n        if candidate_ctxt == last_block:\n            print(\"Found\", i)\n            return i",
+      "language": "python",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho\n\nDocumented artifact:\n| :\"DG'hAck-{{b516 | 13f7}}\",\"user\":\" | Alice\",\"cid\":10} | padding",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution (command 3)",
+      "action": "For our purpose, we can first try out all 16 possible paddings. To do so, we know the end of the string given the format: \", \"user\":\"Alice\",\"cid\":10}. Then we add our candidate padding, take out the last 16 characters to form a block and test the padding. We find a padding of 16. This gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice). Here is for example ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import itertools\nalphabet = \"0123456789abcdef\"\nC5 = CTXT[16*5:16*6]\nC6 = CTXT[16*6:16*7]\n\ndef test(PTXT):\n    current_iv = receive_iv()\n    block_to_send = strxor(current_iv, strxor(C5, PTXT))\n    candidate_ctxt = oracle_encrypt(block_to_send)[16:32]\n    return candidate_ctxt == C6\n\nfor v in itertools.product(alphabet, repeat=4):\n    plaintext = ':\"DG' + \"'\" + 'hAck-{{' + '{}{}{}{}'.format(v[0], v[1], v[2], v[3])\n    print(plaintext[12:])\n    if test(plaintext.encode()):\n        print(\"FOUND!!!\")\n        print(plaintext)\n        break",
+      "language": "python",
+      "tool": "",
+      "expected": "gives us the block format, with | separating the blocks: That's why the flag is in a strange format, so we only have 4 characters at the same time to brute force (and we need to do it twice).",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:55.975310+00:00",
+  "updated_at": "2026-11-25T16:19:41.239039+00:00"
+}

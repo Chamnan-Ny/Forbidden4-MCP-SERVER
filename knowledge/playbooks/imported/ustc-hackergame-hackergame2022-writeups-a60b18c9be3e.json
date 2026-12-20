@@ -1,0 +1,158 @@
+{
+  "id": "ustc-hackergame-hackergame2022-writeups-a60b18c9be3e",
+  "technique_id": "TECH-6B86AFA84784C05D",
+  "name": "链上记忆大师",
+  "category": "misc",
+  "schema_category": "misc",
+  "subcategory": "blockchain",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    ".NET"
+  ],
+  "description": "第二题简单了解一下 revert 的功能，就会发现到用掉的 Gas 不会被退还，然后 Solidity 提供了个 gasleft() 函数获取剩余 Gas。而代码执行的指令数量是会影响 Gas usage 的，所以明显就是用剩余 Gas 做侧信道。 这里主要挑战是怎么试出来 Gas usage 数据来拟合。我花时间本地搭建了个测试链（教程1，教程2)。中间一度卡在 miner 运行失败，没有币就没法部署智能合约。后来注意到 genesis.json 里设置了 \"alloc\" 可以直接创建链时给账户充币（其实题目给的 genesis.json 里就有）。 智能合约在自己测试链上跑起来后，就可以 print 大法得到 gasleft() 数据了。我用一个执行 n 次的循环控制 Gas usage，然后拟合 n 和 gasleft() 的关系。会发现两者关系是线性的，很方便。最终代码如下：",
+  "concept": "第二题简单了解一下 revert 的功能，就会发现到用掉的 Gas 不会被退还，然后 Solidity 提供了个 gasleft() 函数获取剩余 Gas。而代码执行的指令数量是会影响 Gas usage 的，所以明显就是用剩余 Gas 做侧信道。 这里主要挑战是怎么试出来 Gas usage 数据来拟合。我花时间本地搭建了个测试链（教程1，教程2)。中间一度卡在 miner 运行失败，没有币就没法部署智能合约。后来注意到 genesis.json 里设置了 \"alloc\" 可以直接创建链时给账户充币（其实题目给的 genesis.json 里就有）。 智能合约在自己测试链上跑起来后，就可以 print 大法得到 gasleft() 数据了。我用一个执行 n 次的循环控制 Gas usage，然后拟合 n 和 gasleft() 的关系。会发现两者关系是线性的，很方便。最终代码如下：",
+  "objective": "Reproduce the documented solution for 链上记忆大师 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "记忆练习",
+    "牛刀小试"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "USTC-Hackergame/hackergame2022-writeups",
+    "url": "https://github.com/USTC-Hackergame/hackergame2022-writeups/blob/8dd02cd4a1e1208d9e6e2c2c84953ef85845af07/players/cvhc/链上记忆大师.md",
+    "author": "USTC-Hackergame",
+    "license": "custom/see LICENSE",
+    "path": "players/cvhc/链上记忆大师.md",
+    "commit": "8dd02cd4a1e1208d9e6e2c2c84953ef85845af07",
+    "retrieved_at": "2026-11-26T15:33:59.466646+00:00",
+    "content_sha256": "c1bb83bf6af6e6def22aa19c668588b79a5b17bd940f94ca079714c652fda18f",
+    "usage_note": "Derived methodology; source repository license: custom/see LICENSE.",
+    "playbook_sha256": "790069cf424fc3e52838cd9a003a89c9d667b98bcfe97a63f2356d0636c1cd15",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/USTC-Hackergame/hackergame2022-writeups/blob/8dd02cd4a1e1208d9e6e2c2c84953ef85845af07/players/cvhc/链上记忆大师.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/USTC-Hackergame/hackergame2022-writeups/blob/8dd02cd4a1e1208d9e6e2c2c84953ef85845af07/players/cvhc/链上记忆大师.md"
+  ],
+  "source_repository": "USTC-Hackergame/hackergame2022-writeups",
+  "author": "USTC-Hackergame",
+  "license": "custom/see LICENSE",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:33:59.466679+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "链上记忆大师",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "记忆练习",
+      "action": "第一题显然送分，但做出来的人居然比“Flag 自动机”这种逆向题还少：\n\nDocumented artifact:\npragma solidity =0.8.17;\n\ninterface MemoryMaster {\n    function memorize(uint256 n) external;\n    function recall() external view returns (uint256);\n}\n\ncontract Test is MemoryMaster {\n    uint256 value;\n\n    function memorize(uint256 n) external {\n        value = n;\n    }\n\n    function recall() external view returns(uint256){\n        return value;\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "",
+      "next_step": "牛刀小试",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "牛刀小试",
+      "action": "第二题简单了解一下 revert 的功能，就会发现到用掉的 Gas 不会被退还，然后 Solidity 提供了个 gasleft() 函数获取剩余 Gas。而代码执行的指令数量是会影响 Gas usage 的，所以明显就是用剩余 Gas 做侧信道。 这里主要挑战是怎么试出来 Gas usage 数据来拟合。我花时间本地搭建了个测试链（教程1，教程2)。中间一度卡在 miner 运行失败，没有币就没法部署智能合约。后来注意到 genesis.json 里设置了 \"alloc\" 可以直接创建链时给账户充币（其实题目给的 genesis.json 里就有）。 智能合约在自己测试链上跑起来后，就可以 print 大法得到 gasleft() 数据了。我用一个执行 n 次的循环控制 Gas usage，然后拟合 n 和 gasleft() 的关系。会发现两者关系是线性的，很方便。最终代码如下：\n\nDocumented artifact:\npragma solidity =0.8.17;\n\ninterface MemoryMaster {\n    function memorize(uint16 n) external;\n    function recall() external view returns (uint16);\n}\n\ncontract Test is MemoryMaster {\n    uint16 value = 0;\n\n    function memorize(uint16 n) external {\n        while (n > 0) {\n            n--;\n        }\n    }\n\n    function recall() external view returns(uint16 res){\n        // Solidity 不支持浮点运算，要用整数运算模拟\n        return uint16((49170043 - gasleft()) * 10000 / 1850631) + 104;\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "记忆练习",
+      "action": "第一题显然送分，但做出来的人居然比“Flag 自动机”这种逆向题还少：\n\nDocumented artifact:\npragma solidity =0.8.17;\n\ninterface MemoryMaster {\n    function memorize(uint256 n) external;\n    function recall() external view returns (uint256);\n}\n\ncontract Test is MemoryMaster {\n    uint256 value;\n\n    function memorize(uint256 n) external {\n        value = n;\n    }\n\n    function recall() external view returns(uint256){\n        return value;\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "",
+      "next_step": "牛刀小试",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "牛刀小试",
+      "action": "第二题简单了解一下 revert 的功能，就会发现到用掉的 Gas 不会被退还，然后 Solidity 提供了个 gasleft() 函数获取剩余 Gas。而代码执行的指令数量是会影响 Gas usage 的，所以明显就是用剩余 Gas 做侧信道。 这里主要挑战是怎么试出来 Gas usage 数据来拟合。我花时间本地搭建了个测试链（教程1，教程2)。中间一度卡在 miner 运行失败，没有币就没法部署智能合约。后来注意到 genesis.json 里设置了 \"alloc\" 可以直接创建链时给账户充币（其实题目给的 genesis.json 里就有）。 智能合约在自己测试链上跑起来后，就可以 print 大法得到 gasleft() 数据了。我用一个执行 n 次的循环控制 Gas usage，然后拟合 n 和 gasleft() 的关系。会发现两者关系是线性的，很方便。最终代码如下：\n\nDocumented artifact:\npragma solidity =0.8.17;\n\ninterface MemoryMaster {\n    function memorize(uint16 n) external;\n    function recall() external view returns (uint16);\n}\n\ncontract Test is MemoryMaster {\n    uint16 value = 0;\n\n    function memorize(uint16 n) external {\n        while (n > 0) {\n            n--;\n        }\n    }\n\n    function recall() external view returns(uint16 res){\n        // Solidity 不支持浮点运算，要用整数运算模拟\n        return uint16((49170043 - gasleft()) * 10000 / 1850631) + 104;\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:34:00.271150+00:00",
+  "updated_at": "2026-11-29T12:11:22+00:00"
+}

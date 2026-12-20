@@ -1,0 +1,226 @@
+{
+  "id": "hax1ng-sunshinectf-2026-7a6a3d2d81b8",
+  "technique_id": "TECH-2D5636CA63F8ACA2",
+  "name": "my eyes burn",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "anon hasn't been outside in years, so he put the sun in his keyboard. find the flag he types to bring it out. The only attachment is boardwriter.klc.",
+  "concept": "Reproduce the documented solution for my eyes burn and recover the flag.",
+  "objective": "Reproduce the documented solution for my eyes burn and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial analysis",
+    "Solving process",
+    "Solving process (command 2)",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "Typing and then  on this layout really does end by emitting a ☀ — \"bringing out the sun.\"",
+    "location": "Flag",
+    "format": "sun{...}"
+  },
+  "lessons_learned": [
+    "Know your file formats. .klc → MSKLC keyboard layout, UTF-16LE text. Recognising",
+    "Dead keys chain. A layout full of single-entry dead-key tables is a state machine, and",
+    "Read the flavour text literally — \"put the sun in his keyboard\" and \"bring it out\""
+  ],
+  "source": {
+    "repository": "hax1ng/SunshineCTF-2026",
+    "url": "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/forensics/my-eyes-burn/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "forensics/my-eyes-burn/README.md",
+    "commit": "f0ff67fee71c2224b2bd50ceef0e3c3a62e20620",
+    "retrieved_at": "2026-11-25T15:07:31.874217+00:00",
+    "content_sha256": "5138d974fa6a3a9886f07f47bea7073738551d9814daa689ff7c90f7c0a0624a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9742440b26be4b8b9036eb290746a6aceb780bbda22c07ea94765d8224513953",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/forensics/my-eyes-burn/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/SunshineCTF-2026/blob/f0ff67fee71c2224b2bd50ceef0e3c3a62e20620/forensics/my-eyes-burn/README.md"
+  ],
+  "source_repository": "hax1ng/SunshineCTF-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:31.874309+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "my eyes burn",
+      "general",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "file isn't much help on a .klc, but the extension is the giveaway: it's a Microsoft Keyboard Layout Creator (MSKLC) source file. These are UTF-16LE text, so the first move is just to read it: The LAYOUT section is an ordinary US keyboard with one odd entry: That trailing @ marks the backtick key ( , U+0060) as a dead key — a key that doesn't emit a character on its own but modifies the next key you press (think of typing an accent before a vowel). Below the layout are 17 DEADKEY tables. Each one",
+      "purpose": "",
+      "precondition": "",
+      "command": "iconv -f utf-16 -t utf-8 boardwriter.klc | less",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "29\tOEM_3\t0\t0060@",
+      "next_step": "Solving process",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-process",
+      "phase": "analysis",
+      "title": "Solving process",
+      "action": "Rather than trace 17 tables by hand, solve.py parses every DEADKEY block into a state -> (input_char, next_state) dictionary and walks it starting from 0060 (the backtick), collecting each input character until a mapping produces a real character instead of another dead key: Running it walks the whole chain — all 17 tables are consumed, with no branches or decoys:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re\nt = open('boardwriter.klc', 'rb').read().decode('utf-16')\ndk = {}\nfor m in re.finditer(r'DEADKEY\\t(\\w+)\\r?\\n(\\w+)\\t(\\w+@?)', t):\n    dk[m.group(1)] = (m.group(2), m.group(3))\n\nstate, out = '0060', ''\nwhile state in dk:\n    k, r = dk[state]\n    out += chr(int(k, 16))\n    if not r.endswith('@'):          # reached a terminal character\n        print('final char:', chr(int(r, 16)))\n        break\n    state = r[:-1]                   # strip the '@' to get the next state\nprint(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-process-command-2",
+      "phase": "analysis",
+      "title": "Solving process (command 2)",
+      "action": "Rather than trace 17 tables by hand, solve.py parses every DEADKEY block into a state -> (input_char, next_state) dictionary and walks it starting from 0060 (the backtick), collecting each input character until a mapping produces a real character instead of another dead key: Running it walks the whole chain — all 17 tables are consumed, with no branches or decoys:\n\nDocumented artifact:\ndead 0060 + 's' -> 02d0@\ndead 02d0 + 'u' -> 02ed@\n...\ndead 02e1 + 'n' -> 02b0@\ndead 02b0 + '}' -> 2600\nfinal char: ☀",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Typing and then  on this layout really does end by emitting a ☀ — \"bringing out the sun.\"\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "file isn't much help on a .klc, but the extension is the giveaway: it's a Microsoft Keyboard Layout Creator (MSKLC) source file. These are UTF-16LE text, so the first move is just to read it: The LAYOUT section is an ordinary US keyboard with one odd entry: That trailing @ marks the backtick key ( , U+0060) as a dead key — a key that doesn't emit a character on its own but modifies the next key you press (think of typing an accent before a vowel). Below the layout are 17 DEADKEY tables. Each one",
+      "purpose": "",
+      "precondition": "",
+      "command": "iconv -f utf-16 -t utf-8 boardwriter.klc | less",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "29\tOEM_3\t0\t0060@",
+      "next_step": "Solving process",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-process",
+      "phase": "analysis",
+      "title": "Solving process",
+      "action": "Rather than trace 17 tables by hand, solve.py parses every DEADKEY block into a state -> (input_char, next_state) dictionary and walks it starting from 0060 (the backtick), collecting each input character until a mapping produces a real character instead of another dead key: Running it walks the whole chain — all 17 tables are consumed, with no branches or decoys:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re\nt = open('boardwriter.klc', 'rb').read().decode('utf-16')\ndk = {}\nfor m in re.finditer(r'DEADKEY\\t(\\w+)\\r?\\n(\\w+)\\t(\\w+@?)', t):\n    dk[m.group(1)] = (m.group(2), m.group(3))\n\nstate, out = '0060', ''\nwhile state in dk:\n    k, r = dk[state]\n    out += chr(int(k, 16))\n    if not r.endswith('@'):          # reached a terminal character\n        print('final char:', chr(int(r, 16)))\n        break\n    state = r[:-1]                   # strip the '@' to get the next state\nprint(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-process-command-2",
+      "phase": "analysis",
+      "title": "Solving process (command 2)",
+      "action": "Rather than trace 17 tables by hand, solve.py parses every DEADKEY block into a state -> (input_char, next_state) dictionary and walks it starting from 0060 (the backtick), collecting each input character until a mapping produces a real character instead of another dead key: Running it walks the whole chain — all 17 tables are consumed, with no branches or decoys:\n\nDocumented artifact:\ndead 0060 + 's' -> 02d0@\ndead 02d0 + 'u' -> 02ed@\n...\ndead 02e1 + 'n' -> 02b0@\ndead 02b0 + '}' -> 2600\nfinal char: ☀",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Typing and then  on this layout really does end by emitting a ☀ — \"bringing out the sun.\"\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:31.947443+00:00",
+  "updated_at": "2026-11-25T16:19:43.740730+00:00"
+}

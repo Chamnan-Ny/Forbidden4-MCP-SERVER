@@ -1,0 +1,197 @@
+{
+  "id": "ept-team-equinor-ctf-2025-e20f6c280b13",
+  "technique_id": "TECH-9FE1178266CF0374",
+  "name": "SIFI - shop-8",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "Equinor CTF 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate over activity. Before the sell, activity is set to an array of tuples like so: But after the for loop, the value of activity is suddenly just the last tuple in the array: If we actually have thhe item",
+  "concept": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate over activity. Before the sell, activity is set to an array of tuples like so: But after the for loop, the value of activity is suddenly just the last tuple in the array: If we actually have thhe item",
+  "objective": "Reproduce the documented solution for SIFI - shop-8 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Recon/initial assessment",
+    "Recon/initial assessment (command 2)",
+    "Recon/initial assessment (command 3)"
+  ],
+  "flag_method": {
+    "method": "The write-up states: The flag is: `<REDACTED_FLAG>`",
+    "location": "solution text",
+    "format": "EPT{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ept-team/equinor-ctf-2025",
+    "url": "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/web/shop-8/sifi/README.md",
+    "author": "yrjarv",
+    "license": "not stated",
+    "path": "writeups/web/shop-8/sifi/README.md",
+    "commit": "98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d",
+    "retrieved_at": "2026-11-27T10:10:27.520079+00:00",
+    "content_sha256": "f2b28271e5ac01189d101d41848c83f14fa6fdf78c791f2f150503d9e0ba737c",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3b9f5ec3216de361ea896137b0a20efe056e7e9f3ca7025c151188566c43a1ae",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: SyntaxError: 'return' outside function (<step-1>, line 15)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/web/shop-8/sifi/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/web/shop-8/sifi/README.md"
+  ],
+  "source_repository": "ept-team/equinor-ctf-2025",
+  "author": "yrjarv",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:10:27.520115+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "SIFI - shop-8",
+      "general",
+      "Equinor CTF 2025"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "recon-initial-assessment",
+      "phase": "recon",
+      "title": "Recon/initial assessment",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if \"sell\" in request.form:\n    item_id = request.form.get(\"sell\")\n    owned = 0\n    for activity in activity:\n        if activity[1] == item_id:\n            if activity[2] == \"buy\":\n                owned += 1\n            elif activity[2] == \"sell\":\n                owned -= 1\n    if owned >= 1:\n        cursor.execute(\"INSERT INTO activity (session_id, item_id, type) VALUES (?, ?, 'sell')\", (g.session_id, item_id))\n        activity = [*activity, (g.session_id, item_id, \"sell\")]\n        db.commit()\n    else:\n        return redirect(\"/\")\nif \"buy\" in request.form:\n    item_id = request.form.get(\"buy\")\n    balance = 137\n    for activity in activity:\n        if activity[2] == \"buy\":\n            balance -= items[activity[1]]\n        elif activity[2] == \"sell\":\n            balance += items[activity[1]]\n    if balance >= items[item_id]:\n        cursor.execute(\"INSERT INTO activity (session_id, item_id, type) VALUES (?, ?, 'buy')\", (g.session_id, item_id))\n        activity = [*activity, (g.session_id, item_id, \"buy\")]\n        db.commit()\n    else:\n        return redirect(\"/\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recon-initial-assessment-command-2",
+      "phase": "recon",
+      "title": "Recon/initial assessment (command 2)",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "[\n    (\"session_id_1\", \"joke\", \"buy\"),\n    (\"session_id_1\", \"joke\", \"sell\"),\n    (\"session_id_1\", \"joke\", \"buy\")\n]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recon-initial-assessment-command-3",
+      "phase": "recon",
+      "title": "Recon/initial assessment (command 3)",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "(\"session_id_1\", \"joke\", \"buy\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "recon-initial-assessment",
+      "phase": "recon",
+      "title": "Recon/initial assessment",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if \"sell\" in request.form:\n    item_id = request.form.get(\"sell\")\n    owned = 0\n    for activity in activity:\n        if activity[1] == item_id:\n            if activity[2] == \"buy\":\n                owned += 1\n            elif activity[2] == \"sell\":\n                owned -= 1\n    if owned >= 1:\n        cursor.execute(\"INSERT INTO activity (session_id, item_id, type) VALUES (?, ?, 'sell')\", (g.session_id, item_id))\n        activity = [*activity, (g.session_id, item_id, \"sell\")]\n        db.commit()\n    else:\n        return redirect(\"/\")\nif \"buy\" in request.form:\n    item_id = request.form.get(\"buy\")\n    balance = 137\n    for activity in activity:\n        if activity[2] == \"buy\":\n            balance -= items[activity[1]]\n        elif activity[2] == \"sell\":\n            balance += items[activity[1]]\n    if balance >= items[item_id]:\n        cursor.execute(\"INSERT INTO activity (session_id, item_id, type) VALUES (?, ?, 'buy')\", (g.session_id, item_id))\n        activity = [*activity, (g.session_id, item_id, \"buy\")]\n        db.commit()\n    else:\n        return redirect(\"/\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recon-initial-assessment-command-2",
+      "phase": "recon",
+      "title": "Recon/initial assessment (command 2)",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "[\n    (\"session_id_1\", \"joke\", \"buy\"),\n    (\"session_id_1\", \"joke\", \"sell\"),\n    (\"session_id_1\", \"joke\", \"buy\")\n]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recon-initial-assessment-command-3",
+      "phase": "recon",
+      "title": "Recon/initial assessment (command 3)",
+      "action": "By looking through main.py, it's not at first obvious where the vulnerability is. All the SQL queries seem to be parameterized (i.e. not injectable), and the logic seems sound. However, there is one weird quirk with the POST /activity endpoint: If you send a request to it containing both sell and buy values, it will first sell and then buy. Okay, seems harmless enough. What is more concerning is how it handles the variable activity: When we sell an item, it uses the variable activity to iterate",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "(\"session_id_1\", \"joke\", \"buy\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:10:28.347049+00:00",
+  "updated_at": "2026-11-27T10:10:28.347060+00:00"
+}

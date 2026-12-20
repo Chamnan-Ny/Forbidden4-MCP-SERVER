@@ -1,0 +1,158 @@
+{
+  "id": "stack1245-blackhat-mea-qualification-ctf-2026-7f312c214dca",
+  "technique_id": "TECH-7405DE4BF827F43F",
+  "name": "Whisper",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "general",
+  "platform": "BlackHat MEA Qualification CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Recover the exfiltrated CSV bundle and print the Whisper flag.",
+  "concept": "Recover the exfiltrated CSV bundle and print the Whisper flag.",
+  "objective": "Use the documented Whisper script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "Whisper",
+    "forensics",
+    "Python"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "stack1245/BlackHat-MEA-Qualification-CTF-2026",
+    "url": "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/forensics/Whisper/solve.py",
+    "author": "stack1245",
+    "license": "not stated",
+    "path": "forensics/Whisper/solve.py",
+    "commit": "5107c93777bb3294eaabd5caa4ee6f2b2e569b08",
+    "retrieved_at": "2026-11-26T16:06:28.381409+00:00",
+    "content_sha256": "26cfe94a80b47c3be90921f4bea7d58b53709f5d561b0a8f666425ac39b58fd7",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d1aa4fd4466cb9b04e0f5c9232db1c430aadde62ff20da93ef9c4cdf2bf03030",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/forensics/Whisper/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/forensics/Whisper/solve.py"
+  ],
+  "source_repository": "stack1245/BlackHat-MEA-Qualification-CTF-2026",
+  "author": "stack1245",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T16:06:28.381469+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "Whisper",
+      "forensics",
+      "Python"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Recover the exfiltrated CSV bundle and print the Whisper flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "whisper",
+      "phase": "exploitation",
+      "title": "Whisper",
+      "action": "Run the documented Whisper script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Recover the exfiltrated CSV bundle and print the Whisper flag.\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport base64\nimport csv\nimport hashlib\nimport io\nimport os\nfrom pathlib import Path, PurePosixPath\nimport re\nimport shutil\nimport sys\nimport tarfile\nimport tempfile\nimport zipfile\n\ntry:\n    import pyzipper\nexcept ImportError:\n    print(\"error: install dependencies with 'python -m pip install -r requirements.txt'\", file=sys.stderr)\n    raise SystemExit(2)\n\nTAR_HISTORY = \"whisper_evidence/home/dwright/.ollama/history\"\nTAR_SCRIPT = \"whisper_evidence/home/dwright/.local/share/Trash/files/cache_mgr.py\"\nTAR_SESSION_ZIP = \"whisper_evidence/home/dwright/.cache/fontconfig/session.zip\"\nFLAG_PATTERN = re.compile(r\"BHFlagY\\{[^{}\\r\\n]+\\}\\Z\")\n\ndef fail(message: str) -> \"NoReturn\":\n    raise RuntimeError(message)\n\ndef read_tar_member(tf: tarfile.TarFile, name: str) -> bytes:\n    try:\n        member = tf.getmember(name)\n    except KeyError as exc:\n        fail(f\"missing tar member: {name}\")\n        raise AssertionError from exc\n    if not member.isfile():\n        fail(f\"tar member is not a regular file: {name}\")\n    stream = tf.extractfile(member)\n    if stream is None:\n        fail(f\"cannot read tar member: {name}\")\n    return stream.read()\n\ndef recover_bundle(evidence_zip: Path) -> tuple[dict[str, bytes], str]:\n    with zipfile.ZipFile(evidence_zip) as outer:\n        candidates = [\n            item\n            for item in outer.infolist()\n            if not item.is_dir() and item.filename.endswith(\".tar.gz\")\n        ]\n        if len(candidates) != 1:\n            fail(f\"expected one .tar.gz member, found {len(candidates)}\")\n\n        with tempfile.TemporaryDirectory(prefix=\"whisper-solve-\") as temp_dir:\n            tar_path = Path(temp_dir) / \"evidence.tar.gz\"\n            with outer.open(candidates[0]) as source, tar_path.open(\"wb\") as target:\n                shutil.copyfileobj(source, target)\n\n            with tarfile.open(tar_path, \"r:gz\") as tf:\n                history = read_tar_member(tf, TAR_HISTORY).decode(\"utf-8\")\n                deleted_script = read_tar_member(tf, TAR_SCRIPT).decode(\"utf-8\")\n                session_zip = read_tar_member(tf, TAR_SESSION_ZIP)\n\n    password_match = re.search(r\"^use the password (\\S+)\\s*$\", history, re.MULTILINE)\n    if password_match is None:\n        fail(\"Ollama history does not contain the archive passphrase\")\n    raw_passphrase = password_match.group(1)\n\n    required_markers = (\"hashlib.blake2b\", \"digest_size=32\", \".hexdigest()[:20]\")\n    if not all(marker in deleted_script for marker in required_markers):\n        fail(\"deleted script does not contain the expected key derivation\")\n    archive_password = hashlib.blake2b(\n        raw_passphrase.encode(\"utf-8\"), digest_size=32\n    ).hexdigest()[:20]\n\n    recovered: dict[str, bytes] = {}\n    with pyzipper.AESZipFile(io.BytesIO(session_zip)) as encrypted:\n        encrypted.setpassword(archive_password.encode(\"ascii\"))\n        for info in encrypted.infolist():\n            member_path = PurePosixPath(info.filename)\n            if info.is_dir():\n                continue\n            if member_path.is_absolute() or \"..\" in member_path.parts:\n                fail(f\"unsafe encrypted ZIP member: {info.filename}\")\n            recovered[info.filename] = encrypted.read(info)\n\n    return recovered, archive_password\n\ndef write_recovered_files(files: dict[str, bytes], output_dir: Path) -> None:\n    root = output_dir.resolve()\n    root.mkdir(parents=True, exist_ok=True)\n    for name, data in files.items():\n        target = (root / PurePosixPath(name)).resolve()\n        if os.path.commonpath((str(root), str(target))) != str(root):\n            fail(f\"unsafe recovery target: {name}\")\n        target.parent.mkdir(parents=True, exist_ok=True)\n        if target.exists() and target.read_bytes() != data:\n            fail(f\"refusing to overwrite a different file: {target}\")\n        target.write_bytes(data)\n\ndef extract_flag(internal_keys: bytes) -> str:\n    rows = csv.DictReader(io.StringIO(internal_keys.decode(\"utf-8\"), newline=\"\"))\n    matches = [row for row in rows if row.get(\"service\") == \"master_vault\"]\n    if len(matches) != 1:\n        fail(f\"expected one master_vault row, found {len(matches)}\")\n    encoded = matches[0].get(\"key_b64\", \"\")\n    try:\n        flag = base64.b64decode(encoded, validate=True).decode(\"utf-8\")\n    except (ValueError, UnicodeDecodeError) as exc:\n        fail(f\"invalid master_vault Base64 value: {exc}\")\n    if FLAG_PATTERN.fullmatch(flag) is None:\n        fail(f\"decoded value does not match the flag format: {flag!r}\")\n    return flag\n\ndef parse_args() -> argparse.Namespace:\n    default_evidence = (\n        Path(__file__).resolve().parent / \"challenge\" / \"whisper_evidence.tar.zip\"\n    )\n    parser = argparse.ArgumentParser(\n        description=\"Recover Whisper's AES ZIP from the Linux triage archive.\"\n    )\n    parser.add_argument(\n        \"evidence\",\n        nargs=\"?\",\n        type=Path,\n        default=default_evidence,\n        help=f\"path to whisper_evidence.tar.zip (default: {default_evidence})\",\n    )\n    parser.add_argument(\n        \"--recover-dir\",\n        type=Path,\n        help=\"optional directory in which to recover all five CSV files\",\n    )\n    return parser.parse_args()\n\ndef main() -> int:\n    args = parse_args()\n    try:\n        if not args.evidence.is_file():\n            fail(f\"evidence archive not found: {args.evidence}\")\n        recovered, _archive_password = recover_bundle(args.evidence)\n        internal_keys = recovered.get(\"internal_api_keys.csv\")\n        if internal_keys is None:\n            fail(\"internal_api_keys.csv is missing from the encrypted ZIP\")\n        if args.recover_dir is not None:\n            write_recovered_files(recovered, args.recover_dir)\n        sys.stdout.buffer.write(extract_flag(internal_keys).encode(\"ascii\"))\n        return 0\n    except (OSError, RuntimeError, tarfile.TarError, zipfile.BadZipFile) as exc:\n        print(f\"error: {exc}\", file=sys.stderr)\n        return 1\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Recover the exfiltrated CSV bundle and print the Whisper flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "whisper",
+      "phase": "exploitation",
+      "title": "Whisper",
+      "action": "Run the documented Whisper script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Recover the exfiltrated CSV bundle and print the Whisper flag.\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport base64\nimport csv\nimport hashlib\nimport io\nimport os\nfrom pathlib import Path, PurePosixPath\nimport re\nimport shutil\nimport sys\nimport tarfile\nimport tempfile\nimport zipfile\n\ntry:\n    import pyzipper\nexcept ImportError:\n    print(\"error: install dependencies with 'python -m pip install -r requirements.txt'\", file=sys.stderr)\n    raise SystemExit(2)\n\nTAR_HISTORY = \"whisper_evidence/home/dwright/.ollama/history\"\nTAR_SCRIPT = \"whisper_evidence/home/dwright/.local/share/Trash/files/cache_mgr.py\"\nTAR_SESSION_ZIP = \"whisper_evidence/home/dwright/.cache/fontconfig/session.zip\"\nFLAG_PATTERN = re.compile(r\"BHFlagY\\{[^{}\\r\\n]+\\}\\Z\")\n\ndef fail(message: str) -> \"NoReturn\":\n    raise RuntimeError(message)\n\ndef read_tar_member(tf: tarfile.TarFile, name: str) -> bytes:\n    try:\n        member = tf.getmember(name)\n    except KeyError as exc:\n        fail(f\"missing tar member: {name}\")\n        raise AssertionError from exc\n    if not member.isfile():\n        fail(f\"tar member is not a regular file: {name}\")\n    stream = tf.extractfile(member)\n    if stream is None:\n        fail(f\"cannot read tar member: {name}\")\n    return stream.read()\n\ndef recover_bundle(evidence_zip: Path) -> tuple[dict[str, bytes], str]:\n    with zipfile.ZipFile(evidence_zip) as outer:\n        candidates = [\n            item\n            for item in outer.infolist()\n            if not item.is_dir() and item.filename.endswith(\".tar.gz\")\n        ]\n        if len(candidates) != 1:\n            fail(f\"expected one .tar.gz member, found {len(candidates)}\")\n\n        with tempfile.TemporaryDirectory(prefix=\"whisper-solve-\") as temp_dir:\n            tar_path = Path(temp_dir) / \"evidence.tar.gz\"\n            with outer.open(candidates[0]) as source, tar_path.open(\"wb\") as target:\n                shutil.copyfileobj(source, target)\n\n            with tarfile.open(tar_path, \"r:gz\") as tf:\n                history = read_tar_member(tf, TAR_HISTORY).decode(\"utf-8\")\n                deleted_script = read_tar_member(tf, TAR_SCRIPT).decode(\"utf-8\")\n                session_zip = read_tar_member(tf, TAR_SESSION_ZIP)\n\n    password_match = re.search(r\"^use the password (\\S+)\\s*$\", history, re.MULTILINE)\n    if password_match is None:\n        fail(\"Ollama history does not contain the archive passphrase\")\n    raw_passphrase = password_match.group(1)\n\n    required_markers = (\"hashlib.blake2b\", \"digest_size=32\", \".hexdigest()[:20]\")\n    if not all(marker in deleted_script for marker in required_markers):\n        fail(\"deleted script does not contain the expected key derivation\")\n    archive_password = hashlib.blake2b(\n        raw_passphrase.encode(\"utf-8\"), digest_size=32\n    ).hexdigest()[:20]\n\n    recovered: dict[str, bytes] = {}\n    with pyzipper.AESZipFile(io.BytesIO(session_zip)) as encrypted:\n        encrypted.setpassword(archive_password.encode(\"ascii\"))\n        for info in encrypted.infolist():\n            member_path = PurePosixPath(info.filename)\n            if info.is_dir():\n                continue\n            if member_path.is_absolute() or \"..\" in member_path.parts:\n                fail(f\"unsafe encrypted ZIP member: {info.filename}\")\n            recovered[info.filename] = encrypted.read(info)\n\n    return recovered, archive_password\n\ndef write_recovered_files(files: dict[str, bytes], output_dir: Path) -> None:\n    root = output_dir.resolve()\n    root.mkdir(parents=True, exist_ok=True)\n    for name, data in files.items():\n        target = (root / PurePosixPath(name)).resolve()\n        if os.path.commonpath((str(root), str(target))) != str(root):\n            fail(f\"unsafe recovery target: {name}\")\n        target.parent.mkdir(parents=True, exist_ok=True)\n        if target.exists() and target.read_bytes() != data:\n            fail(f\"refusing to overwrite a different file: {target}\")\n        target.write_bytes(data)\n\ndef extract_flag(internal_keys: bytes) -> str:\n    rows = csv.DictReader(io.StringIO(internal_keys.decode(\"utf-8\"), newline=\"\"))\n    matches = [row for row in rows if row.get(\"service\") == \"master_vault\"]\n    if len(matches) != 1:\n        fail(f\"expected one master_vault row, found {len(matches)}\")\n    encoded = matches[0].get(\"key_b64\", \"\")\n    try:\n        flag = base64.b64decode(encoded, validate=True).decode(\"utf-8\")\n    except (ValueError, UnicodeDecodeError) as exc:\n        fail(f\"invalid master_vault Base64 value: {exc}\")\n    if FLAG_PATTERN.fullmatch(flag) is None:\n        fail(f\"decoded value does not match the flag format: {flag!r}\")\n    return flag\n\ndef parse_args() -> argparse.Namespace:\n    default_evidence = (\n        Path(__file__).resolve().parent / \"challenge\" / \"whisper_evidence.tar.zip\"\n    )\n    parser = argparse.ArgumentParser(\n        description=\"Recover Whisper's AES ZIP from the Linux triage archive.\"\n    )\n    parser.add_argument(\n        \"evidence\",\n        nargs=\"?\",\n        type=Path,\n        default=default_evidence,\n        help=f\"path to whisper_evidence.tar.zip (default: {default_evidence})\",\n    )\n    parser.add_argument(\n        \"--recover-dir\",\n        type=Path,\n        help=\"optional directory in which to recover all five CSV files\",\n    )\n    return parser.parse_args()\n\ndef main() -> int:\n    args = parse_args()\n    try:\n        if not args.evidence.is_file():\n            fail(f\"evidence archive not found: {args.evidence}\")\n        recovered, _archive_password = recover_bundle(args.evidence)\n        internal_keys = recovered.get(\"internal_api_keys.csv\")\n        if internal_keys is None:\n            fail(\"internal_api_keys.csv is missing from the encrypted ZIP\")\n        if args.recover_dir is not None:\n            write_recovered_files(recovered, args.recover_dir)\n        sys.stdout.buffer.write(extract_flag(internal_keys).encode(\"ascii\"))\n        return 0\n    except (OSError, RuntimeError, tarfile.TarError, zipfile.BadZipFile) as exc:\n        print(f\"error: {exc}\", file=sys.stderr)\n        return 1\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T16:06:29.002486+00:00",
+  "updated_at": "2026-11-26T16:06:29.002504+00:00"
+}

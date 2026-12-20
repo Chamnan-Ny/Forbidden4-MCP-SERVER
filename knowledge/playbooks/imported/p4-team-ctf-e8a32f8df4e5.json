@@ -1,0 +1,156 @@
+{
+  "id": "p4-team-ctf-e8a32f8df4e5",
+  "technique_id": "TECH-2524498773E65ED5",
+  "name": "p1ng",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "general",
+  "platform": "2016 09 09 Asis Final",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "PHP"
+  ],
+  "description": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from SO almost completely. Nevertheless, after execution we had a lot of chunks on disk: (If you see only first chunk, that's because your browser rejects chunks with invalid CRC. Tell your browser to chi",
+  "concept": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from SO almost completely. Nevertheless, after execution we had a lot of chunks on disk: (If you see only first chunk, that's because your browser rejects chunks with invalid CRC. Tell your browser to chi",
+  "objective": "Reproduce the documented solution for p1ng and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "p1ng (Forensics, 121p)",
+    "p1ng (Forensics, 121p) (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "p4-team/ctf",
+    "url": "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/p1ng/README.md",
+    "author": "p4-team",
+    "license": "not stated",
+    "path": "2016-09-09-asis-final/p1ng/README.md",
+    "commit": "d7862e2c995fb04599a71f601d3fdababf52934b",
+    "retrieved_at": "2026-11-26T13:47:19.560096+00:00",
+    "content_sha256": "2033db9f063f17937cc1b5907e897b5a4db3c30b2bf0f06e3f5c001a952d77d3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "1b400f6f5c9c7b059f09efbb1bdabd3f81dcf895bd2f03735ee6ec3a28d1ec8f",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/p1ng/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-09-asis-final/p1ng/README.md"
+  ],
+  "source_repository": "p4-team/ctf",
+  "author": "p4-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:47:19.560156+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "p1ng",
+      "general",
+      "2016 09 09 Asis Final"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "p1ng-forensics-121p",
+      "phase": "analysis",
+      "title": "p1ng (Forensics, 121p)",
+      "action": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "<?php\n\nfunction splitapng($data) {\n  $parts = array();\n\n  // Save the PNG signature   \n  $signature = substr($data, 0, 8);\n  $offset = 8;\n  $size = strlen($data);\n  while ($offset < $size) {\n    // Read the chunk length\n    $length = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Read the chunk type\n    $type = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Unpack the length and read the chunk data including 4 byte CRC\n    $ilength = unpack('Nlength', $length);\n    $ilength = $ilength['length'];\n    $chunk = substr($data, $offset, $ilength+4); \n    $offset += $ilength+4;\n\n    if ($type == 'IHDR')\n      $header = $length . $type . $chunk;  // save the header chunk\n    else if ($type == 'IEND')\n      $end = $length . $type . $chunk;     // save the end chunk\n    else if ($type == 'IDAT') \n      $parts[] = $length . $type . $chunk; // save the first frame\n    else if ($type == 'fdAT') {\n      // Animation frames need a bit of tweaking.\n      // We need to drop the first 4 bytes and set the correct type.\n      $length = pack('N', $ilength-4);\n      $type = 'IDAT';\n      $chunk = substr($chunk,4);\n      $parts[] = $length . $type . $chunk;\n    }\n  }\n\n  // Now we just add the signature, header, and end chunks to every part.\n  for ($i = 0; $i < count($parts); $i++) {\n    $parts[$i] = $signature . $header . $parts[$i] . $end;\n  }\n\n  return $parts;\n}\n\n$filename = 'p1ng';\n\n$handle = fopen($filename, 'rb');\n$filesize = filesize($filename);\n$data = fread($handle, $filesize);\nfclose($handle);\n\n$parts = splitapng($data);\n\nfor ($i = 0; $i < count($parts); $i++) {\n  $handle = fopen(\"part-$i.png\",'wb');\n  fwrite($handle,$parts[$i]);\n  fclose($handle);\n}",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "p1ng-forensics-121p-command-2",
+      "phase": "analysis",
+      "title": "p1ng (Forensics, 121p) (command 2)",
+      "action": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "<?php\n\nfunction splitapng($data) {\n  $parts = array();\n\n  // Save the PNG signature   \n  $signature = substr($data, 0, 8);\n  $offset = 8;\n  $size = strlen($data);\n  while ($offset < $size) {\n    // Read the chunk length\n    $length = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Read the chunk type\n    $type = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Unpack the length and read the chunk data including 4 byte CRC\n    $ilength = unpack('Nlength', $length);\n    $ilength = $ilength['length'];\n    $chunk = substr($data, $offset, $ilength+4); \n    $offset += $ilength+4;\n\n    if ($type == 'IHDR')\n      $header = $length . $type . $chunk;  // save the header chunk\n    else if ($type == 'IEND')\n      $end = $length . $type . $chunk;     // save the end chunk\n    else if ($type == 'IDAT') \n      $parts[] = $length . $type . $chunk; // save the first frame\n    else if ($type == 'fdAT') {\n      // Animation frames need a bit of tweaking.\n      // We need to drop the first 4 bytes and set the correct type.\n      $length = pack('N', $ilength-4);\n      $type = 'IDAT';\n      $chunk = substr($chunk,4);\n      $parts[] = $length . $type . $chunk;\n    }\n  }\n\n  // Now we just add the signature, header, and end chunks to every part.\n  for ($i = 0; $i < count($parts); $i++) {\n    $parts[$i] = $signature . $header . $parts[$i] . $end;\n  }\n\n  return $parts;\n}\n\n$filename = 'p1ng';\n\n$handle = fopen($filename, 'rb');\n$filesize = filesize($filename);\n$data = fread($handle, $filesize);\nfclose($handle);\n\n$parts = splitapng($data);\n\nfor ($i = 0; $i < count($parts); $i++) {\n  $handle = fopen(\"part-$i.png\",'wb');\n  fwrite($handle,$parts[$i]);\n  fclose($handle);\n}",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "p1ng-forensics-121p",
+      "phase": "analysis",
+      "title": "p1ng (Forensics, 121p)",
+      "action": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "<?php\n\nfunction splitapng($data) {\n  $parts = array();\n\n  // Save the PNG signature   \n  $signature = substr($data, 0, 8);\n  $offset = 8;\n  $size = strlen($data);\n  while ($offset < $size) {\n    // Read the chunk length\n    $length = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Read the chunk type\n    $type = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Unpack the length and read the chunk data including 4 byte CRC\n    $ilength = unpack('Nlength', $length);\n    $ilength = $ilength['length'];\n    $chunk = substr($data, $offset, $ilength+4); \n    $offset += $ilength+4;\n\n    if ($type == 'IHDR')\n      $header = $length . $type . $chunk;  // save the header chunk\n    else if ($type == 'IEND')\n      $end = $length . $type . $chunk;     // save the end chunk\n    else if ($type == 'IDAT') \n      $parts[] = $length . $type . $chunk; // save the first frame\n    else if ($type == 'fdAT') {\n      // Animation frames need a bit of tweaking.\n      // We need to drop the first 4 bytes and set the correct type.\n      $length = pack('N', $ilength-4);\n      $type = 'IDAT';\n      $chunk = substr($chunk,4);\n      $parts[] = $length . $type . $chunk;\n    }\n  }\n\n  // Now we just add the signature, header, and end chunks to every part.\n  for ($i = 0; $i < count($parts); $i++) {\n    $parts[$i] = $signature . $header . $parts[$i] . $end;\n  }\n\n  return $parts;\n}\n\n$filename = 'p1ng';\n\n$handle = fopen($filename, 'rb');\n$filesize = filesize($filename);\n$data = fread($handle, $filesize);\nfclose($handle);\n\n$parts = splitapng($data);\n\nfor ($i = 0; $i < count($parts); $i++) {\n  $handle = fopen(\"part-$i.png\",'wb');\n  fwrite($handle,$parts[$i]);\n  fclose($handle);\n}",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "p1ng-forensics-121p-command-2",
+      "phase": "analysis",
+      "title": "p1ng (Forensics, 121p) (command 2)",
+      "action": "ENG PL We are given interesting file, that looks like regular png file. Though your browser may or may not support it. Because (surprise!) it's not regular png file - it's so called APNG file (animated png). After we discovered it (using tweakpng) we tried to unpack all the frames with available tools. Unfortunately, no ready-to-use program was able to unpack this image (i'm not sure why). So we hacked something in PHP, using stackoverflow of course: To be honest, we have stolen this script from",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "<?php\n\nfunction splitapng($data) {\n  $parts = array();\n\n  // Save the PNG signature   \n  $signature = substr($data, 0, 8);\n  $offset = 8;\n  $size = strlen($data);\n  while ($offset < $size) {\n    // Read the chunk length\n    $length = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Read the chunk type\n    $type = substr($data, $offset, 4);\n    $offset += 4;\n\n    // Unpack the length and read the chunk data including 4 byte CRC\n    $ilength = unpack('Nlength', $length);\n    $ilength = $ilength['length'];\n    $chunk = substr($data, $offset, $ilength+4); \n    $offset += $ilength+4;\n\n    if ($type == 'IHDR')\n      $header = $length . $type . $chunk;  // save the header chunk\n    else if ($type == 'IEND')\n      $end = $length . $type . $chunk;     // save the end chunk\n    else if ($type == 'IDAT') \n      $parts[] = $length . $type . $chunk; // save the first frame\n    else if ($type == 'fdAT') {\n      // Animation frames need a bit of tweaking.\n      // We need to drop the first 4 bytes and set the correct type.\n      $length = pack('N', $ilength-4);\n      $type = 'IDAT';\n      $chunk = substr($chunk,4);\n      $parts[] = $length . $type . $chunk;\n    }\n  }\n\n  // Now we just add the signature, header, and end chunks to every part.\n  for ($i = 0; $i < count($parts); $i++) {\n    $parts[$i] = $signature . $header . $parts[$i] . $end;\n  }\n\n  return $parts;\n}\n\n$filename = 'p1ng';\n\n$handle = fopen($filename, 'rb');\n$filesize = filesize($filename);\n$data = fread($handle, $filesize);\nfclose($handle);\n\n$parts = splitapng($data);\n\nfor ($i = 0; $i < count($parts); $i++) {\n  $handle = fopen(\"part-$i.png\",'wb');\n  fwrite($handle,$parts[$i]);\n  fclose($handle);\n}",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:47:19.989081+00:00",
+  "updated_at": "2026-11-26T14:19:16.960149+00:00"
+}

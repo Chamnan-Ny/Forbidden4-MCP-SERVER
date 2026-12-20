@@ -1,0 +1,222 @@
+{
+  "id": "gems52-deadface-ctf-2026-writeups-605f43f0cc6d",
+  "technique_id": "TECH-25B6A60E875BB7BA",
+  "name": "DOOM (Bonus)",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "binary_patching",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A light-hearted bonus challenge: download a custom level (\"WAD\" file) for the open-source Doom engine (GZDoom + the free freedoom2.wad asset pack), load it, play through it, and the flag is supposedly \"obvious\" once the end is reached.",
+  "concept": "Reproduce the documented solution for DOOM (Bonus) and recover the flag.",
+  "objective": "Reproduce the documented solution for DOOM (Bonus) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Step 2: Extract the level geometry with Python",
+    "Step 3: Draw the floor plan as an image",
+    "Step 4: Read it off",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "← Back to index",
+    "location": "Flag",
+    "format": "DeadFace{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "Gems52/deadface-ctf-2026-writeups",
+    "url": "https://github.com/Gems52/deadface-ctf-2026-writeups/blob/ea9f891a7b86244656e60ddbad81cf3c8d8fe231/writeups/reverse-engineering/doom.md",
+    "author": "Gems52",
+    "license": "MIT",
+    "path": "writeups/reverse-engineering/doom.md",
+    "commit": "ea9f891a7b86244656e60ddbad81cf3c8d8fe231",
+    "retrieved_at": "2026-11-25T15:08:37.672176+00:00",
+    "content_sha256": "a9d201b95629b8e562cfdd9d88cfde1e56eed78965dce549b993d59f5eb29e84",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "422ef38f1cd38c02ae40fefd7bd2cdf910c8774869e4e4119ee9bab48d707608",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/Gems52/deadface-ctf-2026-writeups/blob/ea9f891a7b86244656e60ddbad81cf3c8d8fe231/writeups/reverse-engineering/doom.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Gems52/deadface-ctf-2026-writeups/blob/ea9f891a7b86244656e60ddbad81cf3c8d8fe231/writeups/reverse-engineering/doom.md"
+  ],
+  "source_repository": "Gems52/deadface-ctf-2026-writeups",
+  "author": "Gems52",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:08:37.672258+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "DOOM (Bonus)",
+      "binary_patching",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "step-2-extract-the-level-geometry-with-python",
+      "phase": "exfiltration",
+      "title": "Step 2: Extract the level geometry with Python",
+      "action": "The WAD's lump directory was parsed, then the VERTEXES and LINEDEFS lumps were read directly as binary structures (struct.unpack in Python):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct\n\ndata = open('MAP01.wad', 'rb').read()\nnumlumps, infotableofs = struct.unpack('<ii', data[4:12])\n\ndef get_lump(name):\n    for i in range(numlumps):\n        off = infotableofs + i * 16\n        filepos, size, nm = struct.unpack('<ii8s', data[off:off + 16])\n        if nm.rstrip(b'\\x00').decode() == name:\n            return data[filepos:filepos + size]\n\nvertexes = get_lump('VERTEXES')\nverts = [struct.unpack('<hh', vertexes[i*4:i*4+4])\n         for i in range(len(vertexes) // 4)]\n\nlinedefs = get_lump('LINEDEFS')\nlines = [struct.unpack('<HH', linedefs[i*14:i*14+4])\n         for i in range(len(linedefs) // 14)]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3: Draw the floor plan as an image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-draw-the-floor-plan-as-an-image",
+      "phase": "analysis",
+      "title": "Step 3: Draw the floor plan as an image",
+      "action": "With a list of 2D points and which pairs of points are connected by a wall, drawing a top-down map is simple: open an image, and for every linedef, draw a straight line between its two vertices (flipping the Y axis, since image coordinates grow downward while Doom's grow upward): The resulting image revealed the level was never meant to be \"played through\" at all; its walls were laid out to literally spell out text when viewed from directly above, like a giant architectural sign only visible on",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from PIL import Image, ImageDraw\n\nim = Image.new('RGB', (2000, 2000), 'black')\ndraw = ImageDraw.Draw(im)\nfor v1, v2 in lines:\n    x1, y1 = verts[v1]\n    x2, y2 = verts[v2]\n    draw.line([x1, -y1, x2, -y2], fill='white')  # (simplified)\nim.save('automap.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Read it off",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-read-it-off",
+      "phase": "analysis",
+      "title": "Step 4: Read it off",
+      "action": "Zooming into the rendered floor plan, the walls clearly spell: Converted to the lowercase deadface{...} format requested by the submission box:\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "← Back to index\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-2-extract-the-level-geometry-with-python",
+      "phase": "exfiltration",
+      "title": "Step 2: Extract the level geometry with Python",
+      "action": "The WAD's lump directory was parsed, then the VERTEXES and LINEDEFS lumps were read directly as binary structures (struct.unpack in Python):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct\n\ndata = open('MAP01.wad', 'rb').read()\nnumlumps, infotableofs = struct.unpack('<ii', data[4:12])\n\ndef get_lump(name):\n    for i in range(numlumps):\n        off = infotableofs + i * 16\n        filepos, size, nm = struct.unpack('<ii8s', data[off:off + 16])\n        if nm.rstrip(b'\\x00').decode() == name:\n            return data[filepos:filepos + size]\n\nvertexes = get_lump('VERTEXES')\nverts = [struct.unpack('<hh', vertexes[i*4:i*4+4])\n         for i in range(len(vertexes) // 4)]\n\nlinedefs = get_lump('LINEDEFS')\nlines = [struct.unpack('<HH', linedefs[i*14:i*14+4])\n         for i in range(len(linedefs) // 14)]",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3: Draw the floor plan as an image",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-draw-the-floor-plan-as-an-image",
+      "phase": "analysis",
+      "title": "Step 3: Draw the floor plan as an image",
+      "action": "With a list of 2D points and which pairs of points are connected by a wall, drawing a top-down map is simple: open an image, and for every linedef, draw a straight line between its two vertices (flipping the Y axis, since image coordinates grow downward while Doom's grow upward): The resulting image revealed the level was never meant to be \"played through\" at all; its walls were laid out to literally spell out text when viewed from directly above, like a giant architectural sign only visible on",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from PIL import Image, ImageDraw\n\nim = Image.new('RGB', (2000, 2000), 'black')\ndraw = ImageDraw.Draw(im)\nfor v1, v2 in lines:\n    x1, y1 = verts[v1]\n    x2, y2 = verts[v2]\n    draw.line([x1, -y1, x2, -y2], fill='white')  # (simplified)\nim.save('automap.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Read it off",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-read-it-off",
+      "phase": "analysis",
+      "title": "Step 4: Read it off",
+      "action": "Zooming into the rendered floor plan, the walls clearly spell: Converted to the lowercase deadface{...} format requested by the submission box:\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "← Back to index\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:08:37.756155+00:00",
+  "updated_at": "2026-11-25T16:19:42.849087+00:00"
+}

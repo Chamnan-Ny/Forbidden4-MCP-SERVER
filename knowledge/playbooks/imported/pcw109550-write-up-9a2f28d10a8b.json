@@ -1,0 +1,161 @@
+{
+  "id": "pcw109550-write-up-9a2f28d10a8b",
+  "technique_id": "TECH-D2CA68EB33469234",
+  "name": "choreography Writeup",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Let's dance. nc choreography.chal.pwni.ng 1337 handout Solved after the CTF was ended.",
+  "concept": "We have block cipher: encrypt1 and encrypt2. key and block size is 4 bytes. Let key = [k0, k1, k2, k3]. We can perform chosen ciphertext attack with QUERIES = 500 queries for each encryption. Our goal is to recover the key. The block cipher has the structure of generalized Feistel structure, with alternating key setting, having ROUNDS = 2 22 + 2 performed per each encryption. So large round numbers. The only attack I knew to apply in this tremendously large round setting was Slide Attack. The complexity of slide attack is independent of the number of rounds, and it exploits the fact of weak key structures in iterated-round block ciphers.",
+  "objective": "Reproduce the documented solution for choreography Writeup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Relation with `encrypt1` and `encrypt2",
+    "Exploit Plan"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pcw109550/write-up",
+    "url": "https://github.com/pcw109550/write-up/blob/a0f35e8a326e930238e72df933284fc14513e9e6/2022/PlaidCTF/choreography/README.md",
+    "author": "pcw109550",
+    "license": "not stated",
+    "path": "2022/PlaidCTF/choreography/README.md",
+    "commit": "a0f35e8a326e930238e72df933284fc14513e9e6",
+    "retrieved_at": "2026-11-26T11:13:48.222503+00:00",
+    "content_sha256": "cbb1ca127d5de9ee54f153e4085baa13035e1e37c783d01146b82e39dbe46be3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "7b2787d8768b0ae7777a10e5a1e257b49b0f51eaa8fc502e58b6fdc0fd0a8147",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pcw109550/write-up/blob/a0f35e8a326e930238e72df933284fc14513e9e6/2022/PlaidCTF/choreography/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pcw109550/write-up/blob/a0f35e8a326e930238e72df933284fc14513e9e6/2022/PlaidCTF/choreography/README.md"
+  ],
+  "source_repository": "pcw109550/write-up",
+  "author": "pcw109550",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:13:48.222528+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "choreography Writeup",
+      "aes",
+      "2022"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "relation-with-encrypt1-and-encrypt2",
+      "phase": "analysis",
+      "title": "Relation with `encrypt1` and `encrypt2`",
+      "action": "We can implement the decryption function decrypt1 of encrypt1 using encrypt2. So, we basically have a plaintext/ciphertext oracle with QUERIES = 500 queries. Proof:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def encrypt1(k, plaintext):\n    a,b,c,d = plaintext\n    for i in range(ROUNDS):\n        a ^= sbox[b ^ k[(2*i)&3]]\n        c ^= sbox[d ^ k[(2*i+1)&3]]\n        a,b,c,d = b,c,d,a\n    return bytes([a,b,c,d])\n \n \ndef decrypt1(k, ciphertext):\n    c,d,a,b = ciphertext\n    c,d,a,b = encrypt2(k, bytes([a,b,c,d]))\n    return bytes([a,b,c,d])\n \ndef encrypt2(k, plaintext):\n    a,b,c,d = plaintext\n    for i in range(ROUNDS)[::-1]:\n        b,c,d,a = a,b,c,d\n        c ^= sbox[d ^ k[(2*i)&3]]\n        a ^= sbox[b ^ k[(2*i+1)&3]]\n    return bytes([a,b,c,d])\n \n \nkey = os.urandom(4)\n \nm1 = os.urandom(4)\nc1 = encrypt1(key, m1)\nm1_ = decrypt1(key, c1)\n \nassert m1 == m1_",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit Plan",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-plan",
+      "phase": "exploitation",
+      "title": "Exploit Plan",
+      "action": "1. Generate 2 * QUERIES = 1000 data of the form [a, b, c, d]. b and d will be constants, to use the fact that they are preserved after sub rounds. All data must be unique. 2. Send QUERIES = 500 plaintext obtained from 1, and get ciphertext using encryption oracle. 3. Send QUERIES = 500 ciphertext obtained from 1, and get plaintext using decryption oracle. 4. Find candidate slide pairs. Let (A, B), (C, D) be two ciphertext/plaintext pairs. We can detect candidate slid pairs if A[1] == D[1], A[3]\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "relation-with-encrypt1-and-encrypt2",
+      "phase": "analysis",
+      "title": "Relation with `encrypt1` and `encrypt2`",
+      "action": "We can implement the decryption function decrypt1 of encrypt1 using encrypt2. So, we basically have a plaintext/ciphertext oracle with QUERIES = 500 queries. Proof:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def encrypt1(k, plaintext):\n    a,b,c,d = plaintext\n    for i in range(ROUNDS):\n        a ^= sbox[b ^ k[(2*i)&3]]\n        c ^= sbox[d ^ k[(2*i+1)&3]]\n        a,b,c,d = b,c,d,a\n    return bytes([a,b,c,d])\n \n \ndef decrypt1(k, ciphertext):\n    c,d,a,b = ciphertext\n    c,d,a,b = encrypt2(k, bytes([a,b,c,d]))\n    return bytes([a,b,c,d])\n \ndef encrypt2(k, plaintext):\n    a,b,c,d = plaintext\n    for i in range(ROUNDS)[::-1]:\n        b,c,d,a = a,b,c,d\n        c ^= sbox[d ^ k[(2*i)&3]]\n        a ^= sbox[b ^ k[(2*i+1)&3]]\n    return bytes([a,b,c,d])\n \n \nkey = os.urandom(4)\n \nm1 = os.urandom(4)\nc1 = encrypt1(key, m1)\nm1_ = decrypt1(key, c1)\n \nassert m1 == m1_",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit Plan",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-plan",
+      "phase": "exploitation",
+      "title": "Exploit Plan",
+      "action": "1. Generate 2 * QUERIES = 1000 data of the form [a, b, c, d]. b and d will be constants, to use the fact that they are preserved after sub rounds. All data must be unique. 2. Send QUERIES = 500 plaintext obtained from 1, and get ciphertext using encryption oracle. 3. Send QUERIES = 500 ciphertext obtained from 1, and get plaintext using decryption oracle. 4. Find candidate slide pairs. Let (A, B), (C, D) be two ciphertext/plaintext pairs. We can detect candidate slid pairs if A[1] == D[1], A[3]\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:13:48.424952+00:00",
+  "updated_at": "2026-11-26T14:20:52.777979+00:00"
+}

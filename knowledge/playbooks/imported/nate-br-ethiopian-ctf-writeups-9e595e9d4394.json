@@ -1,0 +1,224 @@
+{
+  "id": "nate-br-ethiopian-ctf-writeups-9e595e9d4394",
+  "technique_id": "TECH-DE9CCC99179AE0F6",
+  "name": "ApexVault v2.4 — Android CTF Writeup",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "BunaByte",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python",
+    "Java"
+  ],
+  "description": "APK: ApexVault_v2.4.apk Package: com.apex.vault Version: 2.4.0 (versionCode 204) SHA-256: 589ba30d9867becb478308e6867143782a818f2d3ecc4df24816612553db3ce5",
+  "concept": "APK: ApexVault_v2.4.apk Package: com.apex.vault Version: 2.4.0 (versionCode 204) SHA-256: 589ba30d9867becb478308e6867143782a818f2d3ecc4df24816612553db3ce5",
+  "objective": "Reproduce the documented solution for ApexVault v2.4 — Android CTF Writeup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Java layer",
+    "Native verifier",
+    "Key derivation and decryption",
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "The write-up states: flag is produced only by `SecurityBridge",
+    "location": "solution text",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Nate-br/ethiopian-ctf-writeups",
+    "url": "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/mobile/ApexVault%20v2.4%20—%20Android%20Native%20JNI%20Reversing.md",
+    "author": "Nate-br",
+    "license": "MIT",
+    "path": "BunaByte/mobile/ApexVault v2.4 — Android Native JNI Reversing.md",
+    "commit": "d4d7fb1eb4726f6088db6b8db57db8802e6d1712",
+    "retrieved_at": "2026-11-27T10:21:45.466506+00:00",
+    "content_sha256": "a78b8df80e8e578d618645c96cbbc91a06996edd94d5f4dff21762a9b14372ae",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "c76a90f27f62de66eb87966174dcebbbbd3ac398cce3253d4b951364273970b8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/mobile/ApexVault%20v2.4%20—%20Android%20Native%20JNI%20Reversing.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/mobile/ApexVault%20v2.4%20—%20Android%20Native%20JNI%20Reversing.md"
+  ],
+  "source_repository": "Nate-br/ethiopian-ctf-writeups",
+  "author": "Nate-br",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:21:45.466529+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "ApexVault v2.4 — Android CTF Writeup",
+      "encoding",
+      "BunaByte"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "java-layer",
+      "phase": "analysis",
+      "title": "Java layer",
+      "action": "MainActivity.handleUnlock(): 1. Requires an 8-character PIN. 2. PIN 12345678 returns the Java decoy. 3. Otherwise loads assets/vault_payload.bin and calls: SecurityBridge loads libapex_core.so and declares the native method.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "SecurityBridge.verifyAndDecrypt(payload, \"SUPV-8492\", pin);",
+      "language": "java",
+      "tool": "",
+      "expected": "returns the Java decoy.",
+      "next_step": "Native verifier",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "native-verifier",
+      "phase": "analysis",
+      "title": "Native verifier",
+      "action": "The relevant function is: It performs these checks: 1. Supervisor ID must equal SUPV-8492. 2. PIN length must be 8. 3. Every PIN byte must be >= '0' (the UI describes the PIN as 8 digits). 4. The two little-endian 32-bit halves of the PIN, a (bytes 0-3) and b (bytes 4-7), are mixed with a four-round ARX-style chain. Using mix(x, c) = (x >> 5) ^ (x << 7) ^ (x * 0x4567 + c) (all 32-bit): Because w3 is known, the chain is invertible in reverse: This yields a = 0x31393337 and b = 0x36343238, i.e. th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Java_com_apex_vault_SecurityBridge_verifyAndDecrypt\n...\nw1 = a ^ mix(b,  0x9e3779b9)\nw2 = b ^ mix(w1, 0x85ebca6b)\nw3 = w1 ^ mix(w2, 0xc2b2ae35)   must equal 0x1865e1e0\nw4 = w2 ^ mix(w3, 0x27d4eb2f)   must equal 0x1bf35ae3\n...\nw2 = C4 ^ mix(C3, 0x27d4eb2f)\nw1 = C3 ^ mix(w2, 0xc2b2ae35)\nb  = w2 ^ mix(w1, 0x85ebca6b)\na  = w1 ^ mix(b,  0x9e3779b9)\n...\n73918246",
+      "next_step": "Key derivation and decryption",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "key-derivation-and-decryption",
+      "phase": "exploitation",
+      "title": "Key derivation and decryption",
+      "action": "The native code formats: and hashes it with SHA-256: The 35-byte payload is XORed with this 32-byte digest, repeating the digest (key[i & 31]):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "PIN + \":\" + \"SUPV-8492\" + \":ApexCore2026\"\n...\nSHA-256(\"73918246:SUPV-8492:ApexCore2026\")\n= 62d5b60b5f992c51da4a44013992abc3\n  500e5a96be484d782f6c48dead1684f0\n...\nciphertext:\n2097cd656bed1d27e9152e6f08cdddf725622ec9cc7b3b4b5d1f79b0ca49b6c050e3cb\n\nplaintext:\n[REDACTED]",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Run the inverse ARX transformation and key derivation directly in Python:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\n\ndef mix(x, c):\n    return ((x >> 5) ^ ((x << 7) & 0xFFFFFFFF) ^ ((x * 0x4567 + c) & 0xFFFFFFFF)) & 0xFFFFFFFF\n\nC3, C4 = 0x1865e1e0, 0x1bf35ae3\nw2 = C4 ^ mix(C3, 0x27d4eb2f)\nw1 = C3 ^ mix(w2, 0xc2b2ae35)\nb = w2 ^ mix(w1, 0x85ebca6b)\na = w1 ^ mix(b, 0x9e3779b9)\npin = a.to_bytes(4, \"little\").decode() + b.to_bytes(4, \"little\").decode()\n\nkey = hashlib.sha256(f\"{pin}:SUPV-8492:ApexCore2026\".encode()).digest()\nct = bytes.fromhex(\"2097cd656bed1d27e9152e6f08cdddf725622ec9cc7b3b4b5d1f79b0ca49b6c050e3cb\")\nprint(\"Decrypted PIN:\", pin)\nprint(\"Decrypted Flag:\", bytes(c ^ key[i % len(key)] for i, c in enumerate(ct)).decode(errors=\"replace\"))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "java-layer",
+      "phase": "analysis",
+      "title": "Java layer",
+      "action": "MainActivity.handleUnlock(): 1. Requires an 8-character PIN. 2. PIN 12345678 returns the Java decoy. 3. Otherwise loads assets/vault_payload.bin and calls: SecurityBridge loads libapex_core.so and declares the native method.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "SecurityBridge.verifyAndDecrypt(payload, \"SUPV-8492\", pin);",
+      "language": "java",
+      "tool": "",
+      "expected": "returns the Java decoy.",
+      "next_step": "Native verifier",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "native-verifier",
+      "phase": "analysis",
+      "title": "Native verifier",
+      "action": "The relevant function is: It performs these checks: 1. Supervisor ID must equal SUPV-8492. 2. PIN length must be 8. 3. Every PIN byte must be >= '0' (the UI describes the PIN as 8 digits). 4. The two little-endian 32-bit halves of the PIN, a (bytes 0-3) and b (bytes 4-7), are mixed with a four-round ARX-style chain. Using mix(x, c) = (x >> 5) ^ (x << 7) ^ (x * 0x4567 + c) (all 32-bit): Because w3 is known, the chain is invertible in reverse: This yields a = 0x31393337 and b = 0x36343238, i.e. th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Java_com_apex_vault_SecurityBridge_verifyAndDecrypt\n...\nw1 = a ^ mix(b,  0x9e3779b9)\nw2 = b ^ mix(w1, 0x85ebca6b)\nw3 = w1 ^ mix(w2, 0xc2b2ae35)   must equal 0x1865e1e0\nw4 = w2 ^ mix(w3, 0x27d4eb2f)   must equal 0x1bf35ae3\n...\nw2 = C4 ^ mix(C3, 0x27d4eb2f)\nw1 = C3 ^ mix(w2, 0xc2b2ae35)\nb  = w2 ^ mix(w1, 0x85ebca6b)\na  = w1 ^ mix(b,  0x9e3779b9)\n...\n73918246",
+      "next_step": "Key derivation and decryption",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "key-derivation-and-decryption",
+      "phase": "exploitation",
+      "title": "Key derivation and decryption",
+      "action": "The native code formats: and hashes it with SHA-256: The 35-byte payload is XORed with this 32-byte digest, repeating the digest (key[i & 31]):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "PIN + \":\" + \"SUPV-8492\" + \":ApexCore2026\"\n...\nSHA-256(\"73918246:SUPV-8492:ApexCore2026\")\n= 62d5b60b5f992c51da4a44013992abc3\n  500e5a96be484d782f6c48dead1684f0\n...\nciphertext:\n2097cd656bed1d27e9152e6f08cdddf725622ec9cc7b3b4b5d1f79b0ca49b6c050e3cb\n\nplaintext:\n[REDACTED]",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Run the inverse ARX transformation and key derivation directly in Python:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\n\ndef mix(x, c):\n    return ((x >> 5) ^ ((x << 7) & 0xFFFFFFFF) ^ ((x * 0x4567 + c) & 0xFFFFFFFF)) & 0xFFFFFFFF\n\nC3, C4 = 0x1865e1e0, 0x1bf35ae3\nw2 = C4 ^ mix(C3, 0x27d4eb2f)\nw1 = C3 ^ mix(w2, 0xc2b2ae35)\nb = w2 ^ mix(w1, 0x85ebca6b)\na = w1 ^ mix(b, 0x9e3779b9)\npin = a.to_bytes(4, \"little\").decode() + b.to_bytes(4, \"little\").decode()\n\nkey = hashlib.sha256(f\"{pin}:SUPV-8492:ApexCore2026\".encode()).digest()\nct = bytes.fromhex(\"2097cd656bed1d27e9152e6f08cdddf725622ec9cc7b3b4b5d1f79b0ca49b6c050e3cb\")\nprint(\"Decrypted PIN:\", pin)\nprint(\"Decrypted Flag:\", bytes(c ^ key[i % len(key)] for i, c in enumerate(ct)).decode(errors=\"replace\"))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:21:46.742013+00:00",
+  "updated_at": "2026-11-27T10:21:46.742033+00:00"
+}

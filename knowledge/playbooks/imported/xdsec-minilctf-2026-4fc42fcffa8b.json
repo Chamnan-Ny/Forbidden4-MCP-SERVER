@@ -1,0 +1,190 @@
+{
+  "id": "xdsec-minilctf-2026-4fc42fcffa8b",
+  "technique_id": "TECH-F07F9E5C2598F84A",
+  "name": "VectorizedMirage",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "obfuscation",
+  "platform": "MiniLCTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "程序主要分为两个校验阶段，Flag 长度总计为 $6 + 16 + 40 = 62$ 字节（估算）：",
+  "concept": "程序主要分为两个校验阶段，Flag 长度总计为 $6 + 16 + 40 = 62$ 字节（估算）：",
+  "objective": "Reproduce the documented solution for VectorizedMirage and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "3. 解题脚本 (Python)",
+    "4. 总结",
+    "4. 总结 (command 2)"
+  ],
+  "flag_method": {
+    "method": "The write-up states: Flag is absolutely wrong",
+    "location": "solution text",
+    "format": "miniL{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "XDSEC/miniLCTF_2026",
+    "url": "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/VectorizedMirage/VectorizedMirage.md",
+    "author": "XDSEC",
+    "license": "not stated",
+    "path": "OfficialWriteups/reverse/VectorizedMirage/VectorizedMirage.md",
+    "commit": "9982ed2b9bae0d1808f1735c46ec65df9c0409a6",
+    "retrieved_at": "2026-11-27T12:53:51.477113+00:00",
+    "content_sha256": "535862267459e3f5d9508c50264f65ca8404d8af58a0d861e0ed1b773675c912",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6f5fa690b2db99a27a14c000706649311ff359cf6f13248aaac78e56d07db91e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/VectorizedMirage/VectorizedMirage.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/VectorizedMirage/VectorizedMirage.md"
+  ],
+  "source_repository": "XDSEC/miniLCTF_2026",
+  "author": "XDSEC",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:53:51.477227+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "VectorizedMirage",
+      "obfuscation",
+      "MiniLCTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "3-python",
+      "phase": "analysis",
+      "title": "3. 解题脚本 (Python)",
+      "action": "Python",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct\n\ndef tea_decrypt(v, k):\n    v0, v1 = v[0], v[1]\n    delta = 0x9e3779b9\n    sum_val = (delta * 32) & 0xFFFFFFFF\n    for _ in range(32):\n        v1 = (v1 - (((v0 > 5) + k[3]))) & 0xFFFFFFFF\n        v0 = (v0 - (((v1 > 5) + k[1]))) & 0xFFFFFFFF\n        sum_val = (sum_val - delta) & 0xFFFFFFFF\n    return v0, v1\n\ndef xxtea_variant_decrypt(v, k):\n    # n = 2, delta = 0xB9E1C851\n    delta = 0xB9E1C851\n    rounds = 32\n    sum_val = (rounds * delta) & 0xFFFFFFFF\n    \n    v0, v1 = v[0], v[1]\n    \n    for _ in range(rounds):\n        e = (sum_val >> 3) & 3\n        # 解密顺序与加密相反：先解 p=1(v1)，再解 p=0(v0)\n        \n        # 解 p = 1\n        y = v0\n        z = v1\n        p = 1\n        mx = (((z >> 2 ^ y > 4 ^ z > 2 ^ y > 4 ^ z << 3)) ^ ((sum_val ^ y) + (k[(p & 3) ^ e] ^ z))) & 0xFFFFFFFF\n        v0 = (v0 - mx) & 0xFFFFFFFF\n        \n        sum_val = (sum_val - delta) & 0xFFFFFFFF\n        \n    return v0, v1\n\n# 数据准备\nK = [0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF00]\n\n# 1. 还原第一阶段 (TEA)\nres1 = [0x5c6c723e, 0xef5298d9, 0x62d93d11, 0x098a4e7f]\npart1 = \"\"\nfor i in range(0, 4, 2):\n    v = tea_decrypt(res1[i:i+2], K)\n    part1 += struct.pack(\"<II\", v[0], v[1]).decode()\n\n# 2. 还原第二阶段 (XXTEA VM)\nresults = [2529833208, 1707418237, 3875301845, 2348577753, \n           3088034044, 1569396279, 1056408561, 4141435365, \n           1008452449, 1778196976]\npart2 = \"\"\nfor i in range(0, 10, 2):\n    v = xxtea_variant_decrypt(results[i:i+2], K)\n    part2 += struct.pack(\"<II\", v[0], v[1]).decode()\n\nprint(f\"Flag: <REDACTED_FLAG>}}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. 总结",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4",
+      "phase": "analysis",
+      "title": "4. 总结",
+      "action": "1. 第一阶段是简单的 TEA 算法，用于迷惑选手，让人以为只是普通的逆向，也用于简单的防AI。 2. 第二阶段利用了 Windows 的 VEH 机制。由于 before_main 注册了大量 Handler，当程序执行到 debugbreak() 时，会产生异常并进入这些 Handler 中执行真正的 XXTEA 加密。 3. 注意点：XXTEA 变体中，位移参数被改成了 >>2, >4, >3）均与标准算法不同。 最终 Flag 格式为： 原题\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-command-2",
+      "phase": "analysis",
+      "title": "4. 总结 (command 2)",
+      "action": "1. 第一阶段是简单的 TEA 算法，用于迷惑选手，让人以为只是普通的逆向，也用于简单的防AI。 2. 第二阶段利用了 Windows 的 VEH 机制。由于 before_main 注册了大量 Handler，当程序执行到 debugbreak() 时，会产生异常并进入这些 Handler 中执行真正的 XXTEA 加密。 3. 注意点：XXTEA 变体中，位移参数被改成了 >>2, >4, >3）均与标准算法不同。 最终 Flag 格式为： 原题",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n\nchar input[128];// \"<REDACTED_FLAG>\";\nuint32_t results[] = { 2529833208, 1707418237,\n\t\t\t\t\t\t3875301845, 2348577753,\n\t\t\t\t\t\t3088034044, 1569396279,\n\t\t\t\t\t\t1056408561, 4141435365,\n\t\t\t\t\t\t1008452449, 1778196976 };\n\nsize_t offset = 22;\nvolatile size_t result_offset = 0;\n\n// --- 虚拟机状态 (VM State) ---\nstd::stack vm_stack;\n\n// 虚拟寄存器\nuint32_t R_V0 = 0;   // 明文/密文块 0\nuint32_t R_V1 = 0;   // 明文/密文块 1\nuint32_t R_SUM = 0;  // 累加器 sum\nuint32_t R_Y = 0;    // 临时变量 y\nuint32_t R_Z = 0;    // 临时变量 z\nuint32_t R_E = 0;    // 临时变量 e\n\n// 密钥 (硬编码)\nuint32_t K[4] = { 0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF00 };\n// 预期正确的密文结果 (举例)\nuint32_t EXPECTED_V0 = 0x8A23B1C5;\nuint32_t EXPECTED_V1 = 0x3F88E9D0;\n\nvolatile bool is_flag_correct = true;\n\n// --- VM 指令集 (VEH Handlers) ---\n#define NEXT_INST return EXCEPTION_CONTINUE_SEARCH\n\n// 1. 寄存器交互指令\nLONG CALLBACK VmPush_V0(PEXCEPTION_POINTERS p) { vm_stack.push(R_V0); NEXT_INST; }\nLONG CALLBACK VmPush_V1(PEXCEPTION_POINTERS p) { vm_stack.push(R_V1); NEXT_INST; }\nLONG CALLBACK VmPush_SUM(PEXCEPTION_POINTERS p) { vm_stack.push(R_SUM); NEXT_INST; }\nLONG CALLBACK VmPush_Y(PEXCEPTION_POINTERS p) { vm_stack.push(R_Y); NEXT_INST; }\nLONG CALLBACK VmPush_Z(PEXCEPTION_POINTERS p) { vm_stack.push(R_Z); NEXT_INST; }\nLONG CALLBACK VmPush_E(PEXCEPTION_POINTERS p) { vm_stack.push(R_E); NEXT_INST; }\n\nLONG CALLBACK VmPop_V0(PEXCEPTION_POINTERS p) { R_V0 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_V1(PEXCEPTION_POINTERS p) { R_V1 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_SUM(PEXCEPTION_POINTERS p) { R_SUM = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_Y(PEXCEPTION_POINTERS p) { R_Y = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_Z(PEXCEPTION_POINTERS p) { R_Z = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_E(PEXCEPTION_POINTERS p) { R_E = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\n\n// 2. 常量指令 (为 XXTEA 定制)\nLONG CALLBACK VmPush_Delta(PEXCEPTION_POINTERS p) { vm_stack.push(0xB9E1C851); NEXT_INST; }\nLONG CALLBACK VmPush_3(PEXCEPTION_POINTERS p) { vm_stack.push(3); NEXT_INST; }\nLONG CALLBACK VmPush_1(PEXCEPTION_POINTERS p) { vm_stack.push(1); NEXT_INST; }\n\n// 3. 算术与逻辑指令 (注意出栈顺序：先弹的是右操作数 b，后弹的是 a)\nLONG CALLBACK VmAdd(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(a + b); NEXT_INST;\n}\nLONG CALLBACK VmNot(PEXCEPTION_POINTERS p) {\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(~a); NEXT_INST;\n}\n\nLONG CALLBACK VmAnd(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(a & b); NEXT_INST;\n}\n\n// 辅助栈指令\nLONG CALLBACK VmDup(PEXCEPTION_POINTERS p) {\n\tvm_stack.push(vm_stack.top()); NEXT_INST;\n}\n\nLONG CALLBACK VmSwap(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(b); vm_stack.push(a); NEXT_INST;\n}\n\n// 4. 移位指令 (为绕过传参，直接硬编码 XXTEA 所需的偏移量)\nLONG CALLBACK VmShr2(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 3); NEXT_INST; }\nLONG CALLBACK VmShr3(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 4); NEXT_INST; }\nLONG CALLBACK VmShr5(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 2); NEXT_INST; }\nLONG CALLBACK VmShl2(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a ContextRecord->Rip += 1;\n#else\n\tp->ContextRecord->Eip += 1;\n#endif\n\treturn EXCEPTION_CONTINUE_EXECUTION;\n}\n\n// --- 虚拟机\"编译器\" (将 XXTEA 逻辑组装成 VEH 链) ---\n\n#define EMIT(handler) AddVectoredExceptionHandler(0, handler)\n\nuint32_t R_T1 = 0;\nuint32_t R_T2 = 0;\n\nLONG CALLBACK VmPop_T1(PEXCEPTION_POINTERS p) { R_T1 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_T2(PEXCEPTION_POINTERS p) { R_T2 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPush_T1(PEXCEPTION_POINTERS p) { vm_stack.push(R_T1); NEXT_INST; }\nLONG CALLBACK VmPush_T2(PEXCEPTION_POINTERS p) { vm_stack.push(R_T2); NEXT_INST; }\nLONG CALLBACK VmXXT_NEXT(PEXCEPTION_POINTERS p) {\n\tR_V0 = *(uint32_t*)(input + offset);\n\tR_V1 = *(uint32_t",
+      "language": "cpp",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "3-python",
+      "phase": "analysis",
+      "title": "3. 解题脚本 (Python)",
+      "action": "Python",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct\n\ndef tea_decrypt(v, k):\n    v0, v1 = v[0], v[1]\n    delta = 0x9e3779b9\n    sum_val = (delta * 32) & 0xFFFFFFFF\n    for _ in range(32):\n        v1 = (v1 - (((v0 > 5) + k[3]))) & 0xFFFFFFFF\n        v0 = (v0 - (((v1 > 5) + k[1]))) & 0xFFFFFFFF\n        sum_val = (sum_val - delta) & 0xFFFFFFFF\n    return v0, v1\n\ndef xxtea_variant_decrypt(v, k):\n    # n = 2, delta = 0xB9E1C851\n    delta = 0xB9E1C851\n    rounds = 32\n    sum_val = (rounds * delta) & 0xFFFFFFFF\n    \n    v0, v1 = v[0], v[1]\n    \n    for _ in range(rounds):\n        e = (sum_val >> 3) & 3\n        # 解密顺序与加密相反：先解 p=1(v1)，再解 p=0(v0)\n        \n        # 解 p = 1\n        y = v0\n        z = v1\n        p = 1\n        mx = (((z >> 2 ^ y > 4 ^ z > 2 ^ y > 4 ^ z << 3)) ^ ((sum_val ^ y) + (k[(p & 3) ^ e] ^ z))) & 0xFFFFFFFF\n        v0 = (v0 - mx) & 0xFFFFFFFF\n        \n        sum_val = (sum_val - delta) & 0xFFFFFFFF\n        \n    return v0, v1\n\n# 数据准备\nK = [0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF00]\n\n# 1. 还原第一阶段 (TEA)\nres1 = [0x5c6c723e, 0xef5298d9, 0x62d93d11, 0x098a4e7f]\npart1 = \"\"\nfor i in range(0, 4, 2):\n    v = tea_decrypt(res1[i:i+2], K)\n    part1 += struct.pack(\"<II\", v[0], v[1]).decode()\n\n# 2. 还原第二阶段 (XXTEA VM)\nresults = [2529833208, 1707418237, 3875301845, 2348577753, \n           3088034044, 1569396279, 1056408561, 4141435365, \n           1008452449, 1778196976]\npart2 = \"\"\nfor i in range(0, 10, 2):\n    v = xxtea_variant_decrypt(results[i:i+2], K)\n    part2 += struct.pack(\"<II\", v[0], v[1]).decode()\n\nprint(f\"Flag: <REDACTED_FLAG>}}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. 总结",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4",
+      "phase": "analysis",
+      "title": "4. 总结",
+      "action": "1. 第一阶段是简单的 TEA 算法，用于迷惑选手，让人以为只是普通的逆向，也用于简单的防AI。 2. 第二阶段利用了 Windows 的 VEH 机制。由于 before_main 注册了大量 Handler，当程序执行到 debugbreak() 时，会产生异常并进入这些 Handler 中执行真正的 XXTEA 加密。 3. 注意点：XXTEA 变体中，位移参数被改成了 >>2, >4, >3）均与标准算法不同。 最终 Flag 格式为： 原题\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-command-2",
+      "phase": "analysis",
+      "title": "4. 总结 (command 2)",
+      "action": "1. 第一阶段是简单的 TEA 算法，用于迷惑选手，让人以为只是普通的逆向，也用于简单的防AI。 2. 第二阶段利用了 Windows 的 VEH 机制。由于 before_main 注册了大量 Handler，当程序执行到 debugbreak() 时，会产生异常并进入这些 Handler 中执行真正的 XXTEA 加密。 3. 注意点：XXTEA 变体中，位移参数被改成了 >>2, >4, >3）均与标准算法不同。 最终 Flag 格式为： 原题",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n\nchar input[128];// \"<REDACTED_FLAG>\";\nuint32_t results[] = { 2529833208, 1707418237,\n\t\t\t\t\t\t3875301845, 2348577753,\n\t\t\t\t\t\t3088034044, 1569396279,\n\t\t\t\t\t\t1056408561, 4141435365,\n\t\t\t\t\t\t1008452449, 1778196976 };\n\nsize_t offset = 22;\nvolatile size_t result_offset = 0;\n\n// --- 虚拟机状态 (VM State) ---\nstd::stack vm_stack;\n\n// 虚拟寄存器\nuint32_t R_V0 = 0;   // 明文/密文块 0\nuint32_t R_V1 = 0;   // 明文/密文块 1\nuint32_t R_SUM = 0;  // 累加器 sum\nuint32_t R_Y = 0;    // 临时变量 y\nuint32_t R_Z = 0;    // 临时变量 z\nuint32_t R_E = 0;    // 临时变量 e\n\n// 密钥 (硬编码)\nuint32_t K[4] = { 0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF00 };\n// 预期正确的密文结果 (举例)\nuint32_t EXPECTED_V0 = 0x8A23B1C5;\nuint32_t EXPECTED_V1 = 0x3F88E9D0;\n\nvolatile bool is_flag_correct = true;\n\n// --- VM 指令集 (VEH Handlers) ---\n#define NEXT_INST return EXCEPTION_CONTINUE_SEARCH\n\n// 1. 寄存器交互指令\nLONG CALLBACK VmPush_V0(PEXCEPTION_POINTERS p) { vm_stack.push(R_V0); NEXT_INST; }\nLONG CALLBACK VmPush_V1(PEXCEPTION_POINTERS p) { vm_stack.push(R_V1); NEXT_INST; }\nLONG CALLBACK VmPush_SUM(PEXCEPTION_POINTERS p) { vm_stack.push(R_SUM); NEXT_INST; }\nLONG CALLBACK VmPush_Y(PEXCEPTION_POINTERS p) { vm_stack.push(R_Y); NEXT_INST; }\nLONG CALLBACK VmPush_Z(PEXCEPTION_POINTERS p) { vm_stack.push(R_Z); NEXT_INST; }\nLONG CALLBACK VmPush_E(PEXCEPTION_POINTERS p) { vm_stack.push(R_E); NEXT_INST; }\n\nLONG CALLBACK VmPop_V0(PEXCEPTION_POINTERS p) { R_V0 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_V1(PEXCEPTION_POINTERS p) { R_V1 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_SUM(PEXCEPTION_POINTERS p) { R_SUM = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_Y(PEXCEPTION_POINTERS p) { R_Y = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_Z(PEXCEPTION_POINTERS p) { R_Z = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_E(PEXCEPTION_POINTERS p) { R_E = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\n\n// 2. 常量指令 (为 XXTEA 定制)\nLONG CALLBACK VmPush_Delta(PEXCEPTION_POINTERS p) { vm_stack.push(0xB9E1C851); NEXT_INST; }\nLONG CALLBACK VmPush_3(PEXCEPTION_POINTERS p) { vm_stack.push(3); NEXT_INST; }\nLONG CALLBACK VmPush_1(PEXCEPTION_POINTERS p) { vm_stack.push(1); NEXT_INST; }\n\n// 3. 算术与逻辑指令 (注意出栈顺序：先弹的是右操作数 b，后弹的是 a)\nLONG CALLBACK VmAdd(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(a + b); NEXT_INST;\n}\nLONG CALLBACK VmNot(PEXCEPTION_POINTERS p) {\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(~a); NEXT_INST;\n}\n\nLONG CALLBACK VmAnd(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(a & b); NEXT_INST;\n}\n\n// 辅助栈指令\nLONG CALLBACK VmDup(PEXCEPTION_POINTERS p) {\n\tvm_stack.push(vm_stack.top()); NEXT_INST;\n}\n\nLONG CALLBACK VmSwap(PEXCEPTION_POINTERS p) {\n\tuint32_t b = vm_stack.top(); vm_stack.pop();\n\tuint32_t a = vm_stack.top(); vm_stack.pop();\n\tvm_stack.push(b); vm_stack.push(a); NEXT_INST;\n}\n\n// 4. 移位指令 (为绕过传参，直接硬编码 XXTEA 所需的偏移量)\nLONG CALLBACK VmShr2(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 3); NEXT_INST; }\nLONG CALLBACK VmShr3(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 4); NEXT_INST; }\nLONG CALLBACK VmShr5(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a >> 2); NEXT_INST; }\nLONG CALLBACK VmShl2(PEXCEPTION_POINTERS p) { uint32_t a = vm_stack.top(); vm_stack.pop(); vm_stack.push(a ContextRecord->Rip += 1;\n#else\n\tp->ContextRecord->Eip += 1;\n#endif\n\treturn EXCEPTION_CONTINUE_EXECUTION;\n}\n\n// --- 虚拟机\"编译器\" (将 XXTEA 逻辑组装成 VEH 链) ---\n\n#define EMIT(handler) AddVectoredExceptionHandler(0, handler)\n\nuint32_t R_T1 = 0;\nuint32_t R_T2 = 0;\n\nLONG CALLBACK VmPop_T1(PEXCEPTION_POINTERS p) { R_T1 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPop_T2(PEXCEPTION_POINTERS p) { R_T2 = vm_stack.top(); vm_stack.pop(); NEXT_INST; }\nLONG CALLBACK VmPush_T1(PEXCEPTION_POINTERS p) { vm_stack.push(R_T1); NEXT_INST; }\nLONG CALLBACK VmPush_T2(PEXCEPTION_POINTERS p) { vm_stack.push(R_T2); NEXT_INST; }\nLONG CALLBACK VmXXT_NEXT(PEXCEPTION_POINTERS p) {\n\tR_V0 = *(uint32_t*)(input + offset);\n\tR_V1 = *(uint32_t",
+      "language": "cpp",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:53:52.864944+00:00",
+  "updated_at": "2026-11-27T12:53:52.864966+00:00"
+}

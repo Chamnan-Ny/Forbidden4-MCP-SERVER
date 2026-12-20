@@ -1,0 +1,302 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "snapd-dirty-sock-v2-install-hook-privesc",
+  "technique_id": "TECH-7023725F1BB1D090",
+  "name": "snapd Dirty Sock v2 install-hook privilege escalation",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "privilege_escalation",
+  "platform": "Ubuntu with snapd 2.32.x and the snapd UNIX socket",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "snapd",
+    "snap-confine",
+    "UNIX sockets",
+    "snap hooks",
+    "Ubuntu 18.04"
+  ],
+  "description": "snapd 2.32.x trusts UID data derived from a UNIX socket peer. Dirty Sock v2 binds a socket whose filename contains ';uid=0;', making snapd believe the request comes from root. The attacker sideloads a devmode snap whose install hook runs as root. The hook creates a sudo-capable local user (or a setuid host shell), yielding root.",
+  "concept": "Abuse the snapd API and a malicious snap install hook to create a root-capable account or setuid shell.",
+  "objective": "Abuse the snapd API and a malicious snap install hook to create a root-capable account or setuid shell.",
+  "prerequisites": [],
+  "indicators": [
+    "snap --version reports 2.32.x (for example 2.32.5+18.04).",
+    "/usr/lib/snapd/snap-confine is SGID root.",
+    "/run/snapd.socket is accessible to the current user.",
+    "snap list/install works without interactive authentication."
+  ],
+  "flag_method": {
+    "method": "Read /root/root.txt or another root-only flag after sudo.",
+    "location": "/root or another root-only path.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "The snap install hook runs as root even though the snap is devmode and unsigned.",
+    "The ';uid=0;' socket name spoofs the peer UID accepted by vulnerable snapd.",
+    "The hook may create the user asynchronously; re-check /etc/passwd after the change completes.",
+    "One of the SSH ports may be a honeypot; verify which one accepts the new account."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "public",
+    "url": "https://github.com/initstring/dirty_sock",
+    "author": "initstring; validated on TryHackMe Year of the Jellyfish",
+    "retrieved_at": "2026-12-03",
+    "source_urls": [
+      "https://github.com/initstring/dirty_sock"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/initstring/dirty_sock"
+  ],
+  "source_repository": "public",
+  "author": "initstring; validated on TryHackMe Year of the Jellyfish",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on TryHackMe Year of the Jellyfish: dirty_sockv2.py created the dirty_sock sudo user, which logged in over the real SSH port and read /root/root.txt via sudo.",
+    "evidence": "snap 2.32.5+18.04; dirty_sock appeared in /etc/passwd and group sudo; sudo -l showed (ALL:ALL) ALL.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-03T13:16:40.487139+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on TryHackMe Year of the Jellyfish: dirty_sockv2.py created the dirty_sock sudo user, which logged in over the real SSH port and read /root/root.txt via sudo. snap 2.32.5+18.04; dirty_sock appeared in /etc/passwd and group sudo; sudo -l showed (ALL:ALL) ALL.",
+  "when": {
+    "signals": [
+      "snapd 2.32.x",
+      "snap-confine SGID root",
+      "snapd socket reachable",
+      "Ubuntu 18.04"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "check-version",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm snapd version and socket access",
+      "action": "Check snap --version, the snap-confine permissions, and whether the snapd socket is usable. Dirty Sock v2 targets snapd 2.32.x.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "snap --version; ls -l /usr/lib/snapd/snap-confine; ls -l /run/snapd.socket",
+      "commands": [
+        {
+          "shell": "snap --version; ls -l /usr/lib/snapd/snap-confine; ls -l /run/snapd.socket",
+          "description": "",
+          "expected": "snapd 2.32.x and an accessible /run/snapd.socket."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "snapd 2.32.x and an accessible /run/snapd.socket.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the socket is not accessible, obtain a shell as a user in the appropriate group or use another privesc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "run-dirty-sock",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Run Dirty Sock v2",
+      "action": "Run the public dirty_sockv2.py. It creates a UNIX socket with ';uid=0;' in the name, connects to snapd, sideloads a trojan snap, and its install hook creates a user named dirty_sock with sudo rights.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 dirty_sockv2.py",
+      "commands": [
+        {
+          "shell": "python3 dirty_sockv2.py",
+          "description": "",
+          "expected": "The script reports success and creates /home/dirty_sock; the user is in the sudo group."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The script reports success and creates /home/dirty_sock; the user is in the sudo group.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Wait for the snap install hook to finish; verify /etc/passwd and /etc/group. If the hook's useradd fails, build a snap with a hook using absolute paths or copy a host bash setuid.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "become-root",
+      "order": 3,
+      "phase": "post_exploitation",
+      "title": "Use the new account for root",
+      "action": "Switch to dirty_sock with the password dirty_sock, then use sudo. If su complains about no TTY, allocate a PTY or SSH to the real SSH port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "su dirty_sock -c 'sudo -S cat /root/root.txt'",
+      "commands": [
+        {
+          "shell": "su dirty_sock -c 'sudo -S cat /root/root.txt'",
+          "description": "",
+          "expected": "Root-owned flag or shell."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Root-owned flag or shell.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use python3 -c 'import pty;pty.spawn(\"/bin/bash\")' to get a TTY; try the alternate SSH port if the first is a honeypot.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "check-version",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm snapd version and socket access",
+      "action": "Check snap --version, the snap-confine permissions, and whether the snapd socket is usable. Dirty Sock v2 targets snapd 2.32.x.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "snap --version; ls -l /usr/lib/snapd/snap-confine; ls -l /run/snapd.socket",
+      "commands": [
+        {
+          "shell": "snap --version; ls -l /usr/lib/snapd/snap-confine; ls -l /run/snapd.socket",
+          "description": "",
+          "expected": "snapd 2.32.x and an accessible /run/snapd.socket."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "snapd 2.32.x and an accessible /run/snapd.socket.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the socket is not accessible, obtain a shell as a user in the appropriate group or use another privesc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "run-dirty-sock",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Run Dirty Sock v2",
+      "action": "Run the public dirty_sockv2.py. It creates a UNIX socket with ';uid=0;' in the name, connects to snapd, sideloads a trojan snap, and its install hook creates a user named dirty_sock with sudo rights.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 dirty_sockv2.py",
+      "commands": [
+        {
+          "shell": "python3 dirty_sockv2.py",
+          "description": "",
+          "expected": "The script reports success and creates /home/dirty_sock; the user is in the sudo group."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The script reports success and creates /home/dirty_sock; the user is in the sudo group.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Wait for the snap install hook to finish; verify /etc/passwd and /etc/group. If the hook's useradd fails, build a snap with a hook using absolute paths or copy a host bash setuid.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "become-root",
+      "order": 3,
+      "phase": "post_exploitation",
+      "title": "Use the new account for root",
+      "action": "Switch to dirty_sock with the password dirty_sock, then use sudo. If su complains about no TTY, allocate a PTY or SSH to the real SSH port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "su dirty_sock -c 'sudo -S cat /root/root.txt'",
+      "commands": [
+        {
+          "shell": "su dirty_sock -c 'sudo -S cat /root/root.txt'",
+          "description": "",
+          "expected": "Root-owned flag or shell."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Root-owned flag or shell.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use python3 -c 'import pty;pty.spawn(\"/bin/bash\")' to get a TTY; try the alternate SSH port if the first is a honeypot.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "dirty_sockv2.py",
+    "curl",
+    "ssh"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-03T13:16:40.487464+00:00",
+  "updated_at": "2026-12-03T13:16:40.523306+00:00"
+}

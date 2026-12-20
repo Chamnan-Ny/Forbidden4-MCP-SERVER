@@ -1,0 +1,356 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "MNN",
+    "FlatBuffer",
+    "runtime operator names",
+    "model extraction"
+  ],
+  "related_techniques": [
+    "ollvm-arm64-unicorn",
+    "frida-instrumentation"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Encrypted model and recovered AES key",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decrypted MNN FlatBuffer and runtime operator names",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Seed derivation and decrypted flag",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Model decrypted and loads",
+      "Runtime names captured",
+      "Seed derived and flag decrypted"
+    ],
+    "artifacts": [
+      "model.mnn",
+      "runtime names",
+      "seed"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Model fails to load",
+      "likely_cause": "Wrong prefix/padding or key",
+      "alternative": "Dump the decrypted buffer and compare with a known FlatBuffer header",
+      "next_technique": "mobile-reversing"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 90,
+    "max_minutes": 240,
+    "notes": "Model extraction and runtime-name capture dominate."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-mnn-model-runtime-trap",
+  "technique_id": "TECH-8270AC17E9E0F090",
+  "name": "MNN model extraction — runtime operator-name seed trap",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "mobile_reversing",
+  "platform": "Encrypted MNN FlatBuffer in Android/iOS apps",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "MNN",
+    "FlatBuffer",
+    "AES-128-ECB",
+    "Android/iOS"
+  ],
+  "description": "The app ships an AES-encrypted, base64-wrapped MNN model. Hook the native AES helper to recover the key, decrypt and skip the FlatBuffer prefix, then load the model and capture post-optimization runtime operator names. Static names are pre-optimization and produce the wrong seed; the native code derives the seed from runtime callback names.",
+  "concept": "MNN rewrites/fuses/renames operators at session creation; the trusted names exist only at runtime, so static FlatBuffer names are a deliberate trap.",
+  "objective": "Extract and run an encrypted MNN model and derive the correct runtime seed.",
+  "prerequisites": [],
+  "indicators": [
+    "assets/*.mnn.enc",
+    "AES-128-ECB helper in nativeCreate",
+    "Base64 + 9-byte prefix",
+    "MNN::Interpreter and runSessionWithCallBackInfo"
+  ],
+  "flag_method": {
+    "method": "Use the runtime-derived seed to decrypt the flag.",
+    "location": "Native decryptor output.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Static FlatBuffer operator names are pre-optimization; runtime names are post-optimization.",
+    "MNN fuses/renames operators at session creation, so the trap is structural.",
+    "AES key recovery via nativeCreate hook is the entry point."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from the source writeup; not independently executed.",
+    "evidence": "local corpus writeup",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:57:34.344495+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from the source writeup; not independently executed. local corpus writeup",
+  "when": {
+    "signals": [
+      "MNN model",
+      "mnn.enc",
+      "runtime operator names",
+      "AES helper"
+    ],
+    "services": [],
+    "os": "android",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "extract",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Locate and decrypt the model",
+      "action": "Find the encrypted model in assets, hook the native AES helper, and recover the key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -l {attachment} | grep -i mnn; # hook the AES function during nativeCreate with Frida and log its key argument",
+      "commands": [
+        {
+          "shell": "unzip -l {attachment} | grep -i mnn; # hook the AES function during nativeCreate with Frida and log its key argument",
+          "description": "",
+          "expected": "The AES-128-ECB key and the encrypted model bytes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The AES-128-ECB key and the encrypted model bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Emulate nativeCreate with Unicorn and dump the key buffer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Decode to a valid FlatBuffer",
+      "action": "AES-decrypt, strip null padding, base64-decode, and skip the 9-byte prefix.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from Crypto.Cipher import AES\nimport base64\nAES_KEY = bytes.fromhex('<aes_key_hex>')\nraw = open('touch_model.mnn.enc','rb').read()\ndec = AES.new(AES_KEY, AES.MODE_ECB).decrypt(raw).rstrip(b'\\x00')\nmodel = base64.b64decode(dec)[9:]\nopen('touch_model.mnn','wb').write(model)",
+      "language": "python",
+      "tool": "",
+      "expected": "A valid MNN FlatBuffer that loads in the interpreter.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the prefix length and padding; inspect the first bytes for the FlatBuffer magic.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "runtime",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Capture post-optimization operator names",
+      "action": "Load the model and log operator names during session creation/run callbacks.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import MNN\ninterp = MNN.Interpreter('touch_model.mnn')\nsession = interp.createSession({})\n# register the callback used by runSessionWithCallBackInfo and collect op names\n# static FlatBuffer names are pre-optimization; use the runtime names",
+      "language": "python",
+      "tool": "",
+      "expected": "Runtime names such as *_raster_0 that differ from the static names.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use MNN's Python callback or instrument the C++ session with Frida.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "seed",
+      "order": 4,
+      "phase": "verification",
+      "title": "Derive the seed and decrypt the flag",
+      "action": "Hash each runtime name with FNV-1a-64, sum the hashes, multiply by 64, and use the result as the key seed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "def fnv1a64(data):\n    h = 0xcbf29ce484222325\n    for b in data:\n        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff\n    return h\ntotal = sum(fnv1a64(n.encode()) for n in runtime_names)\nseed = (total * 64) & 0xffffffffffffffff",
+      "language": "python",
+      "tool": "",
+      "expected": "The correct seed that decrypts the flag material.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Verify against the native derivation; static names will give a wrong seed.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "extract",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Locate and decrypt the model",
+      "action": "Find the encrypted model in assets, hook the native AES helper, and recover the key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -l {attachment} | grep -i mnn; # hook the AES function during nativeCreate with Frida and log its key argument",
+      "commands": [
+        {
+          "shell": "unzip -l {attachment} | grep -i mnn; # hook the AES function during nativeCreate with Frida and log its key argument",
+          "description": "",
+          "expected": "The AES-128-ECB key and the encrypted model bytes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The AES-128-ECB key and the encrypted model bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Emulate nativeCreate with Unicorn and dump the key buffer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Decode to a valid FlatBuffer",
+      "action": "AES-decrypt, strip null padding, base64-decode, and skip the 9-byte prefix.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from Crypto.Cipher import AES\nimport base64\nAES_KEY = bytes.fromhex('<aes_key_hex>')\nraw = open('touch_model.mnn.enc','rb').read()\ndec = AES.new(AES_KEY, AES.MODE_ECB).decrypt(raw).rstrip(b'\\x00')\nmodel = base64.b64decode(dec)[9:]\nopen('touch_model.mnn','wb').write(model)",
+      "language": "python",
+      "tool": "",
+      "expected": "A valid MNN FlatBuffer that loads in the interpreter.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the prefix length and padding; inspect the first bytes for the FlatBuffer magic.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "runtime",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Capture post-optimization operator names",
+      "action": "Load the model and log operator names during session creation/run callbacks.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import MNN\ninterp = MNN.Interpreter('touch_model.mnn')\nsession = interp.createSession({})\n# register the callback used by runSessionWithCallBackInfo and collect op names\n# static FlatBuffer names are pre-optimization; use the runtime names",
+      "language": "python",
+      "tool": "",
+      "expected": "Runtime names such as *_raster_0 that differ from the static names.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use MNN's Python callback or instrument the C++ session with Frida.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "seed",
+      "order": 4,
+      "phase": "verification",
+      "title": "Derive the seed and decrypt the flag",
+      "action": "Hash each runtime name with FNV-1a-64, sum the hashes, multiply by 64, and use the result as the key seed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "def fnv1a64(data):\n    h = 0xcbf29ce484222325\n    for b in data:\n        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff\n    return h\ntotal = sum(fnv1a64(n.encode()) for n in runtime_names)\nseed = (total * 64) & 0xffffffffffffffff",
+      "language": "python",
+      "tool": "",
+      "expected": "The correct seed that decrypts the flag material.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Verify against the native derivation; static names will give a wrong seed.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "frida",
+    "unicorn",
+    "python3",
+    "MNN",
+    "pycryptodome"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.345551+00:00",
+  "updated_at": "2026-12-02T15:57:34.345575+00:00"
+}

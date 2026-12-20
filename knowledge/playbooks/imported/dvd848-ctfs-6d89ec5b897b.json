@@ -1,0 +1,132 @@
+{
+  "id": "dvd848-ctfs-6d89ec5b897b",
+  "technique_id": "TECH-AA98C6A5BE78C230",
+  "name": "Double DES",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "picoCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    ".NET"
+  ],
+  "description": "I wanted an encryption service that's more secure than regular DES, but not as slow as 3DES... The flag is not in standard format.",
+  "concept": "I wanted an encryption service that's more secure than regular DES, but not as slow as 3DES... The flag is not in standard format.",
+  "objective": "Reproduce the documented solution for Double DES and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "The write-up states: The flag is not in standard format",
+    "location": "solution text",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_picoCTF/Double_DES.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2021_picoCTF/Double_DES.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:57:31.072272+00:00",
+    "content_sha256": "2c8799a732a935bd3b55a39a8470bc0bd5f019ee5362dad1650da847374992ec",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "44538555bc06b9028c0ff346ef9d0f3998bcbffd34d85e2ea07d64878a8ad0a6",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_picoCTF/Double_DES.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2021_picoCTF/Double_DES.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:57:31.072310+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Double DES",
+      "aes",
+      "picoCTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "We get the encrypted output of the flag. We are also allowed to encrypt our own input, which means that we are able to inspect an encrypted output for which we know the plaintext. Since the encryption scheme just encrypts the data twice using two keys, it is vulnerable to a Meet-in-the-middle attack: When trying to improve the security of a block cipher, a tempting idea is to encrypt the data several times using multiple keys. One might think this doubles or even n-tuples the security of the mul",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/python3 -u\nfrom pwn import *\n\nfrom Crypto.Cipher import DES\nimport itertools\nimport string\n\nKEY_LEN = 6\n\ndef pad(msg):\n    block_len = 8\n    over = len(msg) % block_len\n    pad = block_len - over\n    return (msg + \" \" * pad).encode()\n\ndef double_decrypt(m, key1, key2):\n    cipher2 = DES.new(key2, DES.MODE_ECB)\n    dec_msg = cipher2.decrypt(m)\n\n    cipher1 = DES.new(key1, DES.MODE_ECB)\n    return cipher1.decrypt(dec_msg)\n\ndef all_possible_keys():\n    return itertools.product(string.digits, repeat=KEY_LEN)\n\nr = remote(\"mercury.picoctf.net\", 1903)\nr.recvline()\nflag = r.recvlineS().strip()\nlog.info(\"Encrypted flag: {}\".format(flag))\n\nto_encrypt = b'a'\nlog.info(\"Trying to encrypt '{}'\".format(to_encrypt))\nr.sendlineafter(\"What data would you like to encrypt?\", enhex(to_encrypt))\na_enc = r.recvlineS().strip()\nlog.info(\"Encrypted form: {}\".format(a_enc))\na_enc = bytes.fromhex(a_enc)\n\na_padded = pad(to_encrypt.decode())\n\nd = {}\n\nwith log.progress('Encrypting plaintext with all possible keys') as p:\n    for k1 in all_possible_keys():\n        k1 = pad(\"\".join(k1))\n        p.status(\"Key: {}\".format(k1))\n        cipher1 = DES.new(k1, DES.MODE_ECB)\n        enc = cipher1.encrypt(a_padded)\n        d[enc] = k1\n\nwith log.progress('Decrypting ciphertext with all possible keys') as p:\n    for k2 in all_possible_keys():\n        k2 = pad(\"\".join(k2))\n        p.status(\"Key: {}\".format(k2))\n        cipher2 = DES.new(k2, DES.MODE_ECB)\n        dec = cipher2.decrypt(a_enc)\n        if dec in d:\n            k1 = d[dec]\n            log.info(\"Found match, key1 = {}, key2 = {}\".format(k1, k2))\n            log.success(double_decrypt(unhex(flag), k1, k2))\n            break",
+      "language": "python",
+      "tool": "",
+      "expected": "┌──(user@kali)-[/media/sf_CTFs/pico/Double_DES]\n└─$ python3 solve.py\n[+] Opening connection to mercury.picoctf.net on port 1903: Done\n[*] Encrypted flag: a47d8e5b366215bea6621ae98d347e7e02b22bae01beb596ead9f4fdbeb09629e12aade04cc8df1a\n[*] Trying to encrypt 'b'a''\n[*] Encrypted form: 00c9603b6bb1a03b\n[+] Encrypting plaintext with all possible keys: Done\n[+] Decrypting ciphertext with all possible keys: Done\n[*] Found match, key1 = b'137731  ', key2 = b'004204  '\n[+] cb120914153b84dbc68fedd574b395f2",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "We get the encrypted output of the flag. We are also allowed to encrypt our own input, which means that we are able to inspect an encrypted output for which we know the plaintext. Since the encryption scheme just encrypts the data twice using two keys, it is vulnerable to a Meet-in-the-middle attack: When trying to improve the security of a block cipher, a tempting idea is to encrypt the data several times using multiple keys. One might think this doubles or even n-tuples the security of the mul",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/python3 -u\nfrom pwn import *\n\nfrom Crypto.Cipher import DES\nimport itertools\nimport string\n\nKEY_LEN = 6\n\ndef pad(msg):\n    block_len = 8\n    over = len(msg) % block_len\n    pad = block_len - over\n    return (msg + \" \" * pad).encode()\n\ndef double_decrypt(m, key1, key2):\n    cipher2 = DES.new(key2, DES.MODE_ECB)\n    dec_msg = cipher2.decrypt(m)\n\n    cipher1 = DES.new(key1, DES.MODE_ECB)\n    return cipher1.decrypt(dec_msg)\n\ndef all_possible_keys():\n    return itertools.product(string.digits, repeat=KEY_LEN)\n\nr = remote(\"mercury.picoctf.net\", 1903)\nr.recvline()\nflag = r.recvlineS().strip()\nlog.info(\"Encrypted flag: {}\".format(flag))\n\nto_encrypt = b'a'\nlog.info(\"Trying to encrypt '{}'\".format(to_encrypt))\nr.sendlineafter(\"What data would you like to encrypt?\", enhex(to_encrypt))\na_enc = r.recvlineS().strip()\nlog.info(\"Encrypted form: {}\".format(a_enc))\na_enc = bytes.fromhex(a_enc)\n\na_padded = pad(to_encrypt.decode())\n\nd = {}\n\nwith log.progress('Encrypting plaintext with all possible keys') as p:\n    for k1 in all_possible_keys():\n        k1 = pad(\"\".join(k1))\n        p.status(\"Key: {}\".format(k1))\n        cipher1 = DES.new(k1, DES.MODE_ECB)\n        enc = cipher1.encrypt(a_padded)\n        d[enc] = k1\n\nwith log.progress('Decrypting ciphertext with all possible keys') as p:\n    for k2 in all_possible_keys():\n        k2 = pad(\"\".join(k2))\n        p.status(\"Key: {}\".format(k2))\n        cipher2 = DES.new(k2, DES.MODE_ECB)\n        dec = cipher2.decrypt(a_enc)\n        if dec in d:\n            k1 = d[dec]\n            log.info(\"Found match, key1 = {}, key2 = {}\".format(k1, k2))\n            log.success(double_decrypt(unhex(flag), k1, k2))\n            break",
+      "language": "python",
+      "tool": "",
+      "expected": "┌──(user@kali)-[/media/sf_CTFs/pico/Double_DES]\n└─$ python3 solve.py\n[+] Opening connection to mercury.picoctf.net on port 1903: Done\n[*] Encrypted flag: a47d8e5b366215bea6621ae98d347e7e02b22bae01beb596ead9f4fdbeb09629e12aade04cc8df1a\n[*] Trying to encrypt 'b'a''\n[*] Encrypted form: 00c9603b6bb1a03b\n[+] Encrypting plaintext with all possible keys: Done\n[+] Decrypting ciphertext with all possible keys: Done\n[*] Found match, key1 = b'137731  ', key2 = b'004204  '\n[+] cb120914153b84dbc68fedd574b395f2",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "strings",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:57:31.511208+00:00",
+  "updated_at": "2026-11-26T13:57:31.511227+00:00"
+}

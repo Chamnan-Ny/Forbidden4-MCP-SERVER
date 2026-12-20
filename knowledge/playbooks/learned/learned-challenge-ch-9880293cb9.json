@@ -1,0 +1,176 @@
+{
+  "id": "learned-challenge-ch-9880293cb9",
+  "technique_id": "TECH-4F30A48E21322682",
+  "name": "Solved challenge: View Source (split flag in comment + base64 JS)",
+  "category": "web",
+  "schema_category": "",
+  "subcategory": "source_disclosure",
+  "platform": "Hacklido / HackCTF beginner web",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "HTML",
+    "JavaScript",
+    "Base64"
+  ],
+  "description": "A static page hides a flag in two pieces: one half in an HTML comment, the other half base64-encoded in a JavaScript constant. Viewing the source and decoding/reassembling recovers the flag. No server-side vulnerability is involved.",
+  "concept": "Recover and reassemble a flag split across client-side source artifacts.",
+  "objective": "Recover and reassemble a flag split across client-side source artifacts.",
+  "prerequisites": [],
+  "indicators": [
+    "Page claims the flag is hidden but not visible",
+    "Hints mention right-click / view source / developer comments",
+    "Static HTML with inline script and no form or API"
+  ],
+  "flag_method": {
+    "method": "Concatenate the HTML-comment prefix with the base64-decoded JS constant.",
+    "location": "HTML comment + inline JavaScript string",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "A comment ending mid-word (e.g. 'PREFIX{v1ew_') signals a split flag; look for the other half in JS.",
+    "The developer note can explicitly point at the variable to decode.",
+    "There is no server-side bug: SQLi/XSS/IDOR checks are wasted effort on a static file."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-27"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Recovered from the provided HTML artifact and reproduced with both base64(1) and Python; not submitted to a CTFd platform. Corrects an earlier auto-generated 'platform-verified' note.",
+    "evidence": "1421-byte HTML, sha256 21932d5513aa1deed113f8716bd6f96a1ae69d3867d4fb7b01a54d0384958493; comment at byte 761 plus a JS constant decoded to a 29-character flag.",
+    "updated_at": "2026-11-27T04:50:25.039587+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Recovered from the provided HTML artifact and reproduced with both base64(1) and Python; not submitted to a CTFd platform. Corrects an earlier auto-generated 'platform-verified' note. 1421-byte HTML, sha256 21932d5513aa1deed113f8716bd6f96a1ae69d3867d4fb7b01a54d0384958493; comment at byte 761 plus a JS constant decoded to a 29-character flag.",
+  "when": {
+    "signals": [
+      "view-source or developer-comment hint",
+      "no live target or server-side input",
+      "base64-looking string in inline JS"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "read-source",
+      "phase": "analysis",
+      "title": "Read the full source, not the rendered page",
+      "action": "Fetch or read the raw HTML and extract comments, script bodies, and hidden elements. Rendering hides comments and script constants.",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -s http://TARGET/ | tee page.html; grep -n -o '<!--.*-->' page.html; grep -nE 'secret|base64|atob|flag' page.html",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Comments and JS constants that are absent from the rendered view.",
+      "next_step": "",
+      "fallback": "If no live target, read the provided file directly with grep/less.",
+      "risk": "low"
+    },
+    {
+      "id": "decode-reassemble",
+      "phase": "exploitation",
+      "title": "Decode base64 parts and reassemble the split flag",
+      "action": "Base64-decode any suspicious JS constant and concatenate it with the comment fragment. The comment often supplies the prefix up to an underscore.",
+      "purpose": "",
+      "precondition": "",
+      "command": "printf '%s' 'BASE64_BLOB' | base64 -d; echo; python3 -c \"import base64; print(base64.b64decode('BASE64_BLOB').decode())\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decoded text that completes the comment fragment into a full PREFIX{...} value.",
+      "next_step": "",
+      "fallback": "Try atob() semantics, reversed strings, or ROT13 if plain base64 fails.",
+      "risk": "low"
+    },
+    {
+      "id": "validate",
+      "phase": "validation",
+      "title": "Validate format and reassembly",
+      "action": "Check the assembled value against the challenge flag regex, confirm brace balance, and decode twice to rule out transcription errors.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -c \"import re; f='PREFIX{...}'; print(bool(re.fullmatch(r'PREFIX\\{[^}]+\\}', f)), len(f))\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One complete flag matching the stated format.",
+      "next_step": "",
+      "fallback": "Re-check whether the comment or JS supplies the closing brace.",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "read-source",
+      "phase": "analysis",
+      "title": "Read the full source, not the rendered page",
+      "action": "Fetch or read the raw HTML and extract comments, script bodies, and hidden elements. Rendering hides comments and script constants.",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -s http://TARGET/ | tee page.html; grep -n -o '<!--.*-->' page.html; grep -nE 'secret|base64|atob|flag' page.html",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Comments and JS constants that are absent from the rendered view.",
+      "next_step": "",
+      "fallback": "If no live target, read the provided file directly with grep/less.",
+      "risk": "low"
+    },
+    {
+      "id": "decode-reassemble",
+      "phase": "exploitation",
+      "title": "Decode base64 parts and reassemble the split flag",
+      "action": "Base64-decode any suspicious JS constant and concatenate it with the comment fragment. The comment often supplies the prefix up to an underscore.",
+      "purpose": "",
+      "precondition": "",
+      "command": "printf '%s' 'BASE64_BLOB' | base64 -d; echo; python3 -c \"import base64; print(base64.b64decode('BASE64_BLOB').decode())\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decoded text that completes the comment fragment into a full PREFIX{...} value.",
+      "next_step": "",
+      "fallback": "Try atob() semantics, reversed strings, or ROT13 if plain base64 fails.",
+      "risk": "low"
+    },
+    {
+      "id": "validate",
+      "phase": "validation",
+      "title": "Validate format and reassembly",
+      "action": "Check the assembled value against the challenge flag regex, confirm brace balance, and decode twice to rule out transcription errors.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -c \"import re; f='PREFIX{...}'; print(bool(re.fullmatch(r'PREFIX\\{[^}]+\\}', f)), len(f))\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One complete flag matching the stated format.",
+      "next_step": "",
+      "fallback": "Re-check whether the comment or JS supplies the closing brace.",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "grep",
+    "base64",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T04:49:55.264608+00:00",
+  "updated_at": "2026-11-27T04:50:25.069107+00:00"
+}

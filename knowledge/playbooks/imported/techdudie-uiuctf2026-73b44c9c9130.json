@@ -1,0 +1,158 @@
+{
+  "id": "techdudie-uiuctf2026-73b44c9c9130",
+  "technique_id": "TECH-0EC63861098AC08A",
+  "name": "positive thinking",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Uiuctf 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "!/usr/bin/env python3 Must be smaller than ROOT - PREV_ROOT ~= 0.1493",
+  "concept": "!/usr/bin/env python3 Must be smaller than ROOT - PREV_ROOT ~= 0.1493",
+  "objective": "Use the documented positive thinking script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "positive thinking",
+    "miscellaneous",
+    "Python"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "TechDudie/uiuctf2026",
+    "url": "https://github.com/TechDudie/uiuctf2026/blob/af34dbc732bb0be0c27423b05f05b39b716808c6/positive-thinking/solve.py",
+    "author": "TechDudie",
+    "license": "not stated",
+    "path": "positive-thinking/solve.py",
+    "commit": "af34dbc732bb0be0c27423b05f05b39b716808c6",
+    "retrieved_at": "2026-11-26T18:02:20.054827+00:00",
+    "content_sha256": "2e327215e0dda8d68109ade32e320cb79263e84cefbba2acc4806ea2ea5b84b0",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "0a2ba07cb666ee066f02bc35e4e15797b6526ce3be168a3086f09f6638047716",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/TechDudie/uiuctf2026/blob/af34dbc732bb0be0c27423b05f05b39b716808c6/positive-thinking/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/TechDudie/uiuctf2026/blob/af34dbc732bb0be0c27423b05f05b39b716808c6/positive-thinking/solve.py"
+  ],
+  "source_repository": "TechDudie/uiuctf2026",
+  "author": "TechDudie",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:02:20.054851+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "positive thinking",
+      "miscellaneous",
+      "Python"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "!/usr/bin/env python3 Must be smaller than ROOT - PREV_ROOT ~= 0.1493",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "positive-thinking",
+      "phase": "exploitation",
+      "title": "positive thinking",
+      "action": "Run the documented positive thinking script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\nimport base64\nimport math\nimport tenseal as ts\nfrom pwn import remote, context\n\ncontext.log_level = \"info\"\n\nHOST = \"positive-thinking.chal.uiuc.tf\"\nPORT = 1337\n\nDEN = 2**49\nMAX_SECRET = 2**50 - 1\n\nROOT = math.cos(math.pi / 16)          # largest positive root of T8\nPREV_ROOT = math.cos(3 * math.pi / 16) # previous positive-side root\n\n# Must be smaller than ROOT - PREV_ROOT ~= 0.1493\nSWING = 0.14\n\nr = remote(HOST, PORT, ssl=True, sni=HOST)\nprint(\"connected\")\n\nr.recvuntil(b\"Public context:\\n\")\nctx_b64 = r.recvline().strip()\nctx = ts.context_from(base64.b64decode(ctx_b64))\n\nr.recvuntil(b\"Encrypted value:\\n\")\nenc_b64 = r.recvline().strip()\nenc_secret = ts.ckks_vector_from(ctx, base64.b64decode(enc_b64))\n\nlo, hi = 0, MAX_SECRET\n\nfor q in range(100):\n    print(f\"iter {q}: range=[{lo}, {hi}]\")\n    mid = (lo + hi) // 2\n\n    # Scale so every possible secret in [lo, hi] maps into the safe interval\n    # around ROOT, without crossing the previous Chebyshev root.\n    half_width = max(mid - lo, hi - mid, 1)\n    alpha = SWING * DEN / half_width\n\n    # plaintext becomes:\n    #   DEN * ROOT + alpha * (secret - mid)\n    probe = (enc_secret - float(mid)) * alpha\n    probe = probe + (ROOT * DEN)\n\n    payload = base64.b64encode(probe.serialize())\n\n    print(\"a\")\n    r.recvuntil(b\"Serialized ciphertext:\")\n    r.recvuntil(b\"> \")\n    print(\"b\")\n    r.sendline(payload)\n\n    print(\"c\")\n    line = r.recvline().decode(errors=\"ignore\").strip()\n    print(\"d:\", line)\n    while line not in (\"Positive\", \"Not positive\"):\n        line = r.recvline().decode(errors=\"ignore\").strip()\n    print(\"e\")\n\n    is_positive = line == \"Positive\"\n\n    # Guess mid every time. If secret == mid, we win immediately.\n    r.recvuntil(b\"Secret: \")\n    print(\"f\")\n    r.sendline(str(mid).encode())\n    print(\"g\")\n\n    response = r.recvline(timeout=2)\n    print(\"h\")\n    if response and b\"<REDACTED_FLAG>\" in response:\n        print(response.decode().strip())\n        break\n\n    if is_positive:\n        lo = mid + 1\n    else:\n        hi = mid - 1\n\n    print(f\"[{q+1:02d}] {line:12s} mid={mid} range=[{lo}, {hi}]\")\nelse:\n    print(\"Failed. Final range:\", lo, hi)",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "!/usr/bin/env python3 Must be smaller than ROOT - PREV_ROOT ~= 0.1493",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "positive-thinking",
+      "phase": "exploitation",
+      "title": "positive thinking",
+      "action": "Run the documented positive thinking script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\nimport base64\nimport math\nimport tenseal as ts\nfrom pwn import remote, context\n\ncontext.log_level = \"info\"\n\nHOST = \"positive-thinking.chal.uiuc.tf\"\nPORT = 1337\n\nDEN = 2**49\nMAX_SECRET = 2**50 - 1\n\nROOT = math.cos(math.pi / 16)          # largest positive root of T8\nPREV_ROOT = math.cos(3 * math.pi / 16) # previous positive-side root\n\n# Must be smaller than ROOT - PREV_ROOT ~= 0.1493\nSWING = 0.14\n\nr = remote(HOST, PORT, ssl=True, sni=HOST)\nprint(\"connected\")\n\nr.recvuntil(b\"Public context:\\n\")\nctx_b64 = r.recvline().strip()\nctx = ts.context_from(base64.b64decode(ctx_b64))\n\nr.recvuntil(b\"Encrypted value:\\n\")\nenc_b64 = r.recvline().strip()\nenc_secret = ts.ckks_vector_from(ctx, base64.b64decode(enc_b64))\n\nlo, hi = 0, MAX_SECRET\n\nfor q in range(100):\n    print(f\"iter {q}: range=[{lo}, {hi}]\")\n    mid = (lo + hi) // 2\n\n    # Scale so every possible secret in [lo, hi] maps into the safe interval\n    # around ROOT, without crossing the previous Chebyshev root.\n    half_width = max(mid - lo, hi - mid, 1)\n    alpha = SWING * DEN / half_width\n\n    # plaintext becomes:\n    #   DEN * ROOT + alpha * (secret - mid)\n    probe = (enc_secret - float(mid)) * alpha\n    probe = probe + (ROOT * DEN)\n\n    payload = base64.b64encode(probe.serialize())\n\n    print(\"a\")\n    r.recvuntil(b\"Serialized ciphertext:\")\n    r.recvuntil(b\"> \")\n    print(\"b\")\n    r.sendline(payload)\n\n    print(\"c\")\n    line = r.recvline().decode(errors=\"ignore\").strip()\n    print(\"d:\", line)\n    while line not in (\"Positive\", \"Not positive\"):\n        line = r.recvline().decode(errors=\"ignore\").strip()\n    print(\"e\")\n\n    is_positive = line == \"Positive\"\n\n    # Guess mid every time. If secret == mid, we win immediately.\n    r.recvuntil(b\"Secret: \")\n    print(\"f\")\n    r.sendline(str(mid).encode())\n    print(\"g\")\n\n    response = r.recvline(timeout=2)\n    print(\"h\")\n    if response and b\"<REDACTED_FLAG>\" in response:\n        print(response.decode().strip())\n        break\n\n    if is_positive:\n        lo = mid + 1\n    else:\n        hi = mid - 1\n\n    print(f\"[{q+1:02d}] {line:12s} mid={mid} range=[{lo}, {hi}]\")\nelse:\n    print(\"Failed. Final range:\", lo, hi)",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:02:20.865986+00:00",
+  "updated_at": "2026-11-26T18:02:20.866004+00:00"
+}

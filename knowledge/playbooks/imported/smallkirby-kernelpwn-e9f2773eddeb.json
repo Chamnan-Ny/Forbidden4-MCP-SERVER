@@ -1,0 +1,192 @@
+{
+  "id": "smallkirby-kernelpwn-e9f2773eddeb",
+  "technique_id": "TECH-C9A09D39ADF21645",
+  "name": "modprobe path",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "modprobe_path overwriting technique is well-known technique to run your arbitrary shellscript as root privilege. This technique requires below conditions. 1. You have AAW, to overwrite modprobe_path. 2. You can write arbitrary two files. One has mal-formed format such as \\xff\\xff\\xff\\xff. The other is a shellscript which do what you like as root. 3. You can execve the latter file of 2. 4. CONFIG_STATIC_USERMODEHELPER is not enabled. In the most cases, 2 and 3 are fulfilled in kernel-pwn challs. So virtually, the only condition is that you have AAW. The sections below describes the principle of this tech.",
+  "concept": "modprobe_path overwriting technique is well-known technique to run your arbitrary shellscript as root privilege. This technique requires below conditions. 1. You have AAW, to overwrite modprobe_path. 2. You can write arbitrary two files. One has mal-formed format such as \\xff\\xff\\xff\\xff. The other is a shellscript which do what you like as root. 3. You can execve the latter file of 2. 4. CONFIG_STATIC_USERMODEHELPER is not enabled. In the most cases, 2 and 3 are fulfilled in kernel-pwn challs. So virtually, the only condition is that you have AAW. The sections below describes the principle of this tech.",
+  "objective": "Reproduce the documented solution for modprobe path and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "determine binary format",
+    "determine binary format (command 2)",
+    "determine binary format (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "smallkirby/kernelpwn",
+    "url": "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/modprobe_path.md",
+    "author": "smallkirby",
+    "license": "MIT",
+    "path": "technique/modprobe_path.md",
+    "commit": "bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9",
+    "retrieved_at": "2026-11-26T13:46:29.616499+00:00",
+    "content_sha256": "bd276b48d12388949dfb778e720d9c4ac67f540827d59ce42a79d8300c271e46",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "4fba7e2ad52881c885f8fa868667a1c20c7fec2105482368f546d63f6cf7e9f0",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/modprobe_path.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/modprobe_path.md"
+  ],
+  "source_repository": "smallkirby/kernelpwn",
+  "author": "smallkirby",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:46:29.616525+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "modprobe path",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "determine-binary-format",
+      "phase": "analysis",
+      "title": "determine binary format",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\nThis calls `do_execveat_common()` > `bprm_execve()` > `exec_binprm()`, then `search_binary_handler()`. This func searches `formats` for the appropriate loader function for the specified binary. `formats` is just a list of `struct linux_binfmt`.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "determine-binary-format-command-2",
+      "phase": "analysis",
+      "title": "determine binary format (command 2)",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\n`load_binary` of `script_format` is `load_script()`. It just checks shebang. If shebang is vaild, `bprm->interpreter` is set to the specified interpreter and the original binary name becomes the one of argv, then re-search the appropriate handler in `search_binary_handler()`.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "determine-binary-format-command-3",
+      "phase": "analysis",
+      "title": "determine binary format (command 3)",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\nThis checks if the specified binary's first 4bytes are not printable(non-ASCIIs w/o tab or newline). Then, it calls `request_module()` with the format name `binfmt-`. It just calls `__request_module()`, then `call_modprobe()`.\n\n## request_module()",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "determine-binary-format",
+      "phase": "analysis",
+      "title": "determine binary format",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\nThis calls `do_execveat_common()` > `bprm_execve()` > `exec_binprm()`, then `search_binary_handler()`. This func searches `formats` for the appropriate loader function for the specified binary. `formats` is just a list of `struct linux_binfmt`.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "determine-binary-format-command-2",
+      "phase": "analysis",
+      "title": "determine binary format (command 2)",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\n`load_binary` of `script_format` is `load_script()`. It just checks shebang. If shebang is vaild, `bprm->interpreter` is set to the specified interpreter and the original binary name becomes the one of argv, then re-search the appropriate handler in `search_binary_handler()`.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "determine-binary-format-command-3",
+      "phase": "analysis",
+      "title": "determine binary format (command 3)",
+      "action": "When you type ./hoge on your shell, it calls execve systemcall. SYSCALL_DEFINE3(execve, const char user *, filename, const char user *const user *, argv, const char user *const user *, envp) { return do_execve(getname(filename), argv, envp); } $22 = { next = 0xffffffff8248d6e0 , prev = 0xffffffff824861c0 } $23 = { next = 0xffffffff8248d720 , prev = 0xffffffff8248d640 } $24 = { next = 0xffffffff8248d760 , prev = 0xffffffff8248d6e0 } $25 = { next = 0xffffffff824861c0 , prev = 0xffffffff8248d720 }\n\nDocumented artifact:\nThis checks if the specified binary's first 4bytes are not printable(non-ASCIIs w/o tab or newline). Then, it calls `request_module()` with the format name `binfmt-`. It just calls `__request_module()`, then `call_modprobe()`.\n\n## request_module()",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "This list has four formats. `elf_format` is a common format of ELF binary. `compat_elf_format` seems to be identical with `elf_format`. `script_format` is for script files which begin with shebang(`#!`). `misc_format` is for misc binaries. I haven't checked it deeply, but binary types for misc can be registered separetely. Each formats have below structure. The most important member here is `load_binary`.\n...\nIn `search_binary_handler()`, `formats` list is for-looped and each `load_binary()` is called for the binary.\n...\nFor example, `load_binary` of `elf_format` is `load_elf_binary()`. It just checks the magic(`\\x7FELF`) for ELF header of the binary.\n...\nIf no handler is found for the specified binary format, it reaches the below path in `search_binary_handler()`.\n...\nIt tries to load the specified binary as a module. Default helper name is defined as char-array in `kernel/kmod.c` as `/sbin/modprobe`. It is run as root priviledge. And It is not *const*.\n...\nHere, `path` is `modprobe_path`. If `CONFIG_STATIC_USERMODEHELPER` is defined, usermode helper is set to `CONFIG_STATIC_USERMODEHELPER_PATH`, which is defined as a constant value on build-time. Therefore, overwriting `modprobe_",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:46:29.877617+00:00",
+  "updated_at": "2026-11-26T13:46:29.877629+00:00"
+}

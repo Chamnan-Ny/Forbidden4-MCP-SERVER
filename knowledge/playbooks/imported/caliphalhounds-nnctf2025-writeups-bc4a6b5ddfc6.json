@@ -1,0 +1,162 @@
+{
+  "id": "caliphalhounds-nnctf2025-writeups-bc4a6b5ddfc6",
+  "technique_id": "TECH-33EC055BE997F798",
+  "name": "Quantum Beauty",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Una vez dije que la belleza es como un lienzo en blanco, esperando ser pintado con las perspectivas de cada mirada... Pues ahora, más que nunca, esa belleza late como un lienzo hecho de probabilidades. Sus capas guardan silencios y pequeños ruidos, pinceladas que apenas rozan la superficie y dejan, entre pliegues y sombras, señales para quien sabe mirar.",
+  "concept": "Una vez dije que la belleza es como un lienzo en blanco, esperando ser pintado con las perspectivas de cada mirada... Pues ahora, más que nunca, esa belleza late como un lienzo hecho de probabilidades. Sus capas guardan silencios y pequeños ruidos, pinceladas que apenas rozan la superficie y dejan, entre pliegues y sombras, señales para quien sabe mirar.",
+  "objective": "Reproduce the documented solution for Quantum Beauty and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Archivos",
+    "Iterando sobre los qubits"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "nnctf{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CaliphalHounds/nnctf2025_writeups",
+    "url": "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/misc/Quantum_Beauty/solver/writeup.md",
+    "author": "CaliphalHounds",
+    "license": "not stated",
+    "path": "misc/Quantum_Beauty/solver/writeup.md",
+    "commit": "6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692",
+    "retrieved_at": "2026-11-27T10:22:25.505420+00:00",
+    "content_sha256": "8a21728a62bedacf0b5cc19eb80872534fd5591512f807c6f649ff95225946b6",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "7c335c8b82a3ad732df148fb386f2ab02f724d11571e7cdbcec625844385a05e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/misc/Quantum_Beauty/solver/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/misc/Quantum_Beauty/solver/writeup.md"
+  ],
+  "source_repository": "CaliphalHounds/nnctf2025_writeups",
+  "author": "CaliphalHounds",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:22:25.505456+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Quantum Beauty",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "archivos",
+      "phase": "analysis",
+      "title": "Archivos",
+      "action": "chall.py circuit.qpy",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from qiskit import QuantumCircuit, QuantumRegister, qpy\nfrom PIL import Image\nimport math\n\ndef neqr_encode(image, flag):\n    width, height = image.size\n    pixels = list(image.getdata())\n    assert width == height\n    n = int(math.log2(width))\n    \n    qr_color = QuantumRegister(8)\n    qr_position = QuantumRegister(2*n)\n    qr_aux = QuantumRegister(2*n - 2)\n    \n    qc = QuantumCircuit(qr_color, qr_position, qr_aux)\n\n    for qb in qr_position:\n        qc.h(qb)\n\n    for Y in range(2**n):\n        for X in range(2**n):\n            pixel = format(Y, f'0{n}b') + format(X, f'0{n}b')\n            \n            for i, bit in enumerate(pixel):\n                if bit == '0':\n                    qc.x(qr_position[i])\n\n            pixel_bits = format(pixels[Y * width + X], f'08b')\n\n            for i in range(8):\n                if i == 0 and flag != \"\":\n                    bit = flag[0]\n                    flag = flag[1:]\n                else:\n                    bit = pixel_bits[7 - i]\n\n                if bit == '1':\n                    qc.mcx(qr_position, qr_color[i], qr_aux)\n            \n            for i, bit in enumerate(pixel):\n                if bit == '0':\n                    qc.x(qr_position[i])\n\n    return qc\n\ndef main():\n    image = Image.open('beauty.png').convert('L')\n\n    with open('flag.txt', 'rb') as file:\n        flag = file.read()\n\n    qc = neqr_encode(image, ''.join(format(byte, '08b') for byte in flag))\n\n    with open('circuit.qpy', 'wb') as file:\n        qpy.dump(qc, file)\n\nif __name__ == '__main__':\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "Circuito cuántico codificado con Qiskit.",
+      "next_step": "Iterando sobre los qubits",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "iterando-sobre-los-qubits",
+      "phase": "analysis",
+      "title": "Iterando sobre los qubits",
+      "action": "Para extraer los bits de la flag, debemos seguir los siguientes pasos: Saltar todas las puertas h, ya que son la preparación inicial en la que se ponen en superposición los qubits de posición y no contienen información relevante. Analizar cada bloque correspondiente a un píxel. Dentro de cada bloque se encuentra primero una serie de compuertas x que sirven para invertir los qubits de posición cuando hace falta seleccionar los píxeles con coordenadas que contienen ceros. Se ignoran. Aquí llega el",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from qiskit import qpy\nfrom Crypto.Util.number import long_to_bytes\n\nwith open(\"circuit.qpy\", \"rb\") as file:\n    qc = qpy.load(file)[0]\n\nqr_color, qr_position, qr_aux = qc.qregs\n\nflag = \"\"\ni = 0\nwhile i < len(qc.data) and qc.data[i][0].name == 'h':\n        i += 1\n\nwhile i < len(qc.data):\n        while i < len(qc.data) and qc.data[i][0].name == 'x' and qc.data[i][1][0] in set(qr_position):\n            i += 1\n\n        if i < len(qc.data) and qc.data[i][0].name == 'mcx' and qc.data[i][1][-1] == qr_color[0]:\n            flag += '1'\n            i += 1\n        else:\n            flag += '0'\n\n        while i < len(qc.data) and qc.data[i][0].name == 'mcx':\n            i += 1\n\n        while i < len(qc.data) and qc.data[i][0].name == 'x' and qc.data[i][1][0] in set(qr_position):\n            i += 1\n\nflag = flag[:100*8]\nprint(long_to_bytes(int(flag, 2)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "archivos",
+      "phase": "analysis",
+      "title": "Archivos",
+      "action": "chall.py circuit.qpy",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from qiskit import QuantumCircuit, QuantumRegister, qpy\nfrom PIL import Image\nimport math\n\ndef neqr_encode(image, flag):\n    width, height = image.size\n    pixels = list(image.getdata())\n    assert width == height\n    n = int(math.log2(width))\n    \n    qr_color = QuantumRegister(8)\n    qr_position = QuantumRegister(2*n)\n    qr_aux = QuantumRegister(2*n - 2)\n    \n    qc = QuantumCircuit(qr_color, qr_position, qr_aux)\n\n    for qb in qr_position:\n        qc.h(qb)\n\n    for Y in range(2**n):\n        for X in range(2**n):\n            pixel = format(Y, f'0{n}b') + format(X, f'0{n}b')\n            \n            for i, bit in enumerate(pixel):\n                if bit == '0':\n                    qc.x(qr_position[i])\n\n            pixel_bits = format(pixels[Y * width + X], f'08b')\n\n            for i in range(8):\n                if i == 0 and flag != \"\":\n                    bit = flag[0]\n                    flag = flag[1:]\n                else:\n                    bit = pixel_bits[7 - i]\n\n                if bit == '1':\n                    qc.mcx(qr_position, qr_color[i], qr_aux)\n            \n            for i, bit in enumerate(pixel):\n                if bit == '0':\n                    qc.x(qr_position[i])\n\n    return qc\n\ndef main():\n    image = Image.open('beauty.png').convert('L')\n\n    with open('flag.txt', 'rb') as file:\n        flag = file.read()\n\n    qc = neqr_encode(image, ''.join(format(byte, '08b') for byte in flag))\n\n    with open('circuit.qpy', 'wb') as file:\n        qpy.dump(qc, file)\n\nif __name__ == '__main__':\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "Circuito cuántico codificado con Qiskit.",
+      "next_step": "Iterando sobre los qubits",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "iterando-sobre-los-qubits",
+      "phase": "analysis",
+      "title": "Iterando sobre los qubits",
+      "action": "Para extraer los bits de la flag, debemos seguir los siguientes pasos: Saltar todas las puertas h, ya que son la preparación inicial en la que se ponen en superposición los qubits de posición y no contienen información relevante. Analizar cada bloque correspondiente a un píxel. Dentro de cada bloque se encuentra primero una serie de compuertas x que sirven para invertir los qubits de posición cuando hace falta seleccionar los píxeles con coordenadas que contienen ceros. Se ignoran. Aquí llega el",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from qiskit import qpy\nfrom Crypto.Util.number import long_to_bytes\n\nwith open(\"circuit.qpy\", \"rb\") as file:\n    qc = qpy.load(file)[0]\n\nqr_color, qr_position, qr_aux = qc.qregs\n\nflag = \"\"\ni = 0\nwhile i < len(qc.data) and qc.data[i][0].name == 'h':\n        i += 1\n\nwhile i < len(qc.data):\n        while i < len(qc.data) and qc.data[i][0].name == 'x' and qc.data[i][1][0] in set(qr_position):\n            i += 1\n\n        if i < len(qc.data) and qc.data[i][0].name == 'mcx' and qc.data[i][1][-1] == qr_color[0]:\n            flag += '1'\n            i += 1\n        else:\n            flag += '0'\n\n        while i < len(qc.data) and qc.data[i][0].name == 'mcx':\n            i += 1\n\n        while i < len(qc.data) and qc.data[i][0].name == 'x' and qc.data[i][1][0] in set(qr_position):\n            i += 1\n\nflag = flag[:100*8]\nprint(long_to_bytes(int(flag, 2)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:22:26.748229+00:00",
+  "updated_at": "2026-11-27T10:22:26.748244+00:00"
+}

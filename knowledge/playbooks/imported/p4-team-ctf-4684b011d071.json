@@ -1,0 +1,196 @@
+{
+  "id": "p4-team-ctf-4684b011d071",
+  "technique_id": "TECH-3F83CB3A4D4C88F7",
+  "name": "Mixed cipher (crypto, 233p, 39 solved)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "2018 09 01 Tokyowesterns",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Let's start with recovering AES key from the server. We can grab RSA-encrypted version from the server right away. The setup here is pretty straightforward - the server can decrypt the payload we provide, and return last byte of the plaintext. In reality we only need the last bit to apply the RSA Least-Significant-Bit-Oracle attack, we described multiple times already in previous writeups. In short, we can multiply the plaintext many times by 2 (by multiplying ciphertext by pow(2,e,n)) and check if the value overflows the modulus (in such case last bit is 1), and use binary search to calculate upper and lower bounds for the plaintext. We have a ready solution in crypto-commons for this. In o",
+  "concept": "Let's start with recovering AES key from the server. We can grab RSA-encrypted version from the server right away. The setup here is pretty straightforward - the server can decrypt the payload we provide, and return last byte of the plaintext. In reality we only need the last bit to apply the RSA Least-Significant-Bit-Oracle attack, we described multiple times already in previous writeups. In short, we can multiply the plaintext many times by 2 (by multiplying ciphertext by pow(2,e,n)) and check if the value overflows the modulus (in such case last bit is 1), and use binary search to calculate upper and lower bounds for the plaintext. We have a ready solution in crypto-commons for this. In o",
+  "objective": "Reproduce the documented solution for Mixed cipher (crypto, 233p, 39 solved) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Recovering RSA modulus",
+    "Recovering IV",
+    "Recovering IV (command 2)"
+  ],
+  "flag_method": {
+    "method": "Now we can predict the next IV value, so we can grab encrypted flag from the server, attach the predicted IV, and decrypt it. Once we do that we get back: <REDACTED_FLAG> Full recovery script here",
+    "location": "Get flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "p4-team/ctf",
+    "url": "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2018-09-01-tokyowesterns/crypto_mixed/README.md",
+    "author": "p4-team",
+    "license": "not stated",
+    "path": "2018-09-01-tokyowesterns/crypto_mixed/README.md",
+    "commit": "d7862e2c995fb04599a71f601d3fdababf52934b",
+    "retrieved_at": "2026-11-26T13:48:36.867157+00:00",
+    "content_sha256": "effc68e1ca05417874578d939d6c33ed7fbd206865458a9c9f67bd81a68116d1",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "12254896e93320dbbcdd2e83c5b141550d78509500326f4a2a088e8c49799d13",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2018-09-01-tokyowesterns/crypto_mixed/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2018-09-01-tokyowesterns/crypto_mixed/README.md"
+  ],
+  "source_repository": "p4-team/ctf",
+  "author": "p4-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:48:36.867191+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Mixed cipher (crypto, 233p, 39 solved)",
+      "rsa",
+      "2018 09 01 Tokyowesterns"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "recovering-rsa-modulus",
+      "phase": "exploitation",
+      "title": "Recovering RSA modulus",
+      "action": "If we ask the server for encrypted value of 2 we get back a number c1 such that c1 = 2^e mod n. This means that 2^e - c1 = k1*n for some value k1. We can get another value c2 from the server, this time for example for 3, and this way we can get 3^e - c2 = k2*n for some other k2. Now if we calculate GCD of those 2 numbers we will most likely get back n, maybe multiplied by some small factor. We can provide more inputs and calculate gcd on more values, or we can try to factor the result, to get ri",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def recover_n(s):\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, '\\2')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    pow2e = int(re.findall('RSA: (.*)\\n', r)[0], 16)\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, '\\3')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    pow3e = int(re.findall('RSA: (.*)\\n', r)[0], 16)\n    n = gmpy2.gcd(2 ** 65537 - pow2e, 3 ** 65537 - pow3e)\n    n = factor(n)[1]\n    assert pow(2, 65537, n) == pow2e\n    return n",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Recovering IV",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recovering-iv",
+      "phase": "exploitation",
+      "title": "Recovering IV",
+      "action": "Now we could decrypt the flag already, but the first block of the flag would be messed-up, because we don't know the proper IV. If we look at the code, how IV is generated during encryption we can see: So the IV is random, but it's using python standard MT random generator. This generator has less than 20000 bits of internal state, so if we can get 20000 consecutive bits from the generator, we can replicate the internal state and create a new generator which would yield identical results. And we",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def aes_encrypt(s):\n    iv = long_to_bytes(random.getrandbits(BLOCK_SIZE * 8), 16)\n    aes = AES.new(aeskey, AES.MODE_CBC, iv)\n    return iv + aes.encrypt(pad(s))",
+      "language": "python",
+      "tool": "",
+      "expected": "chunk(aes_iv, 4))[::-1]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recovering-iv-command-2",
+      "phase": "exploitation",
+      "title": "Recovering IV (command 2)",
+      "action": "Now we could decrypt the flag already, but the first block of the flag would be messed-up, because we don't know the proper IV. If we look at the code, how IV is generated during encryption we can see: So the IV is random, but it's using python standard MT random generator. This generator has less than 20000 bits of internal state, so if we can get 20000 consecutive bits from the generator, we can replicate the internal state and create a new generator which would yield identical results. And we",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def get_iv(s):\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, 'A')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    aes_iv = re.findall('AES: (.*)\\n', r)[0][:32].decode(\"hex\")\n    return aes_iv\n\ndef collect_outputs(s):\n    out = []\n    for i in range(160):\n        aes_iv = get_iv(s)\n        out.extend(map(bytes_to_long, chunk(aes_iv, 4))[::-1])\n    return out\n\ndef recover_next_iv(s):\n    outputs = collect_outputs(s)\n    mtr = MT19937Recover()\n    r2 = mtr.go(outputs)\n    iv = long_to_bytes(r2.getrandbits(16 * 8))\n    sanity = get_iv(s)\n    assert sanity == iv\n    return long_to_bytes(r2.getrandbits(16 * 8)).encode(\"hex\")",
+      "language": "python",
+      "tool": "",
+      "expected": "chunk(aes_iv, 4))[::-1]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "recovering-rsa-modulus",
+      "phase": "exploitation",
+      "title": "Recovering RSA modulus",
+      "action": "If we ask the server for encrypted value of 2 we get back a number c1 such that c1 = 2^e mod n. This means that 2^e - c1 = k1*n for some value k1. We can get another value c2 from the server, this time for example for 3, and this way we can get 3^e - c2 = k2*n for some other k2. Now if we calculate GCD of those 2 numbers we will most likely get back n, maybe multiplied by some small factor. We can provide more inputs and calculate gcd on more values, or we can try to factor the result, to get ri",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def recover_n(s):\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, '\\2')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    pow2e = int(re.findall('RSA: (.*)\\n', r)[0], 16)\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, '\\3')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    pow3e = int(re.findall('RSA: (.*)\\n', r)[0], 16)\n    n = gmpy2.gcd(2 ** 65537 - pow2e, 3 ** 65537 - pow3e)\n    n = factor(n)[1]\n    assert pow(2, 65537, n) == pow2e\n    return n",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Recovering IV",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recovering-iv",
+      "phase": "exploitation",
+      "title": "Recovering IV",
+      "action": "Now we could decrypt the flag already, but the first block of the flag would be messed-up, because we don't know the proper IV. If we look at the code, how IV is generated during encryption we can see: So the IV is random, but it's using python standard MT random generator. This generator has less than 20000 bits of internal state, so if we can get 20000 consecutive bits from the generator, we can replicate the internal state and create a new generator which would yield identical results. And we",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def aes_encrypt(s):\n    iv = long_to_bytes(random.getrandbits(BLOCK_SIZE * 8), 16)\n    aes = AES.new(aeskey, AES.MODE_CBC, iv)\n    return iv + aes.encrypt(pad(s))",
+      "language": "python",
+      "tool": "",
+      "expected": "chunk(aes_iv, 4))[::-1]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recovering-iv-command-2",
+      "phase": "exploitation",
+      "title": "Recovering IV (command 2)",
+      "action": "Now we could decrypt the flag already, but the first block of the flag would be messed-up, because we don't know the proper IV. If we look at the code, how IV is generated during encryption we can see: So the IV is random, but it's using python standard MT random generator. This generator has less than 20000 bits of internal state, so if we can get 20000 consecutive bits from the generator, we can replicate the internal state and create a new generator which would yield identical results. And we",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def get_iv(s):\n    send(s, '1')\n    print(receive_until_match(s, \"input plain text: \"))\n    send(s, 'A')\n    r = receive_until_match(s, \"4: get encrypted key\\n\")\n    print(r)\n    aes_iv = re.findall('AES: (.*)\\n', r)[0][:32].decode(\"hex\")\n    return aes_iv\n\ndef collect_outputs(s):\n    out = []\n    for i in range(160):\n        aes_iv = get_iv(s)\n        out.extend(map(bytes_to_long, chunk(aes_iv, 4))[::-1])\n    return out\n\ndef recover_next_iv(s):\n    outputs = collect_outputs(s)\n    mtr = MT19937Recover()\n    r2 = mtr.go(outputs)\n    iv = long_to_bytes(r2.getrandbits(16 * 8))\n    sanity = get_iv(s)\n    assert sanity == iv\n    return long_to_bytes(r2.getrandbits(16 * 8)).encode(\"hex\")",
+      "language": "python",
+      "tool": "",
+      "expected": "chunk(aes_iv, 4))[::-1]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "radare2",
+    "gmpy2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:48:37.195522+00:00",
+  "updated_at": "2026-11-26T14:19:29.355017+00:00"
+}

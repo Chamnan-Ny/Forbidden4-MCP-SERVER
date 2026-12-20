@@ -1,0 +1,355 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "possible_secret",
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "forensics-mjpeg-http-pcap-frame-carving",
+  "technique_id": "TECH-EAE7E08365C3BE43",
+  "name": "MJPEG-over-HTTP PCAP Frame Carving and Visual Review",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Camera/MJPEG pcap challenge",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "pcap",
+    "HTTP",
+    "MJPEG",
+    "JPEG"
+  ],
+  "description": "A single HTTP GET can start an MJPEG camera stream over one TCP connection. Extract only the server-side TCP payload, carve individual JPEG frames between the FFD8FF start and FFD9 end markers, then review a contact sheet or video. Flags often appear as visual text on a phone, whiteboard, or screen in the footage.",
+  "concept": "Recover camera footage from a pcap and visually locate the flag.",
+  "objective": "Recover camera footage from a pcap and visually locate the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "one HTTP request followed by a large TCP stream",
+    "camera/video context in the challenge description",
+    "JPEG magic bytes in the TCP payload",
+    "multipart/x-mixed-replace or image/jpeg content type"
+  ],
+  "flag_method": {
+    "method": "Read the flag text displayed in the recovered footage.",
+    "location": "One or more JPEG frames from the MJPEG stream",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Filter to the server-side port; mixing client ACKs breaks the binary stream.",
+    "JPEG frames start with FFD8FF and end with FFD9; carving between markers recovers each frame.",
+    "A contact sheet of every 10th frame is a fast way to spot scrolling text or a held-up phone.",
+    "The displayed prefix may differ from the platform's generic flag format; use the exact string in the footage.",
+    "OCR may miss angled or blurred text; visual review at full resolution is often necessary."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on the Security Footage pcap: extracted 541 JPEG frames from TCP stream 0 and a contact sheet revealed the complete flag on a phone screen.",
+    "evidence": "541 carved frames; montage contact sheet showed the scrolling string and the exact 32-hex token.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:36:33.281714+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on the Security Footage pcap: extracted 541 JPEG frames from TCP stream 0 and a contact sheet revealed the complete flag on a phone screen. 541 carved frames; montage contact sheet showed the scrolling string and the exact 32-hex token.",
+  "when": {
+    "signals": [
+      "single HTTP GET and a large TCP stream",
+      "JPEG bytes visible in payload",
+      "recover footage / security camera scenario"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify-stream",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the HTTP stream",
+      "action": "Use the protocol hierarchy and HTTP tree to find the single request and the server-side TCP stream/port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -q -z io,phs; tshark -r capture.pcap -q -z http,tree",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -q -z io,phs; tshark -r capture.pcap -q -z http,tree",
+          "description": "",
+          "expected": "One HTTP request and one dominant TCP stream carrying the camera feed."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One HTTP request and one dominant TCP stream carrying the camera feed.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Filter tcp.port==<camera_port> and follow the stream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-payload",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Extract only server-side TCP payload",
+      "action": "Keep packets from the camera source port so client ACKs and the request do not corrupt the stream, then convert hex to binary.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -Y 'tcp.stream eq 0 and tcp.srcport eq 8081' -T fields -e tcp.payload | xxd -r -p > stream.bin",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -Y 'tcp.stream eq 0 and tcp.srcport eq 8081' -T fields -e tcp.payload | xxd -r -p > stream.bin",
+          "description": "",
+          "expected": "A multi-megabyte binary stream containing JPEG frames."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A multi-megabyte binary stream containing JPEG frames.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Remove the srcport filter if the camera direction is reversed; use follow,tcp,raw,0.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "carve-frames",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Carve JPEG frames",
+      "action": "Find every FFD8FF start marker and its following FFD9 end marker and save each frame.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "data=open('stream.bin','rb').read()\ni=0; n=0\nwhile True:\n    s=data.find(b'\\xff\\xd8\\xff',i)\n    if s<0: break\n    e=data.find(b'\\xff\\xd9',s)\n    if e<0: break\n    open(f'frames/frame_{n:04d}.jpg','wb').write(data[s:e+2])\n    n+=1; i=e+2\nprint(n)",
+      "language": "python",
+      "tool": "",
+      "expected": "Hundreds of individual JPEG frames.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use binwalk -e or foremost -t jpg on the pcap/stream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "review",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Build a contact sheet and inspect",
+      "action": "Create a labeled grid of every Nth frame at a readable size. If text is small, zoom into the frames around the phone/whiteboard and build a video.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "montage -label '%t' $(ls frames/*.jpg | awk 'NR%10==1') -tile 8x -geometry 320x240+2+2 contact.jpg",
+      "commands": [
+        {
+          "shell": "montage -label '%t' $(ls frames/*.jpg | awk 'NR%10==1') -tile 8x -geometry 320x240+2+2 contact.jpg",
+          "description": "",
+          "expected": "A contact sheet reveals a scrolling or displayed flag; zoom full-resolution frames to confirm characters."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A contact sheet reveals a scrolling or displayed flag; zoom full-resolution frames to confirm characters.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use ffmpeg to make a video/GIF, or OCR frames with tesseract; angled/blurred text may need visual review.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify-stream",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the HTTP stream",
+      "action": "Use the protocol hierarchy and HTTP tree to find the single request and the server-side TCP stream/port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -q -z io,phs; tshark -r capture.pcap -q -z http,tree",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -q -z io,phs; tshark -r capture.pcap -q -z http,tree",
+          "description": "",
+          "expected": "One HTTP request and one dominant TCP stream carrying the camera feed."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One HTTP request and one dominant TCP stream carrying the camera feed.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Filter tcp.port==<camera_port> and follow the stream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-payload",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Extract only server-side TCP payload",
+      "action": "Keep packets from the camera source port so client ACKs and the request do not corrupt the stream, then convert hex to binary.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -Y 'tcp.stream eq 0 and tcp.srcport eq 8081' -T fields -e tcp.payload | xxd -r -p > stream.bin",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -Y 'tcp.stream eq 0 and tcp.srcport eq 8081' -T fields -e tcp.payload | xxd -r -p > stream.bin",
+          "description": "",
+          "expected": "A multi-megabyte binary stream containing JPEG frames."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A multi-megabyte binary stream containing JPEG frames.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Remove the srcport filter if the camera direction is reversed; use follow,tcp,raw,0.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "carve-frames",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Carve JPEG frames",
+      "action": "Find every FFD8FF start marker and its following FFD9 end marker and save each frame.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "data=open('stream.bin','rb').read()\ni=0; n=0\nwhile True:\n    s=data.find(b'\\xff\\xd8\\xff',i)\n    if s<0: break\n    e=data.find(b'\\xff\\xd9',s)\n    if e<0: break\n    open(f'frames/frame_{n:04d}.jpg','wb').write(data[s:e+2])\n    n+=1; i=e+2\nprint(n)",
+      "language": "python",
+      "tool": "",
+      "expected": "Hundreds of individual JPEG frames.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use binwalk -e or foremost -t jpg on the pcap/stream.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "review",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Build a contact sheet and inspect",
+      "action": "Create a labeled grid of every Nth frame at a readable size. If text is small, zoom into the frames around the phone/whiteboard and build a video.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "montage -label '%t' $(ls frames/*.jpg | awk 'NR%10==1') -tile 8x -geometry 320x240+2+2 contact.jpg",
+      "commands": [
+        {
+          "shell": "montage -label '%t' $(ls frames/*.jpg | awk 'NR%10==1') -tile 8x -geometry 320x240+2+2 contact.jpg",
+          "description": "",
+          "expected": "A contact sheet reveals a scrolling or displayed flag; zoom full-resolution frames to confirm characters."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A contact sheet reveals a scrolling or displayed flag; zoom full-resolution frames to confirm characters.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use ffmpeg to make a video/GIF, or OCR frames with tesseract; angled/blurred text may need visual review.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "xxd",
+    "python3",
+    "montage",
+    "ffmpeg",
+    "tesseract"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[3].code"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-02T15:36:33.281989+00:00"
+    }
+  ],
+  "created_at": "2026-12-02T15:36:33.282004+00:00",
+  "updated_at": "2026-12-02T15:36:33.301680+00:00"
+}

@@ -1,0 +1,163 @@
+{
+  "id": "ctfs-write-ups-2015-e68e1ac9e6ec",
+  "technique_id": "TECH-FB8FC012BBD2F874",
+  "name": "TUM CTF Teaser 2015: pudel",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "Tum CTF Teaser 2015",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challenge is called Pudel, which is german for poodle, which is the name for a prominent SSL vulnerability. So our goal is to use the service as padding oracle and decrypt the encrypted data in the pcap file.",
+  "concept": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challenge is called Pudel, which is german for poodle, which is the name for a prominent SSL vulnerability. So our goal is to use the service as padding oracle and decrypt the encrypted data in the pcap file.",
+  "objective": "Reproduce the documented solution for TUM CTF Teaser 2015: pudel and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Write-up",
+    "Write-up (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctfs/write-ups-2015",
+    "url": "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/tum-ctf-teaser-2015/crypto/pudel/README.md",
+    "author": "ctfs",
+    "license": "not stated",
+    "path": "tum-ctf-teaser-2015/crypto/pudel/README.md",
+    "commit": "172d7cf5cfc238804e127e299868365bec1c19ee",
+    "retrieved_at": "2026-11-26T16:31:23.027978+00:00",
+    "content_sha256": "2f31628deceb7e5e2140c61165f7abb1646095e38b8f1454237d73e806a94f3a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "853b84da797dceb109ecc92f77246eeaadb4c7fc2472a5852930a8e2394b04a4",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/tum-ctf-teaser-2015/crypto/pudel/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/tum-ctf-teaser-2015/crypto/pudel/README.md"
+  ],
+  "source_repository": "ctfs/write-ups-2015",
+  "author": "ctfs",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T16:31:23.028010+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "TUM CTF Teaser 2015: pudel",
+      "aes",
+      "Tum CTF Teaser 2015"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write-up",
+      "action": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challeng",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\nimport os, socket, binascii\nfrom Crypto.Cipher import AES\n\nkey = open('key.bin', 'rb').read()\n\nlsock = socket.socket()\nlsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\nlsock.bind(('', 1043))\nlsock.listen(16)\n\nwhile True:\n\n  sock, addr = lsock.accept()\n  print(addr, end = ' ')\n\n  message = sock.recv(0x100)\n  if len(message) < 32 or len(message) % 16:\n    print('len')\n    sock.send(b'len\\n')\n    continue\n\n  blocks = [message[i : i + 16] for i in range(0, len(message), 16)]\n\n  aes = AES.new(key, AES.MODE_ECB)\n  prev_block = blocks[0]\n  blocks = blocks[1:]\n  message = b''\n  for block in blocks:\n    message += bytes(x ^ y for x, y in zip(aes.decrypt(block), prev_block))\n    prev_block = block\n\n  n = message[-1]\n  if n not in range(1, 17) or any(message[-i] != message[-1] for i in range(1, n + 1)):\n    print('bad')\n    sock.send(b'bad\\n')\n    sock.close()\n    continue\n  message = message[:-n]\n  print(binascii.hexlify(message).decode())\n\n  sock.send(b'kthx\\n')\n  sock.close()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "write-up-command-2",
+      "phase": "analysis",
+      "title": "Write-up (command 2)",
+      "action": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challeng",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *  # NOQA\nimport socket\nfrom Crypto.Cipher import AES\n\nfrom paddingoracle import BadPaddingException, PaddingOracle\n\nHOST = \"{target_ip}\"\nPORT = 1043\n\n# extracted from pcap\nencdata = [0xcb, 0x3f, 0x73, 0xdd, 0x38, 0x76, 0x1b, 0x17,\n           0x5c, 0x9b, 0x38, 0x07, 0xef, 0x00, 0x46, 0x9b,\n           0xd0, 0x9e, 0x46, 0xc3, 0x5f, 0xcd, 0xec, 0x07,\n           0xbd, 0x06, 0xab, 0x61, 0x51, 0x82, 0xce, 0x21,\n           0x06, 0xc2, 0x02, 0x9f, 0xd5, 0xd0, 0x27, 0x4f,\n           0x6c, 0x84, 0x5b, 0x5a, 0x58, 0xaa, 0xfa, 0x2f,\n           0xca, 0x23, 0xfb, 0xbd, 0xdb, 0x5d, 0x1c, 0x49,\n           0xb3, 0x56, 0x7d, 0x62, 0x97, 0xda, 0x7d, 0x69]\n\nlog.info(\"%d blocks of AES\", len(encdata) // AES.block_size)\n# split the blocks\nbs = AES.block_size\niv = encdata[:bs]\nblocks = [encdata[bs:2 * bs],\n          encdata[2 * bs:3 * bs],\n          encdata[3 * bs:]]\n\nencdata_s = \"\"\nfor b in blocks:\n    for c in b:\n        encdata_s += chr(c)\n\nclass PadBuster(PaddingOracle):\n    def __init__(self, **kwargs):\n        super(PadBuster, self).__init__(**kwargs)\n\n    def oracle(self, data, **kwargs):\n        log.info(hexdump(data))\n        #rem = remote(HOST, PORT)\n        rem = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n        rem.connect((HOST, PORT))\n        rem.sendall(\"\".join(chr(x) for x in data))\n        line = rem.recv(5)\n        #self.history.append(line)\n        log.debug(line)\n        if \"len\" in line:\n            raise Exception(\"length of sent data is wrong!\")\n        if \"bad\" in line:\n            raise BadPaddingException()\n        rem.close()\n        del rem\n\npadbuster = PadBuster()\ndata = padbuster.decrypt(encdata_s, block_size=AES.block_size, iv=iv)\nlog.info(data)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write-up",
+      "action": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challeng",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\nimport os, socket, binascii\nfrom Crypto.Cipher import AES\n\nkey = open('key.bin', 'rb').read()\n\nlsock = socket.socket()\nlsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\nlsock.bind(('', 1043))\nlsock.listen(16)\n\nwhile True:\n\n  sock, addr = lsock.accept()\n  print(addr, end = ' ')\n\n  message = sock.recv(0x100)\n  if len(message) < 32 or len(message) % 16:\n    print('len')\n    sock.send(b'len\\n')\n    continue\n\n  blocks = [message[i : i + 16] for i in range(0, len(message), 16)]\n\n  aes = AES.new(key, AES.MODE_ECB)\n  prev_block = blocks[0]\n  blocks = blocks[1:]\n  message = b''\n  for block in blocks:\n    message += bytes(x ^ y for x, y in zip(aes.decrypt(block), prev_block))\n    prev_block = block\n\n  n = message[-1]\n  if n not in range(1, 17) or any(message[-i] != message[-1] for i in range(1, n + 1)):\n    print('bad')\n    sock.send(b'bad\\n')\n    sock.close()\n    continue\n  message = message[:-n]\n  print(binascii.hexlify(message).decode())\n\n  sock.send(b'kthx\\n')\n  sock.close()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "write-up-command-2",
+      "phase": "analysis",
+      "title": "Write-up (command 2)",
+      "action": "by f0rki We received the code of the service, which is again written in python and rather short, and a pcap of a client interacting with the service. The service basically reads data from the socket and tries to decrypt it using AES in a self-implemented CBC mode. It will then check the padding and tell us whether the padding is bad or not. It concludes by printing kthx. So there isn't much interaction going on, so it's rather obvious that this service acts as a padding oracle. Also the challeng",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *  # NOQA\nimport socket\nfrom Crypto.Cipher import AES\n\nfrom paddingoracle import BadPaddingException, PaddingOracle\n\nHOST = \"{target_ip}\"\nPORT = 1043\n\n# extracted from pcap\nencdata = [0xcb, 0x3f, 0x73, 0xdd, 0x38, 0x76, 0x1b, 0x17,\n           0x5c, 0x9b, 0x38, 0x07, 0xef, 0x00, 0x46, 0x9b,\n           0xd0, 0x9e, 0x46, 0xc3, 0x5f, 0xcd, 0xec, 0x07,\n           0xbd, 0x06, 0xab, 0x61, 0x51, 0x82, 0xce, 0x21,\n           0x06, 0xc2, 0x02, 0x9f, 0xd5, 0xd0, 0x27, 0x4f,\n           0x6c, 0x84, 0x5b, 0x5a, 0x58, 0xaa, 0xfa, 0x2f,\n           0xca, 0x23, 0xfb, 0xbd, 0xdb, 0x5d, 0x1c, 0x49,\n           0xb3, 0x56, 0x7d, 0x62, 0x97, 0xda, 0x7d, 0x69]\n\nlog.info(\"%d blocks of AES\", len(encdata) // AES.block_size)\n# split the blocks\nbs = AES.block_size\niv = encdata[:bs]\nblocks = [encdata[bs:2 * bs],\n          encdata[2 * bs:3 * bs],\n          encdata[3 * bs:]]\n\nencdata_s = \"\"\nfor b in blocks:\n    for c in b:\n        encdata_s += chr(c)\n\nclass PadBuster(PaddingOracle):\n    def __init__(self, **kwargs):\n        super(PadBuster, self).__init__(**kwargs)\n\n    def oracle(self, data, **kwargs):\n        log.info(hexdump(data))\n        #rem = remote(HOST, PORT)\n        rem = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n        rem.connect((HOST, PORT))\n        rem.sendall(\"\".join(chr(x) for x in data))\n        line = rem.recv(5)\n        #self.history.append(line)\n        log.debug(line)\n        if \"len\" in line:\n            raise Exception(\"length of sent data is wrong!\")\n        if \"bad\" in line:\n            raise BadPaddingException()\n        rem.close()\n        del rem\n\npadbuster = PadBuster()\ndata = padbuster.decrypt(encdata_s, block_size=AES.block_size, iv=iv)\nlog.info(data)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T16:31:23.697669+00:00",
+  "updated_at": "2026-11-26T16:31:23.697683+00:00"
+}

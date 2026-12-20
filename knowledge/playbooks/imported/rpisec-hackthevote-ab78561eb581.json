@@ -1,0 +1,194 @@
+{
+  "id": "rpisec-hackthevote-ab78561eb581",
+  "technique_id": "TECH-C7C1F72E5EB1CEFC",
+  "name": "A writeup of sorts",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "2020",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The point of this challenge is to exploit a bug in pycrypto and pwn the python2 interpreter. This bug was discovered completely by accident. note that pycrypto is very end of life and unmaintained, just like python2, very sad... The challenge lets you give arbitrary inputs to the isPrime function provided by pycrypto, which should've acted as a clear indication of where to look.",
+  "concept": "The point of this challenge is to exploit a bug in pycrypto and pwn the python2 interpreter. This bug was discovered completely by accident. note that pycrypto is very end of life and unmaintained, just like python2, very sad... The challenge lets you give arbitrary inputs to the isPrime function provided by pycrypto, which should've acted as a clear indication of where to look.",
+  "objective": "Reproduce the documented solution for A writeup of sorts and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Bug",
+    "Bug (command 2)",
+    "Pwn"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "RPISEC/HackTheVote",
+    "url": "https://github.com/RPISEC/HackTheVote/blob/266fab23b441169435aa9fbaa8814cf33250b293/2020/pwn/pycry/README.md",
+    "author": "RPISEC",
+    "license": "not stated",
+    "path": "2020/pwn/pycry/README.md",
+    "commit": "266fab23b441169435aa9fbaa8814cf33250b293",
+    "retrieved_at": "2026-11-25T17:45:59.372759+00:00",
+    "content_sha256": "2f77d7fa5bb6e6b609b05f173d3e87fd2e972c69cffb2f4be12985dcb5a891a5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9d690c9a36cf4ec5eb33fff290cec93cc09cb15e70ee7d04e10f8c2f64389444",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/RPISEC/HackTheVote/blob/266fab23b441169435aa9fbaa8814cf33250b293/2020/pwn/pycry/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/RPISEC/HackTheVote/blob/266fab23b441169435aa9fbaa8814cf33250b293/2020/pwn/pycry/README.md"
+  ],
+  "source_repository": "RPISEC/HackTheVote",
+  "author": "RPISEC",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T17:45:59.372805+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "A writeup of sorts",
+      "buffer_overflow",
+      "2020"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "bug",
+      "phase": "analysis",
+      "title": "Bug",
+      "action": "The inputs to isPrime are described in the docstring: sequence of strings. A little digging will show that isPrime calls out to a function of the same name in the _fastmath library, defined here. This function ends up calling rabinMillerTest, defined here. Here are some relevant code snippets: The argument rounds to rabinMillerTest is an int, and therefore the comparison at [1] is signed. At [2] however, rounds is explicitly casted to an unsigned long, meaning the comparison is unsigned. If we c\n\nDocumented artifact:\nisPrime(N:long, false_positive_prob:float, randfunc:callable):bool\n    Return true if N is prime.\n\n    The optional false_positive_prob is the statistical probability\n    that true is returned even though it is not (pseudo-prime).\n    It defaults to 1e-6 (less than 1:1000000).\n    Note that the real probability of a false-positive is far less. This is\n    just the mathematically provable limit.\n\n    If randfunc is omitted, then Random.new().read is used.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "show that isPrime calls out to a function of the same name in the _fastmath library, defined here.",
+      "next_step": "Pwn",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bug-command-2",
+      "phase": "analysis",
+      "title": "Bug (command 2)",
+      "action": "The inputs to isPrime are described in the docstring: sequence of strings. A little digging will show that isPrime calls out to a function of the same name in the _fastmath library, defined here. This function ends up calling rabinMillerTest, defined here. Here are some relevant code snippets: The argument rounds to rabinMillerTest is an int, and therefore the comparison at [1] is signed. At [2] however, rounds is explicitly casted to an unsigned long, meaning the comparison is unsigned. If we c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static PyObject *\nisPrime (PyObject * self, PyObject * args, PyObject * kwargs)\n{\n    unsigned int rounds;\n    ...\n    rounds = (unsigned int)ceil (-log (false_positive_prob) / log (4));\n    result = rabinMillerTest(n, rounds, randfunc);\n    ...\n}\n\nstatic int\nrabinMillerTest (mpz_t n, int rounds, PyObject *randfunc)\n{\n    mpz_t a;\n    mpz_t tested[MAX_RABIN_MILLER_ROUNDS];\n\n    if (rounds > MAX_RABIN_MILLER_ROUNDS) // [1]\n    {\n        PyErr_Warn(PyExc_RuntimeWarning,\n                      \"rounds to Rabin-Miller-Test exceeds maximum. \"\n                      \"rounds will be set to the maximum.\\n\"\n                      \"Go complain to the devs about it if you like.\");\n        rounds = MAX_RABIN_MILLER_ROUNDS;\n    }\n    \n    ...\n\n    for (i = 0; i < (unsigned long)rounds; ++i) // [2]\n    {\n        // populate 'a' from randfunc\n        ...\n\n        mpz_init_set (tested[i], a);\n\n        ...\n    }\n\n    ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "show that isPrime calls out to a function of the same name in the _fastmath library, defined here.",
+      "next_step": "Pwn",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pwn",
+      "phase": "analysis",
+      "title": "Pwn",
+      "action": "We'll need a bit more understanding before getting a useful primitive. The array that we can overflow (tested) is an array of mpz_t structures, which are defined here: The first two fields are sizes, and _mp_d is just a pointer to the raw bytes representing the integer's value. The raw bytes are fully under our control, they are obtained from randfunc. This gives us a primitive of corrupting something on the stack with a pointer to controlled data. Overwriting the return address with a pointer t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct\n{\n  int _mp_alloc;        /* Number of *limbs* allocated and pointed\n                   to by the _mp_d field.  */\n  int _mp_size;         /* abs(_mp_size) is the number of limbs the\n                   last field points to.  If _mp_size is\n                   negative this is a negative number.  */\n  mp_limb_t *_mp_d;     /* Pointer to the limbs.  */\n} __mpz_struct;\n\ntypedef __mpz_struct mpz_t[1];",
+      "language": "c",
+      "tool": "",
+      "expected": "gives us a primitive of corrupting something on the stack with a pointer to controlled data.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "bug",
+      "phase": "analysis",
+      "title": "Bug",
+      "action": "The inputs to isPrime are described in the docstring: sequence of strings. A little digging will show that isPrime calls out to a function of the same name in the _fastmath library, defined here. This function ends up calling rabinMillerTest, defined here. Here are some relevant code snippets: The argument rounds to rabinMillerTest is an int, and therefore the comparison at [1] is signed. At [2] however, rounds is explicitly casted to an unsigned long, meaning the comparison is unsigned. If we c\n\nDocumented artifact:\nisPrime(N:long, false_positive_prob:float, randfunc:callable):bool\n    Return true if N is prime.\n\n    The optional false_positive_prob is the statistical probability\n    that true is returned even though it is not (pseudo-prime).\n    It defaults to 1e-6 (less than 1:1000000).\n    Note that the real probability of a false-positive is far less. This is\n    just the mathematically provable limit.\n\n    If randfunc is omitted, then Random.new().read is used.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "show that isPrime calls out to a function of the same name in the _fastmath library, defined here.",
+      "next_step": "Pwn",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bug-command-2",
+      "phase": "analysis",
+      "title": "Bug (command 2)",
+      "action": "The inputs to isPrime are described in the docstring: sequence of strings. A little digging will show that isPrime calls out to a function of the same name in the _fastmath library, defined here. This function ends up calling rabinMillerTest, defined here. Here are some relevant code snippets: The argument rounds to rabinMillerTest is an int, and therefore the comparison at [1] is signed. At [2] however, rounds is explicitly casted to an unsigned long, meaning the comparison is unsigned. If we c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static PyObject *\nisPrime (PyObject * self, PyObject * args, PyObject * kwargs)\n{\n    unsigned int rounds;\n    ...\n    rounds = (unsigned int)ceil (-log (false_positive_prob) / log (4));\n    result = rabinMillerTest(n, rounds, randfunc);\n    ...\n}\n\nstatic int\nrabinMillerTest (mpz_t n, int rounds, PyObject *randfunc)\n{\n    mpz_t a;\n    mpz_t tested[MAX_RABIN_MILLER_ROUNDS];\n\n    if (rounds > MAX_RABIN_MILLER_ROUNDS) // [1]\n    {\n        PyErr_Warn(PyExc_RuntimeWarning,\n                      \"rounds to Rabin-Miller-Test exceeds maximum. \"\n                      \"rounds will be set to the maximum.\\n\"\n                      \"Go complain to the devs about it if you like.\");\n        rounds = MAX_RABIN_MILLER_ROUNDS;\n    }\n    \n    ...\n\n    for (i = 0; i < (unsigned long)rounds; ++i) // [2]\n    {\n        // populate 'a' from randfunc\n        ...\n\n        mpz_init_set (tested[i], a);\n\n        ...\n    }\n\n    ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "show that isPrime calls out to a function of the same name in the _fastmath library, defined here.",
+      "next_step": "Pwn",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pwn",
+      "phase": "analysis",
+      "title": "Pwn",
+      "action": "We'll need a bit more understanding before getting a useful primitive. The array that we can overflow (tested) is an array of mpz_t structures, which are defined here: The first two fields are sizes, and _mp_d is just a pointer to the raw bytes representing the integer's value. The raw bytes are fully under our control, they are obtained from randfunc. This gives us a primitive of corrupting something on the stack with a pointer to controlled data. Overwriting the return address with a pointer t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct\n{\n  int _mp_alloc;        /* Number of *limbs* allocated and pointed\n                   to by the _mp_d field.  */\n  int _mp_size;         /* abs(_mp_size) is the number of limbs the\n                   last field points to.  If _mp_size is\n                   negative this is a negative number.  */\n  mp_limb_t *_mp_d;     /* Pointer to the limbs.  */\n} __mpz_struct;\n\ntypedef __mpz_struct mpz_t[1];",
+      "language": "c",
+      "tool": "",
+      "expected": "gives us a primitive of corrupting something on the stack with a pointer to controlled data.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T17:45:59.585937+00:00",
+  "updated_at": "2026-11-25T17:45:59.585952+00:00"
+}

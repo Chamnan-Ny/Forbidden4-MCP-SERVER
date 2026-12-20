@@ -1,0 +1,124 @@
+{
+  "id": "apoirrier-ctfs-writeups-a-pain-in-the-bac-net-b9cd232",
+  "technique_id": "TECH-A29ABAA7F78C4CF0",
+  "name": "A Pain in the BAC(net)",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "CSAWQual 2021",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Let's open the pcap with Wireshark. We see a number of packets in the BACnet protocol (Building Automation and Control Network). One machine with IP {target_ip} queries several machines to get information, each packet represent one information. Informations are the object name, its state, if it is out-of-service, its value and the unit of this value. The goal is to find a sensor with abnormal values, so we can parse this file, sort sensors by units and take the one that is abnormal.",
+  "concept": "Reproduce the documented solution for A Pain in the BAC(net) and recover the flag.",
+  "objective": "Reproduce the documented solution for A Pain in the BAC(net) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/ics/APainInTheBacnet.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "CSAWQual2021/ics/APainInTheBacnet.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:55.885205+00:00",
+    "content_sha256": "9b30fdb7b347aa03d13945274d3acb3a0533456f557648128f63b9029cb773c4",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "734498d8898cb8770df1b38b78bf0598ddafbeae772cdb68b6b7fe2be17194f1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/ics/APainInTheBacnet.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/ics/APainInTheBacnet.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:55.885263+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "A Pain in the BAC(net)",
+      "general",
+      "CSAWQual 2021"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "I'm using scapy to parse the pcap. Because no extension exists in the contrib scapy library for bacnet, I have parsed myself the packets. In response packets, the property identifier is a 2-byte field and is followed by a 0x3e byte, the actual data, and a 0x3f byte. The following Python code parses the pcap file, then sort all sensors by unit and find the faulty one. Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from scapy.all import *\nimport struct\n\nmachines = []\ncurrent = {}\n\nfor packet in rdpcap('bacnet.pcap'):\n    if packet[\"IP\"].src == \"{target_ip}\":\n        continue\n    if bytes(packet)[56:58] == b\"\\x19\\x4d\":\n        if \"name\" in current:\n            machines.append(current)\n        current = {}\n        current[\"name\"] = bytes(packet)[62:len(bytes(packet))-1]\n    elif bytes(packet)[56:58] == b\"\\x19\\x75\":\n        current[\"units\"] = bytes(packet)[59:61]\n    elif bytes(packet)[56:58] == b\"\\x19\\x55\":\n        current[\"value\"] = struct.unpack('>f', bytes(packet)[60:64])[0]\n\nlists = {}\nfor m in machines:\n    if \"units\" not in m:\n        continue\n    if m[\"units\"] not in lists:\n        lists[m[\"units\"]] = []\n    lists[m[\"units\"]].append(m)\n\nfor x in lists:\n    print(lists[x][0][\"units\"], end=\" \")\n    all_values = [m[\"value\"] for m in lists[x]]\n    print(min(all_values), max(all_values))\n\nprint(lists[b\"\\x91\\x13\"])\nfor m in lists[b\"\\x91\\x13\"]:\n    if m[\"value\"] >= 80000:\n        print(m)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "I'm using scapy to parse the pcap. Because no extension exists in the contrib scapy library for bacnet, I have parsed myself the packets. In response packets, the property identifier is a 2-byte field and is followed by a 0x3e byte, the actual data, and a 0x3f byte. The following Python code parses the pcap file, then sort all sensors by unit and find the faulty one. Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from scapy.all import *\nimport struct\n\nmachines = []\ncurrent = {}\n\nfor packet in rdpcap('bacnet.pcap'):\n    if packet[\"IP\"].src == \"{target_ip}\":\n        continue\n    if bytes(packet)[56:58] == b\"\\x19\\x4d\":\n        if \"name\" in current:\n            machines.append(current)\n        current = {}\n        current[\"name\"] = bytes(packet)[62:len(bytes(packet))-1]\n    elif bytes(packet)[56:58] == b\"\\x19\\x75\":\n        current[\"units\"] = bytes(packet)[59:61]\n    elif bytes(packet)[56:58] == b\"\\x19\\x55\":\n        current[\"value\"] = struct.unpack('>f', bytes(packet)[60:64])[0]\n\nlists = {}\nfor m in machines:\n    if \"units\" not in m:\n        continue\n    if m[\"units\"] not in lists:\n        lists[m[\"units\"]] = []\n    lists[m[\"units\"]].append(m)\n\nfor x in lists:\n    print(lists[x][0][\"units\"], end=\" \")\n    all_values = [m[\"value\"] for m in lists[x]]\n    print(min(all_values), max(all_values))\n\nprint(lists[b\"\\x91\\x13\"])\nfor m in lists[b\"\\x91\\x13\"]:\n    if m[\"value\"] >= 80000:\n        print(m)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "wireshark"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:55.891019+00:00",
+  "updated_at": "2026-11-26T14:18:01.309397+00:00"
+}

@@ -1,0 +1,250 @@
+{
+  "id": "forensics-tech-echoes-of-the-plc-f538fa10",
+  "technique_id": "TECH-CE43A95AAEFD983B",
+  "name": "KubSTU CTF 2026 — Echoes of the PLC",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "KubSTU CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Digital forensics"
+  ],
+  "description": "After nightly maintenance on a \"smart building\" lab, the controller calibration log disappeared. The provided network dump is a mix of monitoring, firmware updates, equipment management, and large-scale backup traffic. The analyst is confident the log was transmitted over one of the service channels, but a plain data search found nothing.",
+  "concept": "After nightly maintenance on a \"smart building\" lab, the controller calibration log disappeared. The provided network dump is a mix of monitoring, firmware updates, equipment management, and large-scale backup traffic. The analyst is confident the log was transmitted over one of the service channels, but a plain data search found nothing.",
+  "objective": "Apply the forensic methodology from Echoes of the PLC.",
+  "prerequisites": [],
+  "indicators": [
+    "Echoes of the PLC",
+    "Challenge",
+    "Initial Analysis",
+    "Core Idea",
+    "Walkthrough",
+    "Key Takeaways"
+  ],
+  "flag_method": {
+    "method": "Recover the evidence/flag from the artifact.",
+    "location": "artifact",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Identify the artifact before choosing a parser.",
+    "Corroborate every finding with a second artifact or timeline."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/KubSTU-CTF-2026",
+    "url": "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/forensics/echoes-of-the-plc/README.md",
+    "author": "hax1ng",
+    "license": "see repository",
+    "path": "forensics/echoes-of-the-plc/README.md",
+    "retrieved_at": "2026-11-28T01:10:00+00:00",
+    "content_sha256": "907845b55dd29a81e3ee94e682f77c87926042b08098e85dc9128c5d85b45265",
+    "usage_note": "Derived methodology; source terms: see repository.",
+    "source_urls": [
+      "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/forensics/echoes-of-the-plc/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/forensics/echoes-of-the-plc/README.md"
+  ],
+  "source_repository": "hax1ng/KubSTU-CTF-2026",
+  "author": "hax1ng",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; steps were not executed during ingestion.",
+    "evidence": "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/forensics/echoes-of-the-plc/README.md",
+    "updated_at": "2026-11-28T04:20:47.143522+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; steps were not executed during ingestion. https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/forensics/echoes-of-the-plc/README.md",
+  "when": {
+    "signals": [
+      "Echoes of the PLC",
+      "Challenge",
+      "Initial Analysis",
+      "Core Idea",
+      "Walkthrough",
+      "Key Takeaways"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "challenge",
+      "phase": "recon",
+      "title": "Challenge",
+      "action": "After nightly maintenance on a \"smart building\" lab, the controller calibration log disappeared. The provided network dump is a mix of monitoring, firmware updates, equipment management, and large-scale backup traffic. The analyst is confident the log was transmitted over one of the service channels, but a plain data search found nothing.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-analysis",
+      "phase": "exploitation",
+      "title": "Initial Analysis",
+      "action": "The only attachment is `echoes_of_the_plc.pcap`, an 8.71 MiB capture (not committed to this repo due to size — the challenge directory otherwise mirrors what's shown here, minus that file). A straightforward string/content search across the capture comes up empty, which is the challenge's whole point: the log isn't sitting in any single stream in plaintext — it's split and hidden across two unrelated protocols.\n\nScanning the capture for anything unusual (rather than just grepping for text) turns up one short, out-of-place conversation around the 451-second mark: host `10.20.7.23` subscribes to an MQTT topic, `facility/maintenance/calibration-manifest`. MQTT is normally just used for IoT telemetry here, so a subscription to a topic literally named \"calibration-manifest\" is the thread worth pulling.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "core-idea",
+      "phase": "exploitation",
+      "title": "Core Idea",
+      "action": "The MQTT publish on that topic isn't the log itself — it's a **recipe telling you how to reconstruct it from the rest of the capture**. Decoded, it reads:\n\nThis is a classic **covert-channel-via-steganographic-protocol-abuse** setup: the real payload is smuggled as Modbus register-read responses (an industrial-control protocol that looks completely mundane in a \"smart building\" capture), XOR-masked against unrelated-looking ICMP Echo Reply payloads, and the pairing key between the two streams is a simple arithmetic offset. Once you know the recipe, extracting the data is pure bookkeeping — no cryptanalysis required, just careful protocol parsing and matching.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "{\"source\":\"Modbus/TCP unit=7 function=0x04\",\"order\":\"transaction_id ascending\",\"mask\":\"ICMP Echo Reply id=3199; sequence = transaction_id - 0x4000\",\"final\":\"zlib\"}",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "walkthrough",
+      "phase": "exploitation",
+      "title": "Walkthrough",
+      "action": "1. **Find and decode the MQTT manifest.** Filtering for the MQTT publish on `facility/maintenance/calibration-manifest` gives the JSON recipe above — this is the map for every remaining step.\n\n2. **Pull the carrier data.** Select Modbus/TCP responses from source port 502 where `unit id == 7` and `function == 0x04` (Read Input Registers). Collect their data payloads keyed by transaction ID; the relevant transactions run `0x4001` through `0x4009`.\n\n3. **Pull the mask data.** Select ICMP Echo Replies with identifier `3199` (`0x0c7f`). Their sequence numbers run 1 through 9, matching `transaction_id - 0x4000` from the Modbus side — that's the pairing rule from the manifest.\n\n4. **XOR and concatenate.** For each Modbus transaction, XOR its data chunk against the ICMP payload with the matching sequence number, then concatenate all nine results in ascending transaction-ID order.\n\n5. **Inflate.** The XORed result starts with `78 da` — the zlib magic bytes — confirming the manifest's `\"final\":\"zlib\"` hint. Running it through `zlib.decompress` reveals the actual calibration journal:\n \n\n`solve.py` implements its own minimal PCAP/Ethernet/IPv4/TCP/ICMP parser using only the Python standard library — no `scapy` or `tshark` dependency — then performs the Modbus/ICMP pairing, XOR, and zlib …",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "PLC calibration journal\n   device=west-wing-controller-07\n   maintenance-window=2026-08-15T10:37:00Z\n   Flag: <REDACTED_FLAG>\n   \n\nfor transaction in sorted(modbus):\n    sequence = transaction - 0x4000\n    chunk = modbus[transaction]\n    mask = masks.get(sequence)\n    decoded.extend(a ^ b for a, b in zip(chunk, mask))\nreturn zlib.decompress(decoded)",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "key-takeaways",
+      "phase": "verification",
+      "title": "Key Takeaways",
+      "action": "- When a plain text/string search across a capture fails, look for protocols and conversations that stand out by *behavior* rather than content — a one-off MQTT subscription in a sea of industrial traffic is the kind of anomaly worth chasing first.\n- A covert channel doesn't need encryption to hide data: splitting it across two unrelated, legitimate-looking protocols (Modbus reads + ICMP echo replies) and recombining with a simple XOR is enough to defeat casual inspection.\n- Always check decoded bytes against known magic numbers (`78 da` for zlib) before assuming an XOR/decode step is wrong — it's a fast way to confirm you found the right key/mask.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "challenge",
+      "phase": "recon",
+      "title": "Challenge",
+      "action": "After nightly maintenance on a \"smart building\" lab, the controller calibration log disappeared. The provided network dump is a mix of monitoring, firmware updates, equipment management, and large-scale backup traffic. The analyst is confident the log was transmitted over one of the service channels, but a plain data search found nothing.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-analysis",
+      "phase": "exploitation",
+      "title": "Initial Analysis",
+      "action": "The only attachment is `echoes_of_the_plc.pcap`, an 8.71 MiB capture (not committed to this repo due to size — the challenge directory otherwise mirrors what's shown here, minus that file). A straightforward string/content search across the capture comes up empty, which is the challenge's whole point: the log isn't sitting in any single stream in plaintext — it's split and hidden across two unrelated protocols.\n\nScanning the capture for anything unusual (rather than just grepping for text) turns up one short, out-of-place conversation around the 451-second mark: host `10.20.7.23` subscribes to an MQTT topic, `facility/maintenance/calibration-manifest`. MQTT is normally just used for IoT telemetry here, so a subscription to a topic literally named \"calibration-manifest\" is the thread worth pulling.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "core-idea",
+      "phase": "exploitation",
+      "title": "Core Idea",
+      "action": "The MQTT publish on that topic isn't the log itself — it's a **recipe telling you how to reconstruct it from the rest of the capture**. Decoded, it reads:\n\nThis is a classic **covert-channel-via-steganographic-protocol-abuse** setup: the real payload is smuggled as Modbus register-read responses (an industrial-control protocol that looks completely mundane in a \"smart building\" capture), XOR-masked against unrelated-looking ICMP Echo Reply payloads, and the pairing key between the two streams is a simple arithmetic offset. Once you know the recipe, extracting the data is pure bookkeeping — no cryptanalysis required, just careful protocol parsing and matching.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "{\"source\":\"Modbus/TCP unit=7 function=0x04\",\"order\":\"transaction_id ascending\",\"mask\":\"ICMP Echo Reply id=3199; sequence = transaction_id - 0x4000\",\"final\":\"zlib\"}",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "walkthrough",
+      "phase": "exploitation",
+      "title": "Walkthrough",
+      "action": "1. **Find and decode the MQTT manifest.** Filtering for the MQTT publish on `facility/maintenance/calibration-manifest` gives the JSON recipe above — this is the map for every remaining step.\n\n2. **Pull the carrier data.** Select Modbus/TCP responses from source port 502 where `unit id == 7` and `function == 0x04` (Read Input Registers). Collect their data payloads keyed by transaction ID; the relevant transactions run `0x4001` through `0x4009`.\n\n3. **Pull the mask data.** Select ICMP Echo Replies with identifier `3199` (`0x0c7f`). Their sequence numbers run 1 through 9, matching `transaction_id - 0x4000` from the Modbus side — that's the pairing rule from the manifest.\n\n4. **XOR and concatenate.** For each Modbus transaction, XOR its data chunk against the ICMP payload with the matching sequence number, then concatenate all nine results in ascending transaction-ID order.\n\n5. **Inflate.** The XORed result starts with `78 da` — the zlib magic bytes — confirming the manifest's `\"final\":\"zlib\"` hint. Running it through `zlib.decompress` reveals the actual calibration journal:\n \n\n`solve.py` implements its own minimal PCAP/Ethernet/IPv4/TCP/ICMP parser using only the Python standard library — no `scapy` or `tshark` dependency — then performs the Modbus/ICMP pairing, XOR, and zlib …",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "PLC calibration journal\n   device=west-wing-controller-07\n   maintenance-window=2026-08-15T10:37:00Z\n   Flag: <REDACTED_FLAG>\n   \n\nfor transaction in sorted(modbus):\n    sequence = transaction - 0x4000\n    chunk = modbus[transaction]\n    mask = masks.get(sequence)\n    decoded.extend(a ^ b for a, b in zip(chunk, mask))\nreturn zlib.decompress(decoded)",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "key-takeaways",
+      "phase": "verification",
+      "title": "Key Takeaways",
+      "action": "- When a plain text/string search across a capture fails, look for protocols and conversations that stand out by *behavior* rather than content — a one-off MQTT subscription in a sea of industrial traffic is the kind of anomaly worth chasing first.\n- A covert channel doesn't need encryption to hide data: splitting it across two unrelated, legitimate-looking protocols (Modbus reads + ICMP echo replies) and recombining with a simple XOR is enough to defeat casual inspection.\n- Always check decoded bytes against known magic numbers (`78 da` for zlib) before assuming an XOR/decode step is wrong — it's a fast way to confirm you found the right key/mask.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Produce the intermediate result or answer described here.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T04:20:47.143613+00:00",
+  "updated_at": "2026-11-28T04:21:28.134285+00:00"
+}

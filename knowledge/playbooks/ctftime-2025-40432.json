@@ -1,0 +1,181 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "corCTF 2025",
+    "task": "hangbuzz101",
+    "tags": [
+      "kernel",
+      "pwn"
+    ],
+    "team": "Crusaders of Rust",
+    "original_url": "https://www.willsroot.io/2025/09/syz-summer-2025.html"
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "untrusted_external_content",
+    "external_full_text"
+  ],
+  "id": "ctftime-2025-40432",
+  "technique_id": "TECH-C342C31E33816A33",
+  "name": "hangbuzz101 — corCTF 2025",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "general",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "A Syzkaller Summer: Fixing False Positive Soft Lockups in net/sched Fuzzing I spent a lot of time working on kernel fuzzing this summer after graduation as a continuation of my MEng research. In this post, I will detail an interesting scenario I encountered. There was a consistent repeated false positive hang in net/sched, which I transformed into the CTF challenge HangBuzz101 for corCTF 2025. I will also conclude with a tldr of the overall hobbyist vulnerability research and bug bounty experie",
+  "concept": "hangbuzz101 Trigger a \"hang\" in net/sched through fq qdisc with stab option. ip link set dev lo up tc qdisc add dev lo root handle 8001: stab linklayer atm overhead 77174400 mtu 1 tsize 1 \\ fq \\ limit 1 \\ flow limit 1 \\ buckets 2 \\ orphan mask 1 \\ quantum 1 \\ maxrate 10bit \\ low rate threshold 1bit tc -s -d qdisc show dev lo ping -I lo -s1000 -c4 127.0.0.1",
+  "objective": "hangbuzz101 Trigger a \"hang\" in net/sched through fq qdisc with stab option. ip link set dev lo up tc qdisc add dev lo root handle 8001: stab linklayer atm overhead 77174400 mtu 1 tsize 1 \\ fq \\ limit 1 \\ flow limit 1 \\ buckets 2 \\ orphan mask 1 \\ quantum 1 \\ maxrate 10bit \\ low rate threshold 1bit tc -s -d qdisc show dev lo ping -I lo -s1000 -c4 127.0.0.1",
+  "prerequisites": [],
+  "indicators": [
+    "kernel",
+    "pwn"
+  ],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2025",
+    "url": "https://ctftime.org/writeup/40432",
+    "author": "Crusaders of Rust",
+    "license": "respective authors",
+    "path": "writeup/40432",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "1bbe9fae550a5492f1e9a6cfa355daf31e5b54312873d180d49e1f7a2a6780d5",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://www.willsroot.io/2025/09/syz-summer-2025.html",
+      "https://ctftime.org/writeup/40432"
+    ]
+  },
+  "source_urls": [
+    "https://www.willsroot.io/2025/09/syz-summer-2025.html",
+    "https://ctftime.org/writeup/40432"
+  ],
+  "source_repository": "ctftime/2025",
+  "author": "Crusaders of Rust",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced. External writeup fetched and converted to steps; not independently executed.",
+  "when": {
+    "signals": [
+      "hangbuzz101",
+      "corCTF 2025",
+      "kernel",
+      "pwn"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "A Syzkaller Summer: Fixing False Positive Soft Lockups in net/sched Fuzzing",
+      "action": "I spent a lot of time working on kernel fuzzing this summer after \ngraduation as a continuation of my MEng research. In this post, I will \ndetail an interesting scenario I encountered. There was a consistent \nrepeated false positive hang in net/sched, which I transformed into the \nCTF challenge HangBuzz101 for corCTF 2025. I will also conclude with a \ntldr of the overall hobbyist vulnerability research and bug bounty \nexperience in collaboration with [syst3mfailure](https://syst3mfailure.io/) in the past few months.\n\nAs every kernelCTFer can attest to, [net/sched](https://en.wikipedia.org/wiki/Network_scheduler#Linux_kernel) was a 0-day gold mine. \nSo naturally, I fuzzed it a lot. One thing I noticed repeatedly was an \noccasional reported soft lockup or a task hang. Examples included:\n\n- `BUG: soft lockup in net_tx_action`\n\n- `BUG: soft lockup in sys_sendto`\n\n- `BUG: soft lockup in ip_rcv`\n\n- `BUG: soft lockup in tc_modify_qdisc`\n\n- `BUG: soft lockup in inet_stream_connect`\n\n- `BUG: soft lockup in sys_sendto`\n\nIn certain fuzzing campaigns (depending on the corpus), I would have \nflooded supressed reports with watchdog reports on a soft lockup as \nwell. Many of the reports looked like the below, usually affecting the [fq](https://man7.org/linux/man-pages/man8/tc-fq.8.html) (fair queue) qdisc.\n\nInterestingly enough, while vanilla Syzkaller’s `syz-repro` could not reproduce many of these hangs, manually re-running the entire log with `./syz-execprog -enable net_dev -repeat 0 log`\n often resulted in the same hang. As a result, I began manual bisection,\n reducing the number of programs. In the end, it would often require me \nto end up with 2 to 3 programs for the hang to reproduce. This turned \nout to be the case because Syzkaller’s executor does not truly [reset network namespaces](https://github.com/google/syzkaller/blob/d291dd2d58a1885c00a60561048b6ceb1bf1206a/executor/common_linux.h#L3694) despite the function name `reset_net_namespace`.\n This means that previous Syzlang programs would leave their \nmodifications to the qdisc hierarchy in the kernel and permanently \naffect subsequent executions, thereby permanently altering kernel state.\n This decision was made for performance, based on comments, but this \nmakes the very metric (coverage/signals) vanilla Syzkaller judge \nprograms by unreliable.\n\nAnyways, once I had a simplified single program Syzlang repro. I \nwould run the executor in the shell along with the following command to \ndump the tc state:\n\nwhile true; do\n pid=\"$(lsns -t net -n -o NS,PID,COMMAND | grep syz-executor | awk '{print $2}' | head -n1)\"\necho \"Entering network namespace of PID $pid\"\n nsenter -t \"$pid\" -n \\\n sh -c 'tc -d qdisc show dev lo; tc -d class show dev lo'\ndone\n\nThis would show me the qdisc state to reconstruct, and I ended up with the following repro eventually:\n\nip link set dev lo up\ntc qdisc add dev lo root handle 8001: stab linklayer atm overhead 77174400 mtu 1 tsize 1 \\\n fq \\\n limit 1 \\\n flow_limit 1 \\\n buckets 2 \\\n orphan_mask 1 \\\n quantum 1 \\\n maxrate 10bit \\\n low_rate_threshold 1bit\ntc -s -d qdisc show dev lo\nping -I lo -s1000 -c4 127.0.0.1\n\nAlas, this “bug” finally made sense. A tiny quantum parameter combined with a huge stab overhead value! Looking at [`fq_dequeue`](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L696),\n the quantum determines the credit earnings per dequeue round, and the stab \noverhead adds the specified number of bytes to each packet. Hence, we \nbecome stuck in a scenario where we are very negative in credit (after \nthe [first packet dequeues](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L733)) and are stuck [looping](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L699) due to the low quantum count.\n\nbegin:\n head = fq_pband_head_select(pband);\n if (!head) {\n while (++retry band_nr == FQ_BANDS)\n q->band_nr = 0;\n pband = &q->band_flows[q->band_nr];\n pband->credit = min(pband->credit + pband->quantum,\n pband->quantum);\n if (pband->credit > 0)\n goto begin;\n retry = 0;\n }\n if (q->time_next_delayed_flow != ~0ULL)\n qdisc_watchdog_schedule_range_ns(&q->watchdog,\n q->time_next_delayed_flow,\n q->timer_slack);\n return NULL;\n }\n f = head->first;\n retry = 0;\n if (f->credit credit += q->quantum;\n head->first = f->next;\n fq_flow_add_tail(q, f, OLD_FLOW);\n goto begin;\n }\n\nThere were a few other variations in other qdiscs, but none of these \nare actual bugs in my opinion. These lockups do not last forever (as \nsoft lockup watchdog warnings just trigger around after 25ish seconds) \nas the quantum value will eventually correct itself. Additionally, this \nbehavior only triggers reliably on native systems with KCOV and KASAN \ndue to the additional instrumentation weight. They can reliably \nreplicate in non-accelerated hypervisor environments, but this is \ndefinitely not the common case.\n\nTo stop these false positives, I made the following changes to net/sched grammar in Syzlan",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "A Syzkaller Summer: Fixing False Positive Soft Lockups in net/sched Fuzzing",
+      "action": "I spent a lot of time working on kernel fuzzing this summer after \ngraduation as a continuation of my MEng research. In this post, I will \ndetail an interesting scenario I encountered. There was a consistent \nrepeated false positive hang in net/sched, which I transformed into the \nCTF challenge HangBuzz101 for corCTF 2025. I will also conclude with a \ntldr of the overall hobbyist vulnerability research and bug bounty \nexperience in collaboration with [syst3mfailure](https://syst3mfailure.io/) in the past few months.\n\nAs every kernelCTFer can attest to, [net/sched](https://en.wikipedia.org/wiki/Network_scheduler#Linux_kernel) was a 0-day gold mine. \nSo naturally, I fuzzed it a lot. One thing I noticed repeatedly was an \noccasional reported soft lockup or a task hang. Examples included:\n\n- `BUG: soft lockup in net_tx_action`\n\n- `BUG: soft lockup in sys_sendto`\n\n- `BUG: soft lockup in ip_rcv`\n\n- `BUG: soft lockup in tc_modify_qdisc`\n\n- `BUG: soft lockup in inet_stream_connect`\n\n- `BUG: soft lockup in sys_sendto`\n\nIn certain fuzzing campaigns (depending on the corpus), I would have \nflooded supressed reports with watchdog reports on a soft lockup as \nwell. Many of the reports looked like the below, usually affecting the [fq](https://man7.org/linux/man-pages/man8/tc-fq.8.html) (fair queue) qdisc.\n\nInterestingly enough, while vanilla Syzkaller’s `syz-repro` could not reproduce many of these hangs, manually re-running the entire log with `./syz-execprog -enable net_dev -repeat 0 log`\n often resulted in the same hang. As a result, I began manual bisection,\n reducing the number of programs. In the end, it would often require me \nto end up with 2 to 3 programs for the hang to reproduce. This turned \nout to be the case because Syzkaller’s executor does not truly [reset network namespaces](https://github.com/google/syzkaller/blob/d291dd2d58a1885c00a60561048b6ceb1bf1206a/executor/common_linux.h#L3694) despite the function name `reset_net_namespace`.\n This means that previous Syzlang programs would leave their \nmodifications to the qdisc hierarchy in the kernel and permanently \naffect subsequent executions, thereby permanently altering kernel state.\n This decision was made for performance, based on comments, but this \nmakes the very metric (coverage/signals) vanilla Syzkaller judge \nprograms by unreliable.\n\nAnyways, once I had a simplified single program Syzlang repro. I \nwould run the executor in the shell along with the following command to \ndump the tc state:\n\nwhile true; do\n pid=\"$(lsns -t net -n -o NS,PID,COMMAND | grep syz-executor | awk '{print $2}' | head -n1)\"\necho \"Entering network namespace of PID $pid\"\n nsenter -t \"$pid\" -n \\\n sh -c 'tc -d qdisc show dev lo; tc -d class show dev lo'\ndone\n\nThis would show me the qdisc state to reconstruct, and I ended up with the following repro eventually:\n\nip link set dev lo up\ntc qdisc add dev lo root handle 8001: stab linklayer atm overhead 77174400 mtu 1 tsize 1 \\\n fq \\\n limit 1 \\\n flow_limit 1 \\\n buckets 2 \\\n orphan_mask 1 \\\n quantum 1 \\\n maxrate 10bit \\\n low_rate_threshold 1bit\ntc -s -d qdisc show dev lo\nping -I lo -s1000 -c4 127.0.0.1\n\nAlas, this “bug” finally made sense. A tiny quantum parameter combined with a huge stab overhead value! Looking at [`fq_dequeue`](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L696),\n the quantum determines the credit earnings per dequeue round, and the stab \noverhead adds the specified number of bytes to each packet. Hence, we \nbecome stuck in a scenario where we are very negative in credit (after \nthe [first packet dequeues](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L733)) and are stuck [looping](https://elixir.bootlin.com/linux/v6.16.5/source/net/sched/sch_fq.c#L699) due to the low quantum count.\n\nbegin:\n head = fq_pband_head_select(pband);\n if (!head) {\n while (++retry band_nr == FQ_BANDS)\n q->band_nr = 0;\n pband = &q->band_flows[q->band_nr];\n pband->credit = min(pband->credit + pband->quantum,\n pband->quantum);\n if (pband->credit > 0)\n goto begin;\n retry = 0;\n }\n if (q->time_next_delayed_flow != ~0ULL)\n qdisc_watchdog_schedule_range_ns(&q->watchdog,\n q->time_next_delayed_flow,\n q->timer_slack);\n return NULL;\n }\n f = head->first;\n retry = 0;\n if (f->credit credit += q->quantum;\n head->first = f->next;\n fq_flow_add_tail(q, f, OLD_FLOW);\n goto begin;\n }\n\nThere were a few other variations in other qdiscs, but none of these \nare actual bugs in my opinion. These lockups do not last forever (as \nsoft lockup watchdog warnings just trigger around after 25ish seconds) \nas the quantum value will eventually correct itself. Additionally, this \nbehavior only triggers reliably on native systems with KCOV and KASAN \ndue to the additional instrumentation weight. They can reliably \nreplicate in non-accelerated hypervisor environments, but this is \ndefinitely not the common case.\n\nTo stop these false positives, I made the following changes to net/sched grammar in Syzlan",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/40432",
+      "name": "hangbuzz101",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2025 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-29T05:12:51.867558+00:00",
+  "updated_at": "2026-11-29T05:20:46.453016+00:00"
+}

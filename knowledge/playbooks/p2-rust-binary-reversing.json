@@ -1,0 +1,408 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "rust reversing",
+    "rustfilt",
+    "cargo binary"
+  ],
+  "related_techniques": [
+    "decompilation"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Rust/cargo strings or demangled symbols identifying the crate",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decompiled validation function or runtime comparison dump",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Challenge logic isolated from std",
+      "Validation or decryption routine recovered",
+      "Flag reconstructed"
+    ],
+    "artifacts": [
+      "symbol list",
+      "decompiled function"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Only std symbols visible",
+      "likely_cause": "Stripped release build",
+      "alternative": "Use panic strings and main-xrefs, or dynamic breakpoints",
+      "next_technique": "dynamic-analysis"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Release builds inline heavily; runtime comparison is often faster."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "p2-rust-binary-reversing",
+  "technique_id": "TECH-89BFCEFD4C5FD636",
+  "name": "Rust binary reversing",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "rust_binary",
+  "platform": "Rust/LLVM ELF or PE",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Rust",
+    "LLVM",
+    "ELF",
+    "PE"
+  ],
+  "description": "Rust binaries have large static runtimes, mangled symbols, and panic strings that reveal source paths. Locate the real main through std::rt::lang_start, demangle with rustfilt, and focus on the challenge's own crate symbols.",
+  "concept": "Rust keeps rich symbol/path metadata; identifying the crate's own functions separates challenge logic from the standard library.",
+  "objective": "Find and understand the validation logic in a stripped or release Rust binary.",
+  "prerequisites": [],
+  "indicators": [
+    "strings mention rustc, cargo, or .cargo/registry",
+    "Large binary with many small functions",
+    "panic messages include source file paths",
+    "Symbols like _ZN...17h...E"
+  ],
+  "flag_method": {
+    "method": "Reimplement the validator or dump the compared buffer at runtime.",
+    "location": "Embedded constants or runtime comparison.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Rust panic strings leak source paths and line numbers.",
+    "Filter out std/core/alloc before reading symbols.",
+    "lang_start's first argument is the real main."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Rust",
+    "url": "https://rust-lang.org/",
+    "author": "Rust",
+    "license": "see source",
+    "retrieved_at": "2026-11-29T16:00:00+00:00",
+    "content_sha256": "36d908820fa3a421c3541d269dd78b1692a4891d07b1bb26f8ee975e1a689a6f",
+    "usage_note": "Curated gap-fill; source terms: see source.",
+    "source_urls": [
+      "https://rust-lang.org/"
+    ]
+  },
+  "source_urls": [
+    "https://rust-lang.org/"
+  ],
+  "source_repository": "local",
+  "author": "Rust",
+  "license": "see source",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T07:34:30.716747+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Enriched from local challenge-corpus evidence with required checks and timing; procedure was not independently executed. Curated from public research/docs; not executed. https://rust-lang.org/",
+  "when": {
+    "signals": [
+      "rustc/cargo paths in strings",
+      "Rust panic formatting",
+      "mangled _ZN symbols"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm Rust and extract paths",
+      "action": "Look for rustc/cargo strings and source paths that name the challenge crate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "strings -a ./chall | grep -iE 'rustc|cargo|\\.rs$|panicked at' | sort -u | head -40",
+      "commands": [
+        {
+          "shell": "strings -a ./chall | grep -iE 'rustc|cargo|\\.rs$|panicked at' | sort -u | head -40",
+          "description": "",
+          "expected": "Source paths such as src/main.rs or a crate name."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Source paths such as src/main.rs or a crate name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the binary for `.comment` and Rust-specific panic strings.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "symbols",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Demangle and filter crate symbols",
+      "action": "Demangle symbols and drop std/core/alloc to isolate challenge functions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "nm -C ./chall | grep -vE 'std::|core::|alloc::' | head -80; rustfilt < symbols.txt",
+      "commands": [
+        {
+          "shell": "nm -C ./chall | grep -vE 'std::|core::|alloc::' | head -80; rustfilt < symbols.txt",
+          "description": "",
+          "expected": "Challenge functions such as check_flag or decrypt."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Challenge functions such as check_flag or decrypt.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If stripped, use Ghidra's Rust demangler and xrefs from main.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "main",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Locate main via lang_start",
+      "action": "Find std::rt::lang_start and follow its first argument to the real main.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "rizin -q -c 'aaa; izz~main; afl~lang_start' ./chall",
+      "commands": [
+        {
+          "shell": "rizin -q -c 'aaa; izz~main; afl~lang_start' ./chall",
+          "description": "",
+          "expected": "main address and the challenge entry function."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "main address and the challenge entry function.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for the panic location string and xref it.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "logic",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decompile the validator",
+      "action": "Decompile the challenge function, rename enums/Result types, and reconstruct the check.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "ghidra ./chall  # analyze, then decompile main and xrefs",
+      "commands": [
+        {
+          "shell": "ghidra ./chall  # analyze, then decompile main and xrefs",
+          "description": "",
+          "expected": "Comparison/decrypt loop with constants."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Comparison/decrypt loop with constants.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb to break on the comparison and dump both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm Rust and extract paths",
+      "action": "Look for rustc/cargo strings and source paths that name the challenge crate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "strings -a ./chall | grep -iE 'rustc|cargo|\\.rs$|panicked at' | sort -u | head -40",
+      "commands": [
+        {
+          "shell": "strings -a ./chall | grep -iE 'rustc|cargo|\\.rs$|panicked at' | sort -u | head -40",
+          "description": "",
+          "expected": "Source paths such as src/main.rs or a crate name."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Source paths such as src/main.rs or a crate name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the binary for `.comment` and Rust-specific panic strings.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "symbols",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Demangle and filter crate symbols",
+      "action": "Demangle symbols and drop std/core/alloc to isolate challenge functions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "nm -C ./chall | grep -vE 'std::|core::|alloc::' | head -80; rustfilt < symbols.txt",
+      "commands": [
+        {
+          "shell": "nm -C ./chall | grep -vE 'std::|core::|alloc::' | head -80; rustfilt < symbols.txt",
+          "description": "",
+          "expected": "Challenge functions such as check_flag or decrypt."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Challenge functions such as check_flag or decrypt.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If stripped, use Ghidra's Rust demangler and xrefs from main.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "main",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Locate main via lang_start",
+      "action": "Find std::rt::lang_start and follow its first argument to the real main.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "rizin -q -c 'aaa; izz~main; afl~lang_start' ./chall",
+      "commands": [
+        {
+          "shell": "rizin -q -c 'aaa; izz~main; afl~lang_start' ./chall",
+          "description": "",
+          "expected": "main address and the challenge entry function."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "main address and the challenge entry function.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for the panic location string and xref it.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "logic",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decompile the validator",
+      "action": "Decompile the challenge function, rename enums/Result types, and reconstruct the check.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "ghidra ./chall  # analyze, then decompile main and xrefs",
+      "commands": [
+        {
+          "shell": "ghidra ./chall  # analyze, then decompile main and xrefs",
+          "description": "",
+          "expected": "Comparison/decrypt loop with constants."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Comparison/decrypt loop with constants.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use gdb to break on the comparison and dump both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "rustfilt",
+    "nm",
+    "ghidra",
+    "rizin",
+    "gdb"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-29T12:57:37.312898+00:00",
+  "updated_at": "2026-12-02T07:38:31.045362+00:00"
+}

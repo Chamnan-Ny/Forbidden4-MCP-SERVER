@@ -1,0 +1,158 @@
+{
+  "id": "cloudtronusa-codegate2026-writeups-b7c24464d7f5",
+  "technique_id": "TECH-9CB39C5944BE5CB5",
+  "name": "rev/bean-generator",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "This is a reversing challenge built around a stripped ELF encoder named prob and a target file named flag.bean. The binary takes a PNG, transforms it into a custom .bean format, and writes the result back out. The goal is to reverse that transformation and recover the original image containing the flag.",
+  "concept": "This is a reversing challenge built around a stripped ELF encoder named prob and a target file named flag.bean. The binary takes a PNG, transforms it into a custom .bean format, and writes the result back out. The goal is to reverse that transformation and recover the original image containing the flag.",
+  "objective": "Reproduce the documented solution for rev/bean-generator and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Exploit Chain",
+    "Final Solve"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "codegate2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CloudTronUSA/codegate2026-writeups",
+    "url": "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/bean-generator.md",
+    "author": "CloudTronUSA",
+    "license": "not stated",
+    "path": "rev/bean-generator.md",
+    "commit": "03a808133c21b217d4b56d02616ff70ae5d966ab",
+    "retrieved_at": "2026-11-26T17:26:26.732790+00:00",
+    "content_sha256": "e18578bb07ed362c4d55bad579138ee876f33697be5a3412f1c1814bc873deba",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f788f47317da3cf09b376c0c0b54f286189f7d828c8259c416a3be8cac192da9",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/bean-generator.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/bean-generator.md"
+  ],
+  "source_repository": "CloudTronUSA/codegate2026-writeups",
+  "author": "CloudTronUSA",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:26:26.732821+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "rev/bean-generator",
+      "decompilation",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "exploit-chain",
+      "phase": "exploitation",
+      "title": "Exploit Chain",
+      "action": "1. Open the binary in a disassembler and identify the custom file format. The output always starts with BEAN\\x01, so the remaining bytes are the encrypted payload. 2. In .rodata, there is a 256-byte AES S-box and a 16-byte constant at the end of the table. That constant is the AES key: 3. The main loop reads 3 random bytes from /dev/urandom and builds a 16-byte block in this layout: 4. That block is AES-encrypted and XORed with the PNG data, which makes the scheme a custom CTR-style stream ciphe",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "c4f1a9e87d5c2b9f61e8d4a0bb1293de\n...\nnonce[3] || \"BEANv1\" || 00 00 00 || counter_be32\n...\n89 50 4e 47 0d 0a 1a 0a 00 00 00 0d 49 48 44 52\n...\nAES(key, nonce || \"BEANv1\" || 00 00 00 || 00 00 00 00) == keystream_block_0\n...\n<REDACTED_FLAG>",
+      "next_step": "Final Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run it with: Note: this expects the encrypted file is at ./for_user/flag.bean and will save the decrypted image at ./for_user/flag.png. View the image to reveal the flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "#!/usr/bin/env python3\n\nfrom __future__ import annotations\n\nimport argparse\nimport shutil\nimport subprocess\nfrom pathlib import Path\n\nfrom Crypto.Cipher import AES\n\nKEY = bytes.fromhex(\"c4f1a9e87d5c2b9f61e8d4a0bb1293de\")\nBEAN_HEADER = b\"BEAN\\x01\"\nKNOWN_PNG_BLOCK = bytes.fromhex(\"89504e470d0a1a0a0000000d49484452\")\nCTR_PREFIX = b\"BEANv1\"\nNONCE_SEARCH_CHUNK = 1_000_000\n\ndef xor_bytes(left: bytes, right: bytes) -> bytes:\n    return bytes(a ^ b for a, b in zip(left, right))\n\ndef recover_nonce(aes: AES, first_cipher_block: bytes) -> bytes:\n    target_keystream = xor_bytes(first_cipher_block, KNOWN_PNG_BLOCK)\n    suffix = CTR_PREFIX + b\"\\x00\" * 7\n\n    for start in range(0, 1 > 8) & 0x",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "exploit-chain",
+      "phase": "exploitation",
+      "title": "Exploit Chain",
+      "action": "1. Open the binary in a disassembler and identify the custom file format. The output always starts with BEAN\\x01, so the remaining bytes are the encrypted payload. 2. In .rodata, there is a 256-byte AES S-box and a 16-byte constant at the end of the table. That constant is the AES key: 3. The main loop reads 3 random bytes from /dev/urandom and builds a 16-byte block in this layout: 4. That block is AES-encrypted and XORed with the PNG data, which makes the scheme a custom CTR-style stream ciphe",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "c4f1a9e87d5c2b9f61e8d4a0bb1293de\n...\nnonce[3] || \"BEANv1\" || 00 00 00 || counter_be32\n...\n89 50 4e 47 0d 0a 1a 0a 00 00 00 0d 49 48 44 52\n...\nAES(key, nonce || \"BEANv1\" || 00 00 00 || 00 00 00 00) == keystream_block_0\n...\n<REDACTED_FLAG>",
+      "next_step": "Final Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run it with: Note: this expects the encrypted file is at ./for_user/flag.bean and will save the decrypted image at ./for_user/flag.png. View the image to reveal the flag.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "#!/usr/bin/env python3\n\nfrom __future__ import annotations\n\nimport argparse\nimport shutil\nimport subprocess\nfrom pathlib import Path\n\nfrom Crypto.Cipher import AES\n\nKEY = bytes.fromhex(\"c4f1a9e87d5c2b9f61e8d4a0bb1293de\")\nBEAN_HEADER = b\"BEAN\\x01\"\nKNOWN_PNG_BLOCK = bytes.fromhex(\"89504e470d0a1a0a0000000d49484452\")\nCTR_PREFIX = b\"BEANv1\"\nNONCE_SEARCH_CHUNK = 1_000_000\n\ndef xor_bytes(left: bytes, right: bytes) -> bytes:\n    return bytes(a ^ b for a, b in zip(left, right))\n\ndef recover_nonce(aes: AES, first_cipher_block: bytes) -> bytes:\n    target_keystream = xor_bytes(first_cipher_block, KNOWN_PNG_BLOCK)\n    suffix = CTR_PREFIX + b\"\\x00\" * 7\n\n    for start in range(0, 1 > 8) & 0x",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:26:27.455743+00:00",
+  "updated_at": "2026-11-26T17:26:27.455758+00:00"
+}

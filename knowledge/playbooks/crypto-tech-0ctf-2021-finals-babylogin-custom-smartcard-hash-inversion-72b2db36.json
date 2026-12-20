@@ -1,0 +1,222 @@
+{
+  "id": "crypto-tech-0ctf-2021-finals-babylogin-custom-smartcard-hash-inversion-72b2db36",
+  "technique_id": "TECH-1A257F108327AA3A",
+  "name": "0CTF 2021 Finals — babylogin (custom smartcard hash inversion)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "hash_cracking",
+  "platform": "0CTF/TCTF 2021 Finals",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Custom hash",
+    "Meet-in-the-middle",
+    "Reverse engineering"
+  ],
+  "description": "A PyInstaller client calls a smartcard shared library implementing a custom 16-byte hash. The hash has 9 rounds of table lookups and a swap table with the hidden rule swap_tab[a][b]=(a^b)%16. After reversing the tables, each 4-byte substitution is inverted with a 2^16 meet-in-the-middle search and the 1337-round secure_decrypt is run backwards.",
+  "concept": "A PyInstaller client calls a smartcard shared library implementing a custom 16-byte hash. The hash has 9 rounds of table lookups and a swap table with the hidden rule swap_tab[a][b]=(a^b)%16. After reversing the tables, each 4-byte substitution is inverted with a 2^16 meet-in-the-middle search and the 1337-round secure_decrypt is run backwards.",
+  "objective": "Invert the custom smartcard hash and forge the root token.",
+  "prerequisites": [],
+  "indicators": [
+    "custom hash",
+    "smartcard",
+    "PyInstaller",
+    "meet-in-the-middle",
+    "table inversion"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "A hidden algebraic rule in a lookup table can collapse an apparently large search space.",
+    "Meet-in-the-middle turns a 2^32 table inversion into two 2^16 tables."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "author": "r3kapig",
+    "license": "see repository",
+    "path": "20211011-0ctf-finals/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-27T22:45:00+00:00",
+    "content_sha256": "d97b49dcaeef8fb69a1aacb6391f0b7a03310508826f309c58f27c1e660ae0cc",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public event write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "updated_at": "2026-11-28T03:26:55.593943+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public event write-up; the steps were not executed during ingestion. https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+  "when": {
+    "signals": [
+      "custom hash",
+      "smartcard",
+      "PyInstaller",
+      "meet-in-the-middle",
+      "table inversion"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "unpack-the-client-and-reverse-the-library",
+      "phase": "recon",
+      "title": "Unpack the client and reverse the library",
+      "action": "Extract the PyInstaller client and reverse libsmartcard.so. The 4-digit baba password hash is known and can be brute-forced locally; root needs a token satisfying secure_decrypt(token) == secure_hash(passwordhash).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The custom hash/decrypt implementation and the baba password.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "model-the-16-byte-hash",
+      "phase": "exploitation",
+      "title": "Model the 16-byte hash",
+      "action": "The hash applies 9 rounds of byte permutation, four table lookups per row, and a swap table. Notice swap_tab[a][b] = (a ^ b) % 16, which removes the table indirection.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def arrange(data):\n    return np.array([data[i * 5 % 16] for i in range(16)])\n\ndef myhash(data):\n    for i in range(9):\n        data = arrange(data).reshape((4, 4))\n        for j in range(4):\n            vals = sub_tab(table1[i, j], data[j])\n            data[j] = wtf2(swap_tab[i, j], vals)\n            vals = sub_tab(table2[i, j], data[j])\n            data[j] = wtf2(swap_tab[i, j], vals)\n        data = data.reshape((16,))\n    return [out_tab[i, data[i]] for i in range(16)]\n\ndef secure_decrypt(buf):\n    for _ in range(1337):\n        buf = myhash(buf)\n    return buf\n\n# Invert each 4-byte table lookup with a 2^16 + 2^16 meet-in-the-middle.\ndef sub_tab_inv(table, vals):\n    s1 = {table[0][i] ^ table[1][j]: (i, j) for i in range(256) for j in range(256)}\n    s2 = {table[2][i] ^ table[3][j]: (i, j) for i in range(256) for j in range(256)}\n    target = int.from_bytes(bytes(vals), \"big\")\n    for v1, p1 in s1.items():\n        p2 = s2.get(v1 ^ target)\n        if p2 is not None:\n            return [p1[0], p1[1], p2[0], p2[1]]",
+      "language": "python",
+      "tool": "",
+      "expected": "A forward myhash() implementation.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "invert-each-table-lookup",
+      "phase": "exploitation",
+      "title": "Invert each table lookup",
+      "action": "Each 4-byte lookup is a XOR of four table entries. Split it into two 2^16 tables and meet in the middle to recover the four input bytes.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "sub_tab_inv(table, vals)",
+      "language": "python",
+      "tool": "",
+      "expected": "The inverse of one table layer.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "invert-1337-rounds-and-build-the-token",
+      "phase": "exploitation",
+      "title": "Invert 1337 rounds and build the token",
+      "action": "Apply the inverse round in reverse order 1337 times, then use the recovered baba password hash to construct the root token.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "secure_decrypt_inv(buf)",
+      "language": "python",
+      "tool": "",
+      "expected": "The root token accepted by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "unpack-the-client-and-reverse-the-library",
+      "phase": "recon",
+      "title": "Unpack the client and reverse the library",
+      "action": "Extract the PyInstaller client and reverse libsmartcard.so. The 4-digit baba password hash is known and can be brute-forced locally; root needs a token satisfying secure_decrypt(token) == secure_hash(passwordhash).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The custom hash/decrypt implementation and the baba password.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "model-the-16-byte-hash",
+      "phase": "exploitation",
+      "title": "Model the 16-byte hash",
+      "action": "The hash applies 9 rounds of byte permutation, four table lookups per row, and a swap table. Notice swap_tab[a][b] = (a ^ b) % 16, which removes the table indirection.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def arrange(data):\n    return np.array([data[i * 5 % 16] for i in range(16)])\n\ndef myhash(data):\n    for i in range(9):\n        data = arrange(data).reshape((4, 4))\n        for j in range(4):\n            vals = sub_tab(table1[i, j], data[j])\n            data[j] = wtf2(swap_tab[i, j], vals)\n            vals = sub_tab(table2[i, j], data[j])\n            data[j] = wtf2(swap_tab[i, j], vals)\n        data = data.reshape((16,))\n    return [out_tab[i, data[i]] for i in range(16)]\n\ndef secure_decrypt(buf):\n    for _ in range(1337):\n        buf = myhash(buf)\n    return buf\n\n# Invert each 4-byte table lookup with a 2^16 + 2^16 meet-in-the-middle.\ndef sub_tab_inv(table, vals):\n    s1 = {table[0][i] ^ table[1][j]: (i, j) for i in range(256) for j in range(256)}\n    s2 = {table[2][i] ^ table[3][j]: (i, j) for i in range(256) for j in range(256)}\n    target = int.from_bytes(bytes(vals), \"big\")\n    for v1, p1 in s1.items():\n        p2 = s2.get(v1 ^ target)\n        if p2 is not None:\n            return [p1[0], p1[1], p2[0], p2[1]]",
+      "language": "python",
+      "tool": "",
+      "expected": "A forward myhash() implementation.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "invert-each-table-lookup",
+      "phase": "exploitation",
+      "title": "Invert each table lookup",
+      "action": "Each 4-byte lookup is a XOR of four table entries. Split it into two 2^16 tables and meet in the middle to recover the four input bytes.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "sub_tab_inv(table, vals)",
+      "language": "python",
+      "tool": "",
+      "expected": "The inverse of one table layer.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "invert-1337-rounds-and-build-the-token",
+      "phase": "exploitation",
+      "title": "Invert 1337 rounds and build the token",
+      "action": "Apply the inverse round in reverse order 1337 times, then use the recovered baba password hash to construct the root token.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "secure_decrypt_inv(buf)",
+      "language": "python",
+      "tool": "",
+      "expected": "The root token accepted by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "Python",
+    "C++",
+    "Ghidra",
+    "pyinstxtractor"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T03:26:55.594004+00:00",
+  "updated_at": "2026-11-29T12:11:20+00:00"
+}

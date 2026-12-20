@@ -1,0 +1,158 @@
+{
+  "id": "stack1245-blackhat-mea-qualification-ctf-2026-4811e613fd5b",
+  "technique_id": "TECH-A6061C8A5EADCAD7",
+  "name": "Teto",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "BlackHat MEA Qualification CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Run the verified Teto exploit schedule against the configured instance.",
+  "concept": "Run the verified Teto exploit schedule against the configured instance.",
+  "objective": "Use the documented Teto script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "Teto",
+    "binary_exploitation",
+    "Python"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "stack1245/BlackHat-MEA-Qualification-CTF-2026",
+    "url": "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/pwn/Teto/solve.py",
+    "author": "stack1245",
+    "license": "not stated",
+    "path": "pwn/Teto/solve.py",
+    "commit": "5107c93777bb3294eaabd5caa4ee6f2b2e569b08",
+    "retrieved_at": "2026-11-26T16:06:31.353824+00:00",
+    "content_sha256": "df538e6837b6150e136306773dc308699e16796f287fc34709b12a6c89b8e422",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8f26f24881cb7a259a272c5783f74f8cc370dfc126ce8592101354b87e5ab5f8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/pwn/Teto/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/stack1245/BlackHat-MEA-Qualification-CTF-2026/blob/5107c93777bb3294eaabd5caa4ee6f2b2e569b08/pwn/Teto/solve.py"
+  ],
+  "source_repository": "stack1245/BlackHat-MEA-Qualification-CTF-2026",
+  "author": "stack1245",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T16:06:31.353874+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "Teto",
+      "binary_exploitation",
+      "Python"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Run the verified Teto exploit schedule against the configured instance.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "teto",
+      "phase": "exploitation",
+      "title": "Teto",
+      "action": "Run the documented Teto script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Run the verified Teto exploit schedule against the configured instance.\"\"\"\n\nfrom __future__ import annotations\n\nimport contextlib\nimport io\nimport json\nimport re\nimport runpy\nimport sys\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parent\nFLAG_RE = re.compile(r\"BHFlagY\\{[^}\\r\\n]+\\}\")\n\ndef main() -> int:\n    instance = json.loads((ROOT / \"instance.json\").read_text(encoding=\"utf-8\"))\n    endpoint = next(item for item in instance[\"endpoints\"] if item[\"name\"] == \"main\")\n    core = ROOT / \"output\" / \"support\" / \"core.py\"\n    if not core.is_file():\n        print(f\"error: missing solver support: {core}\", file=sys.stderr)\n        return 1\n\n    captured_out = io.StringIO()\n    captured_err = io.StringIO()\n    original_argv = sys.argv\n    original_path = list(sys.path)\n    sys.path.insert(0, str(core.parent))\n    sys.argv = [\n        str(core),\n        f\"HOST={endpoint['host']}\",\n        f\"PORT={endpoint['port']}\",\n        \"LOG_LEVEL=error\",\n    ]\n    exit_code = 0\n    try:\n        with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(\n            captured_err\n        ):\n            try:\n                runpy.run_path(str(core), run_name=\"__main__\")\n            except SystemExit as exc:\n                exit_code = int(exc.code or 0)\n    finally:\n        sys.argv = original_argv\n        sys.path[:] = original_path\n\n    transcript = captured_out.getvalue() + captured_err.getvalue()\n    match = FLAG_RE.search(transcript)\n    if exit_code == 0 and match is not None:\n        sys.stdout.buffer.write(match.group(0).encode(\"ascii\"))\n        return 0\n    print(captured_err.getvalue().strip() or \"error: exploit failed\", file=sys.stderr)\n    return exit_code or 1\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Run the verified Teto exploit schedule against the configured instance.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "teto",
+      "phase": "exploitation",
+      "title": "Teto",
+      "action": "Run the documented Teto script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\"\"\"Run the verified Teto exploit schedule against the configured instance.\"\"\"\n\nfrom __future__ import annotations\n\nimport contextlib\nimport io\nimport json\nimport re\nimport runpy\nimport sys\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parent\nFLAG_RE = re.compile(r\"BHFlagY\\{[^}\\r\\n]+\\}\")\n\ndef main() -> int:\n    instance = json.loads((ROOT / \"instance.json\").read_text(encoding=\"utf-8\"))\n    endpoint = next(item for item in instance[\"endpoints\"] if item[\"name\"] == \"main\")\n    core = ROOT / \"output\" / \"support\" / \"core.py\"\n    if not core.is_file():\n        print(f\"error: missing solver support: {core}\", file=sys.stderr)\n        return 1\n\n    captured_out = io.StringIO()\n    captured_err = io.StringIO()\n    original_argv = sys.argv\n    original_path = list(sys.path)\n    sys.path.insert(0, str(core.parent))\n    sys.argv = [\n        str(core),\n        f\"HOST={endpoint['host']}\",\n        f\"PORT={endpoint['port']}\",\n        \"LOG_LEVEL=error\",\n    ]\n    exit_code = 0\n    try:\n        with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(\n            captured_err\n        ):\n            try:\n                runpy.run_path(str(core), run_name=\"__main__\")\n            except SystemExit as exc:\n                exit_code = int(exc.code or 0)\n    finally:\n        sys.argv = original_argv\n        sys.path[:] = original_path\n\n    transcript = captured_out.getvalue() + captured_err.getvalue()\n    match = FLAG_RE.search(transcript)\n    if exit_code == 0 and match is not None:\n        sys.stdout.buffer.write(match.group(0).encode(\"ascii\"))\n        return 0\n    print(captured_err.getvalue().strip() or \"error: exploit failed\", file=sys.stderr)\n    return exit_code or 1\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T16:06:31.987908+00:00",
+  "updated_at": "2026-11-26T16:06:31.987923+00:00"
+}

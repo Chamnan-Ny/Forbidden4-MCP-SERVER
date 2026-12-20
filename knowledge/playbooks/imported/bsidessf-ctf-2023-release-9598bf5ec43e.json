@@ -1,0 +1,151 @@
+{
+  "id": "bsidessf-ctf-2023-release-9598bf5ec43e",
+  "technique_id": "TECH-A6BFF8800F6374C4",
+  "name": "getoutrpc",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "CTF 2023 Release",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include  include  include  include \"../lib/libgetout.h\" include \"services.h\" include \"server.h\" define OPCODE_LIST_SERVICES 0 define OPCODE_RUN_SERVICE 1",
+  "concept": "include  include  include  include \"../lib/libgetout.h\" include \"services.h\" include \"server.h\" define OPCODE_LIST_SERVICES 0 define OPCODE_RUN_SERVICE 1",
+  "objective": "Use the documented getoutrpc script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "getoutrpc",
+    "miscellaneous"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "BSidesSF/ctf-2023-release",
+    "url": "https://github.com/BSidesSF/ctf-2023-release/blob/d70810417443c014be4496ece97787db2d75e7ee/getout1-warmup/challenge/server/getoutrpc.c",
+    "author": "BSidesSF",
+    "license": "not stated",
+    "path": "getout1-warmup/challenge/server/getoutrpc.c",
+    "commit": "d70810417443c014be4496ece97787db2d75e7ee",
+    "retrieved_at": "2026-11-26T15:13:10.039193+00:00",
+    "content_sha256": "cd88064af57215a58f3081d2389d13d4298ec402a2945f9d2b118a532ec04587",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "76d4cde579b854a0b0c00d98e6b211076a7ad06498108877dc51d2743b5726f6",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/BSidesSF/ctf-2023-release/blob/d70810417443c014be4496ece97787db2d75e7ee/getout1-warmup/challenge/server/getoutrpc.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/BSidesSF/ctf-2023-release/blob/d70810417443c014be4496ece97787db2d75e7ee/getout1-warmup/challenge/server/getoutrpc.c"
+  ],
+  "source_repository": "BSidesSF/ctf-2023-release",
+  "author": "BSidesSF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:13:10.039298+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "getoutrpc",
+      "miscellaneous"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include \"../lib/libgetout.h\" include \"services.h\" include \"server.h\" define OPCODE_LIST_SERVICES 0 define OPCODE_RUN_SERVICE 1",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getoutrpc",
+      "phase": "exploitation",
+      "title": "getoutrpc",
+      "action": "Run the documented getoutrpc script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n\n#include \"../lib/libgetout.h\"\n\n#include \"services.h\"\n#include \"server.h\"\n\n#define OPCODE_LIST_SERVICES 0\n#define OPCODE_RUN_SERVICE 1\n\nstatic services_t *services;\n\nvoid do_run_service(int s, char *service) {\n  char *executable = services_get_executable(services, service);\n  if(!executable) {\n    send_simple_response(s, ERROR_NO_SUCH_SERVICE, \"Could not find the requested service\");\n    return;\n  }\n\n  char socket[16];\n  sprintf(socket, \"%15d\", s);\n\n  char *args[]={executable, socket, 0};\n  fprintf(stderr, \"Executing %s\\n\", executable);\n  execvp(executable, args);\n\n  perror(\"Couldn't execute the service\");\n  send_simple_response(s, ERROR_EXEC_FAILED, \"Could not execute the requested service\");\n}\n\nvoid list_services(int s) {\n  packet_body_t *response = packet_body_create_empty();\n\n  uint32_t i;\n  for(i = 0; i service_count; i++) {\n    packet_body_add_string(response, services->services[i]->name);\n  }\n  packet_body_send(s, 2, response);\n  packet_body_destroy(response);\n}\n\nvoid run_service(int s, packet_body_t *body) {\n  if(body->arg_count != 2) {\n    send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong number of arguments in run-service request\");\n  } else {\n    char *service_name;\n    if(packet_read_string_arg(body, 1, &service_name)) {\n      send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong argument type\");\n    } else {\n      do_run_service(s, service_name);\n    }\n  }\n}\n\nvoid service_executor(int s) {\n  for(;;) {\n    packet_header_t *header = packet_header_read(s);\n    packet_body_t *body = packet_body_read(s, header);\n\n    uint64_t opcode;\n\n    if(packet_read_int_arg(body, 0, &opcode)) {\n      send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong argument type\");\n      return;\n    }\n\n    if(opcode == OPCODE_LIST_SERVICES) {\n      fprintf(stderr, \"Executing opcode %ld: list services\\n\", opcode);\n      list_services(s);\n    } else if(opcode == OPCODE_RUN_SERVICE) {\n      fprintf(stderr, \"Executing opcode %ld: run service\\n\", opcode);\n      run_service(s, body);\n    } else {\n      send_simple_response(s, ERROR_UNKNOWN_OPCODE, \"Unknown opcode: %d\", opcode);\n      return;\n    }\n\n    packet_header_destroy(header);\n    packet_body_destroy(body);\n  }\n}\n\nint main(int argc, char *argv[]) {\n  if(argc  2 ? argv[2] : \"/ctf/rpcservices\");\n  services_print(services);\n\n  start_server(atol(argv[1]), &service_executor);\n\n  services_destroy(services);\n\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include \"../lib/libgetout.h\" include \"services.h\" include \"server.h\" define OPCODE_LIST_SERVICES 0 define OPCODE_RUN_SERVICE 1",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getoutrpc",
+      "phase": "exploitation",
+      "title": "getoutrpc",
+      "action": "Run the documented getoutrpc script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n\n#include \"../lib/libgetout.h\"\n\n#include \"services.h\"\n#include \"server.h\"\n\n#define OPCODE_LIST_SERVICES 0\n#define OPCODE_RUN_SERVICE 1\n\nstatic services_t *services;\n\nvoid do_run_service(int s, char *service) {\n  char *executable = services_get_executable(services, service);\n  if(!executable) {\n    send_simple_response(s, ERROR_NO_SUCH_SERVICE, \"Could not find the requested service\");\n    return;\n  }\n\n  char socket[16];\n  sprintf(socket, \"%15d\", s);\n\n  char *args[]={executable, socket, 0};\n  fprintf(stderr, \"Executing %s\\n\", executable);\n  execvp(executable, args);\n\n  perror(\"Couldn't execute the service\");\n  send_simple_response(s, ERROR_EXEC_FAILED, \"Could not execute the requested service\");\n}\n\nvoid list_services(int s) {\n  packet_body_t *response = packet_body_create_empty();\n\n  uint32_t i;\n  for(i = 0; i service_count; i++) {\n    packet_body_add_string(response, services->services[i]->name);\n  }\n  packet_body_send(s, 2, response);\n  packet_body_destroy(response);\n}\n\nvoid run_service(int s, packet_body_t *body) {\n  if(body->arg_count != 2) {\n    send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong number of arguments in run-service request\");\n  } else {\n    char *service_name;\n    if(packet_read_string_arg(body, 1, &service_name)) {\n      send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong argument type\");\n    } else {\n      do_run_service(s, service_name);\n    }\n  }\n}\n\nvoid service_executor(int s) {\n  for(;;) {\n    packet_header_t *header = packet_header_read(s);\n    packet_body_t *body = packet_body_read(s, header);\n\n    uint64_t opcode;\n\n    if(packet_read_int_arg(body, 0, &opcode)) {\n      send_simple_response(s, ERROR_BAD_REQUEST, \"Wrong argument type\");\n      return;\n    }\n\n    if(opcode == OPCODE_LIST_SERVICES) {\n      fprintf(stderr, \"Executing opcode %ld: list services\\n\", opcode);\n      list_services(s);\n    } else if(opcode == OPCODE_RUN_SERVICE) {\n      fprintf(stderr, \"Executing opcode %ld: run service\\n\", opcode);\n      run_service(s, body);\n    } else {\n      send_simple_response(s, ERROR_UNKNOWN_OPCODE, \"Unknown opcode: %d\", opcode);\n      return;\n    }\n\n    packet_header_destroy(header);\n    packet_body_destroy(body);\n  }\n}\n\nint main(int argc, char *argv[]) {\n  if(argc  2 ? argv[2] : \"/ctf/rpcservices\");\n  services_print(services);\n\n  start_server(atol(argv[1]), &service_executor);\n\n  services_destroy(services);\n\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:13:10.882151+00:00",
+  "updated_at": "2026-11-26T15:13:10.882167+00:00"
+}

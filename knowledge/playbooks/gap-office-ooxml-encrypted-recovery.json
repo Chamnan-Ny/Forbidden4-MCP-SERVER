@@ -1,0 +1,396 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "office2john",
+    "msoffcrypto",
+    "CDFV2",
+    "OOXML agile encryption",
+    "encrypted docx"
+  ],
+  "related_techniques": [
+    "document-forensics",
+    "hashcat"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "CDFV2/OLE2 structure with EncryptedPackage and EncryptionInfo",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Extracted office hash and cracked password (redacted)",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decrypted OOXML content or embedded media",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Encrypted wrapper identified",
+      "Hash extracted and cracked",
+      "Document/media recovered"
+    ],
+    "artifacts": [
+      "office.hash",
+      "decrypted.docx",
+      "media files"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "office2john fails",
+      "likely_cause": "Unsupported encryption mode or missing olefile",
+      "alternative": "Use hashcat's office2john equivalent or oletools",
+      "next_technique": "document-forensics"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 90,
+    "notes": "Cracking dominates; Office 2013 mode is 100k iterations."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-office-ooxml-encrypted-recovery",
+  "technique_id": "TECH-C12997A7A7A759CE",
+  "name": "Office OOXML agile-encryption recovery — office2john + hashcat/john + msoffcrypto",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "document_forensics",
+  "platform": "Password-protected DOCX/XLSX/PPTX (OLE2 wrapper)",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "OLE2",
+    "OOXML",
+    "AES-256",
+    "SHA-512"
+  ],
+  "description": "Modern Office files protect OOXML content by wrapping an EncryptedPackage in an OLE2 compound file with DataSpaces and EncryptionInfo streams. Detect the CDFV2 format, extract the John/hashcat hash, crack the password, decrypt with msoffcrypto-tool, and inspect the embedded media and document XML.",
+  "concept": "The OLE2 wrapper exposes a crackable verifier; the OOXML payload is recoverable once the password is known.",
+  "objective": "Recover the contents of a password-protected Office document, including embedded images and text.",
+  "prerequisites": [],
+  "indicators": [
+    "file reports CDFV2 Encrypted",
+    "OLE2 magic d0cf11e0a1b11ae1",
+    "Streams DataSpaces/, EncryptedPackage, EncryptionInfo",
+    "Office 2013/2016 encryption mode in the hash"
+  ],
+  "flag_method": {
+    "method": "Read the flag from decrypted document text or embedded media.",
+    "location": "word/media, xl/media, ppt/media, or document.xml.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "CDFV2 + EncryptedPackage + EncryptionInfo is the signature of an encrypted OOXML document.",
+    "Office 2013 mode is hashcat 9600; 2007/2010 use 9400/9500.",
+    "The decrypted file is a normal ZIP; media is often the flag carrier."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "End-to-end local reproduction 2026-12-02: created a DOCX with an embedded PNG, encrypted it with msoffcrypto-tool (Office 2013, AES-256/SHA-512), extracted the verifier with office2john.py, cracked it with john and independently with hashcat -m 9600 (after stripping the filename prefix), decrypted with msoffcrypto-tool, and recovered word/media/image1.png. Original CTF artifact not reproduced.",
+    "evidence": "exit=0; office2john hash parsed; john and hashcat both cracked the test vector; unzip listed word/media/image1.png",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T16:05:01.489835+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "End-to-end local reproduction 2026-12-02: created a DOCX with an embedded PNG, encrypted it with msoffcrypto-tool (Office 2013, AES-256/SHA-512), extracted the verifier with office2john.py, cracked it with john and independently with hashcat -m 9600 (after stripping the filename prefix), decrypted with msoffcrypto-tool, and recovered word/media/image1.png. Original CTF artifact not reproduced. exit=0; office2john hash parsed; john and hashcat both cracked the test vector; unzip listed word/media/image1.png",
+  "when": {
+    "signals": [
+      "CDFV2 Encrypted",
+      "EncryptedPackage",
+      "EncryptionInfo",
+      "office document"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "detect",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the OLE2 encrypted wrapper",
+      "action": "Check the file type and the compound-document magic, then list the streams.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {attachment}; xxd -l 16 {attachment}; python3 -c \"import olefile; o=olefile.OleFileIO('{attachment}'); print(o.listdir())\"",
+      "commands": [
+        {
+          "shell": "file {attachment}; xxd -l 16 {attachment}; python3 -c \"import olefile; o=olefile.OleFileIO('{attachment}'); print(o.listdir())\"",
+          "description": "",
+          "expected": "CDFV2 Encrypted and streams DataSpaces/, EncryptedPackage, EncryptionInfo."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "CDFV2 Encrypted and streams DataSpaces/, EncryptedPackage, EncryptionInfo.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use oletools `oleid` or `7z l` to list streams if olefile is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hash",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract the verifier hash",
+      "action": "Run office2john to produce a John/hashcat-compatible hash and identify the encryption mode.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 /usr/share/john/office2john.py {attachment} > {workspace}/office.hash; head -c 200 {workspace}/office.hash",
+      "commands": [
+        {
+          "shell": "python3 /usr/share/john/office2john.py {attachment} > {workspace}/office.hash; head -c 200 {workspace}/office.hash",
+          "description": "",
+          "expected": "A `$office$*2013*...` hash (mode 9600) or older 2007/2010 mode."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A `$office$*2013*...` hash (mode 9600) or older 2007/2010 mode.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `office2john` from John jumbo, or hashcat's `--example-hashes` matching the mode.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "crack",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Crack the password",
+      "action": "Run John or hashcat with a wordlist and the correct Office mode.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "john --wordlist={wordlist} --format=office {workspace}/office.hash; hashcat -m 9600 {workspace}/office.hash {wordlist}",
+      "commands": [
+        {
+          "shell": "john --wordlist={wordlist} --format=office {workspace}/office.hash; hashcat -m 9600 {workspace}/office.hash {wordlist}",
+          "description": "",
+          "expected": "The password is recovered (redact it in reports)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The password is recovered (redact it in reports).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try rules, themed guesses, and a GPU host; verify mode 9600 vs 9700/9800 first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decrypt and extract the payload",
+      "action": "Decrypt to a clean OOXML file, then unzip and inspect media and XML.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "msoffcrypto-tool -p '<password>' {attachment} {workspace}/decrypted.docx; unzip -o {workspace}/decrypted.docx -d {workspace}/docx; find {workspace}/docx -path '*media*' -type f",
+      "commands": [
+        {
+          "shell": "msoffcrypto-tool -p '<password>' {attachment} {workspace}/decrypted.docx; unzip -o {workspace}/decrypted.docx -d {workspace}/docx; find {workspace}/docx -path '*media*' -type f",
+          "description": "",
+          "expected": "A readable DOCX and its embedded images/text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A readable DOCX and its embedded images/text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the Python msoffcrypto API if the CLI refuses the format; check word/media, xl/media, ppt/media.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "detect",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the OLE2 encrypted wrapper",
+      "action": "Check the file type and the compound-document magic, then list the streams.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file {attachment}; xxd -l 16 {attachment}; python3 -c \"import olefile; o=olefile.OleFileIO('{attachment}'); print(o.listdir())\"",
+      "commands": [
+        {
+          "shell": "file {attachment}; xxd -l 16 {attachment}; python3 -c \"import olefile; o=olefile.OleFileIO('{attachment}'); print(o.listdir())\"",
+          "description": "",
+          "expected": "CDFV2 Encrypted and streams DataSpaces/, EncryptedPackage, EncryptionInfo."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "CDFV2 Encrypted and streams DataSpaces/, EncryptedPackage, EncryptionInfo.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use oletools `oleid` or `7z l` to list streams if olefile is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hash",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract the verifier hash",
+      "action": "Run office2john to produce a John/hashcat-compatible hash and identify the encryption mode.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 /usr/share/john/office2john.py {attachment} > {workspace}/office.hash; head -c 200 {workspace}/office.hash",
+      "commands": [
+        {
+          "shell": "python3 /usr/share/john/office2john.py {attachment} > {workspace}/office.hash; head -c 200 {workspace}/office.hash",
+          "description": "",
+          "expected": "A `$office$*2013*...` hash (mode 9600) or older 2007/2010 mode."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A `$office$*2013*...` hash (mode 9600) or older 2007/2010 mode.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `office2john` from John jumbo, or hashcat's `--example-hashes` matching the mode.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "crack",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Crack the password",
+      "action": "Run John or hashcat with a wordlist and the correct Office mode.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "john --wordlist={wordlist} --format=office {workspace}/office.hash; hashcat -m 9600 {workspace}/office.hash {wordlist}",
+      "commands": [
+        {
+          "shell": "john --wordlist={wordlist} --format=office {workspace}/office.hash; hashcat -m 9600 {workspace}/office.hash {wordlist}",
+          "description": "",
+          "expected": "The password is recovered (redact it in reports)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The password is recovered (redact it in reports).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try rules, themed guesses, and a GPU host; verify mode 9600 vs 9700/9800 first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decrypt and extract the payload",
+      "action": "Decrypt to a clean OOXML file, then unzip and inspect media and XML.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "msoffcrypto-tool -p '<password>' {attachment} {workspace}/decrypted.docx; unzip -o {workspace}/decrypted.docx -d {workspace}/docx; find {workspace}/docx -path '*media*' -type f",
+      "commands": [
+        {
+          "shell": "msoffcrypto-tool -p '<password>' {attachment} {workspace}/decrypted.docx; unzip -o {workspace}/decrypted.docx -d {workspace}/docx; find {workspace}/docx -path '*media*' -type f",
+          "description": "",
+          "expected": "A readable DOCX and its embedded images/text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A readable DOCX and its embedded images/text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the Python msoffcrypto API if the CLI refuses the format; check word/media, xl/media, ppt/media.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "xxd",
+    "office2john.py",
+    "john",
+    "hashcat",
+    "msoffcrypto-tool",
+    "unzip",
+    "olefile"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.327291+00:00",
+  "updated_at": "2026-12-02T16:05:01.490925+00:00"
+}

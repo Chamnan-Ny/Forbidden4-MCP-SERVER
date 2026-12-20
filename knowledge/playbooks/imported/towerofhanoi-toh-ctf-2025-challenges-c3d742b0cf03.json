@@ -1,0 +1,192 @@
+{
+  "id": "towerofhanoi-toh-ctf-2025-challenges-c3d742b0cf03",
+  "technique_id": "TECH-6297309709F19266",
+  "name": "Milk Processor™",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "ToH CTF 2025 Challenges",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "We are given a toy virtual machine with the following memory layout: The main function initializes the VM state, reads up to 4096 bytes of bytecode into vm.instructions, and then calls run_vm() to execute the code.",
+  "concept": "Analyzing the code reveals a vulnerability in the OP_PUSH_REG (0x21) handler. In Ghidra (not cleaned up): In the source code: The bounds check for the PUSH_REG instruction is vm.sp > MAX_STACK_SIZE, which translates to vm.sp > 256. This check is off-by-one, allowing us to perform an extra push when sp is exactly 256. This 257th push overflows the stack buffer, overwriting the sp field which is located immediately after the stack array in the VM struct. Therefore, by pushing 257 times, we can overwrite sp with an arbitrary 32-bit value. Every subsequent push operation then becomes an arbitrary 4-byte write primitive. The destination address is calculated relative to the stack's base address u",
+  "objective": "Reproduce the documented solution for Milk Processor™ and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1\\. Challenge Recap",
+    "Vulnerability",
+    "Vulnerability (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "TowerofHanoi/ToH-CTF-2025-Challenges",
+    "url": "https://github.com/TowerofHanoi/ToH-CTF-2025-Challenges/blob/c1e728b67ba618447b38bc69a53f81cfa64cd274/pwn/pwn-milk-processor/solution/writeup.md",
+    "author": "TowerofHanoi",
+    "license": "not stated",
+    "path": "pwn/pwn-milk-processor/solution/writeup.md",
+    "commit": "c1e728b67ba618447b38bc69a53f81cfa64cd274",
+    "retrieved_at": "2026-11-27T10:09:12.011719+00:00",
+    "content_sha256": "13e5447a5c459712128e74a17321db6dae081de851b647000f775d7b0d1845cc",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "982fac360c873406210240d2dbf6dc3b361847cebbcda9b12e0c9160f6ebc5ca",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/TowerofHanoi/ToH-CTF-2025-Challenges/blob/c1e728b67ba618447b38bc69a53f81cfa64cd274/pwn/pwn-milk-processor/solution/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/TowerofHanoi/ToH-CTF-2025-Challenges/blob/c1e728b67ba618447b38bc69a53f81cfa64cd274/pwn/pwn-milk-processor/solution/writeup.md"
+  ],
+  "source_repository": "TowerofHanoi/ToH-CTF-2025-Challenges",
+  "author": "TowerofHanoi",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:09:12.011779+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Milk Processor™",
+      "buffer_overflow",
+      "ToH CTF 2025 Challenges"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-challenge-recap",
+      "phase": "analysis",
+      "title": "1\\. Challenge Recap",
+      "action": "We are given a toy virtual machine with the following memory layout: The main function initializes the VM state, reads up to 4096 bytes of bytecode into vm.instructions, and then calls run_vm() to execute the code.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct VM {\n    unsigned char instructions[4096];\n    int32_t       stack[256];\n    int32_t       sp;\n    int32_t       ip;\n    int32_t       regs[8];\n    bool          zf, running;\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability",
+      "phase": "analysis",
+      "title": "Vulnerability",
+      "action": "Analyzing the code reveals a vulnerability in the OP_PUSH_REG (0x21) handler. In Ghidra (not cleaned up): In the source code: The bounds check for the PUSH_REG instruction is vm.sp > MAX_STACK_SIZE, which translates to vm.sp > 256. This check is off-by-one, allowing us to perform an extra push when sp is exactly 256. This 257th push overflows the stack buffer, overwriting the sp field which is located immediately after the stack array in the VM struct. Therefore, by pushing 257 times, we can ove",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case 0x21:\n    bVar1 = fetch_reg_idx();\n    if ((int)vm._5120_4_ < 0x101) { // vm._5120_4_ corresponds to vm.sp\n        lVar6 = (long)(int)vm._5120_4_;\n        vm._5120_4_ = vm._5120_4_ + 1;\n        *(undefined4 *)(vm + (lVar6 + 0x400) * 4) =\n                 *(undefined4 *)(vm + ((long)(int)(uint)bVar1 + 0x500) * 4 + 8);\n    }\n    else {\n        vm[0x1429] = '\\0';\n    }\n    break;",
+      "language": "c",
+      "tool": "",
+      "expected": "reveals a vulnerability in the OP_PUSH_REG (0x21) handler.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-command-2",
+      "phase": "analysis",
+      "title": "Vulnerability (command 2)",
+      "action": "Analyzing the code reveals a vulnerability in the OP_PUSH_REG (0x21) handler. In Ghidra (not cleaned up): In the source code: The bounds check for the PUSH_REG instruction is vm.sp > MAX_STACK_SIZE, which translates to vm.sp > 256. This check is off-by-one, allowing us to perform an extra push when sp is exactly 256. This 257th push overflows the stack buffer, overwriting the sp field which is located immediately after the stack array in the VM struct. Therefore, by pushing 257 times, we can ove",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case OP_PUSH_REG:\n    r1_idx = fetch_reg_idx();\n    if (vm.sp > MAX_STACK_SIZE) {\n        vm.running = false;\n        break;\n    }\n    vm.stack[vm.sp++] = vm.regs[r1_idx];",
+      "language": "c",
+      "tool": "",
+      "expected": "reveals a vulnerability in the OP_PUSH_REG (0x21) handler.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-challenge-recap",
+      "phase": "analysis",
+      "title": "1\\. Challenge Recap",
+      "action": "We are given a toy virtual machine with the following memory layout: The main function initializes the VM state, reads up to 4096 bytes of bytecode into vm.instructions, and then calls run_vm() to execute the code.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct VM {\n    unsigned char instructions[4096];\n    int32_t       stack[256];\n    int32_t       sp;\n    int32_t       ip;\n    int32_t       regs[8];\n    bool          zf, running;\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability",
+      "phase": "analysis",
+      "title": "Vulnerability",
+      "action": "Analyzing the code reveals a vulnerability in the OP_PUSH_REG (0x21) handler. In Ghidra (not cleaned up): In the source code: The bounds check for the PUSH_REG instruction is vm.sp > MAX_STACK_SIZE, which translates to vm.sp > 256. This check is off-by-one, allowing us to perform an extra push when sp is exactly 256. This 257th push overflows the stack buffer, overwriting the sp field which is located immediately after the stack array in the VM struct. Therefore, by pushing 257 times, we can ove",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case 0x21:\n    bVar1 = fetch_reg_idx();\n    if ((int)vm._5120_4_ < 0x101) { // vm._5120_4_ corresponds to vm.sp\n        lVar6 = (long)(int)vm._5120_4_;\n        vm._5120_4_ = vm._5120_4_ + 1;\n        *(undefined4 *)(vm + (lVar6 + 0x400) * 4) =\n                 *(undefined4 *)(vm + ((long)(int)(uint)bVar1 + 0x500) * 4 + 8);\n    }\n    else {\n        vm[0x1429] = '\\0';\n    }\n    break;",
+      "language": "c",
+      "tool": "",
+      "expected": "reveals a vulnerability in the OP_PUSH_REG (0x21) handler.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-command-2",
+      "phase": "analysis",
+      "title": "Vulnerability (command 2)",
+      "action": "Analyzing the code reveals a vulnerability in the OP_PUSH_REG (0x21) handler. In Ghidra (not cleaned up): In the source code: The bounds check for the PUSH_REG instruction is vm.sp > MAX_STACK_SIZE, which translates to vm.sp > 256. This check is off-by-one, allowing us to perform an extra push when sp is exactly 256. This 257th push overflows the stack buffer, overwriting the sp field which is located immediately after the stack array in the VM struct. Therefore, by pushing 257 times, we can ove",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case OP_PUSH_REG:\n    r1_idx = fetch_reg_idx();\n    if (vm.sp > MAX_STACK_SIZE) {\n        vm.running = false;\n        break;\n    }\n    vm.stack[vm.sp++] = vm.regs[r1_idx];",
+      "language": "c",
+      "tool": "",
+      "expected": "reveals a vulnerability in the OP_PUSH_REG (0x21) handler.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "gdb",
+    "ghidra"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:09:12.851595+00:00",
+  "updated_at": "2026-11-27T10:09:12.851611+00:00"
+}

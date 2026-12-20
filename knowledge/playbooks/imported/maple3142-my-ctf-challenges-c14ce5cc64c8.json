@@ -1,0 +1,129 @@
+{
+  "id": "maple3142-my-ctf-challenges-c14ce5cc64c8",
+  "technique_id": "TECH-68DA12E72682EC85",
+  "name": "Private Browsing",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "ssrf",
+  "platform": "AIS 3 Pre Exam 2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https",
+    "redis"
+  ],
+  "technologies": [
+    "PHP",
+    "Redis"
+  ],
+  "description": "I built my own browser-based private browsing service, it proxies your traffic and ensures no JavaSrcipt get executed to protect your privacy! Execute /readflag to get flag. Recommended readings: https://github.com/splitline/How-to-Hack-Websites",
+  "concept": "I built my own browser-based private browsing service, it proxies your traffic and ensures no JavaSrcipt get executed to protect your privacy! Execute /readflag to get flag. Recommended readings: https://github.com/splitline/How-to-Hack-Websites",
+  "objective": "Reproduce the documented solution for Private Browsing and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "maple3142/My-CTF-Challenges",
+    "url": "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/Private%20Browsing/README.md",
+    "author": "maple3142",
+    "license": "not stated",
+    "path": "AIS3 Pre-exam 2022/Private Browsing/README.md",
+    "commit": "7b3e786a2c20812f4da23536c7817bdfe8113dd6",
+    "retrieved_at": "2026-11-26T11:13:54.612804+00:00",
+    "content_sha256": "71836292409a9a1ad31cce92d5f689d812527d30b593e508f8ccad69bf8e86b9",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "def50aa03d90c0d3c6d0224aa6f9c3140bfaac68b778280c911c829db15e452c",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/Private%20Browsing/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/Private%20Browsing/README.md"
+  ],
+  "source_repository": "maple3142/My-CTF-Challenges",
+  "author": "maple3142",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:13:54.612838+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Private Browsing",
+      "ssrf",
+      "AIS 3 Pre Exam 2022"
+    ],
+    "services": [
+      "https",
+      "redis"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "它是使用 /api.php?action=view&url=... 來使用伺服器來 fetch 其他網站的，所以直覺上就知道可能有 SSRF。 測試 file:///etc/passwd 也能成功任意讀檔，所以只要能猜中 server 網站的目錄就能讀到 source code。若有在 Debian 系的系統上面架過網頁的經驗或是 Google 一下常見的網頁目錄應能猜中檔案是放在 /var/www/html，所以用 file:///var/www/html/api.php 就能看到 api.php 的原始碼。不過這邊也有個不用猜目錄也能讀檔的方法: file:///proc/self/cwd/api.php。 讀了一下 api.php 可知它有使用 session 來記錄瀏覽過的歷史紀錄，而 session 處理的部分都放在 session.php 之中，所以一樣去讀檔看看有沒有可利用的點。 從 session.php 可知它使用了 redis 作為 session store，但是處理 session 的部分是使用自己的 class 來處理而非 php 本身的 redis sess",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "connect('redis', 6379);\nclass SessionManager\n{\n    function __construct($redis, $sessid, $fallback, $encode = 'serialize', $decode = 'unserialize')\n    {\n        $this->redis = $redis;\n        $this->sessid = $sessid;\n        $this->encode = $encode;\n        $this->decode = $decode;\n        $this->fallback = $fallback;\n        $this->val = null;\n    }\n\n    function get()\n    {\n        if ($this->val !== null) {\n            return $this->val;\n        }\n        if ($this->redis->exists($this->sessid)) {\n            $this->val = ($this->decode)($this->redis->get($this->sessid));\n        } else {\n            $this->val = ($this->fallback)();\n        }\n        return $this->val;\n    }\n\n    function __destruct()\n    {\n        global $redis;\n        if ($this->val !== null) {\n            $redis->set($this->sessid, ($this->encode)($this->val));\n        }\n    }\n\n    function __call($name, $arguments)\n    {\n        return $this->get()->{$name}(...$arguments);\n    }\n\n    static function load_from_cookie($name, $fallback)\n    {\n        global $redis;\n        if (isset($_COOKIE[$name])) {\n            $sessid = $_COOKIE[$name];\n        } else {\n            $sessid = bin2hex(random_bytes(10));\n            setcookie($name, $sessid);\n        }\n        return new SessionManager($redis, $sessid, $fallback);\n    }\n}\n\n// in api.php:\n$session = SessionManager::load_from_cookie('sess_id', ['BrowsingSession', 'new']);",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "它是使用 /api.php?action=view&url=... 來使用伺服器來 fetch 其他網站的，所以直覺上就知道可能有 SSRF。 測試 file:///etc/passwd 也能成功任意讀檔，所以只要能猜中 server 網站的目錄就能讀到 source code。若有在 Debian 系的系統上面架過網頁的經驗或是 Google 一下常見的網頁目錄應能猜中檔案是放在 /var/www/html，所以用 file:///var/www/html/api.php 就能看到 api.php 的原始碼。不過這邊也有個不用猜目錄也能讀檔的方法: file:///proc/self/cwd/api.php。 讀了一下 api.php 可知它有使用 session 來記錄瀏覽過的歷史紀錄，而 session 處理的部分都放在 session.php 之中，所以一樣去讀檔看看有沒有可利用的點。 從 session.php 可知它使用了 redis 作為 session store，但是處理 session 的部分是使用自己的 class 來處理而非 php 本身的 redis sess",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "connect('redis', 6379);\nclass SessionManager\n{\n    function __construct($redis, $sessid, $fallback, $encode = 'serialize', $decode = 'unserialize')\n    {\n        $this->redis = $redis;\n        $this->sessid = $sessid;\n        $this->encode = $encode;\n        $this->decode = $decode;\n        $this->fallback = $fallback;\n        $this->val = null;\n    }\n\n    function get()\n    {\n        if ($this->val !== null) {\n            return $this->val;\n        }\n        if ($this->redis->exists($this->sessid)) {\n            $this->val = ($this->decode)($this->redis->get($this->sessid));\n        } else {\n            $this->val = ($this->fallback)();\n        }\n        return $this->val;\n    }\n\n    function __destruct()\n    {\n        global $redis;\n        if ($this->val !== null) {\n            $redis->set($this->sessid, ($this->encode)($this->val));\n        }\n    }\n\n    function __call($name, $arguments)\n    {\n        return $this->get()->{$name}(...$arguments);\n    }\n\n    static function load_from_cookie($name, $fallback)\n    {\n        global $redis;\n        if (isset($_COOKIE[$name])) {\n            $sessid = $_COOKIE[$name];\n        } else {\n            $sessid = bin2hex(random_bytes(10));\n            setcookie($name, $sessid);\n        }\n        return new SessionManager($redis, $sessid, $fallback);\n    }\n}\n\n// in api.php:\n$session = SessionManager::load_from_cookie('sess_id', ['BrowsingSession', 'new']);",
+      "language": "php",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:13:54.795039+00:00",
+  "updated_at": "2026-11-26T11:13:54.795051+00:00"
+}

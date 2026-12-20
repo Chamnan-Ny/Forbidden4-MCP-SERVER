@@ -1,0 +1,200 @@
+{
+  "id": "nate-br-ethiopian-ctf-writeups-9534c6474d54",
+  "technique_id": "TECH-1361C28988C3DCA6",
+  "name": "Manual Checker — Assembly",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "EACAS",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "A paranoid programmer didn't trust library functions. Instead, they built a custom character-by-character flag verifier — slow, stubborn, and full of personality. No obvious strings will save you here. Time to dive into the assembly and outsmart their homemade logic. Files: easy2.zip → easy2 (ELF 64-bit LSB executable, x86-64, statically linked, not stripped)",
+  "concept": "A paranoid programmer didn't trust library functions. Instead, they built a custom character-by-character flag verifier — slow, stubborn, and full of personality. No obvious strings will save you here. Time to dive into the assembly and outsmart their homemade logic. Files: easy2.zip → easy2 (ELF 64-bit LSB executable, x86-64, statically linked, not stripped)",
+  "objective": "Reproduce the documented solution for Manual Checker — Assembly and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. Initial Recon",
+    "3. The `check` Function — Custom Character Verifier",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "[REDACTED]*",
+    "location": "Flag",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Homemade verifiers are just serialized comparisons — a \"custom\" check function is often nothing more than repeated cmp/jne pairs with hardcoded constants.",
+    "The flag doesn't have to be in .rodata — constants embedded in code are invisible to strings but trivially readable in a disassembler.",
+    "Pattern recognition in assembly — one repeated check pattern is enough to extract all 14 characters from the hex constants.",
+    "endbr64 prologue — a signature of CET (Control-flow Enforcement Technology); harmless, but worth recognizing so it doesn't confuse the analysis."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Nate-br/ethiopian-ctf-writeups",
+    "url": "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/Manual%20Checker%20—%20Assembly.md",
+    "author": "Nate-br",
+    "license": "MIT",
+    "path": "BunaByte/EACAS/reverse/Manual Checker — Assembly.md",
+    "commit": "d4d7fb1eb4726f6088db6b8db57db8802e6d1712",
+    "retrieved_at": "2026-11-27T10:21:30.081539+00:00",
+    "content_sha256": "702e7e8f0eba4beb7c55155359039a8333001610aec82146cab71915b5d2e758",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "4537fd39e285b61a4ef690e5c23e6c9ea59dc8c0bc0f5af84876d62042425230",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 1,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "bash",
+          "error": "bash: line 2: `easy2: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/Manual%20Checker%20—%20Assembly.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/reverse/Manual%20Checker%20—%20Assembly.md"
+  ],
+  "source_repository": "Nate-br/ethiopian-ctf-writeups",
+  "author": "Nate-br",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:21:30.081580+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Manual Checker — Assembly",
+      "decompilation",
+      "EACAS"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-initial-recon",
+      "phase": "recon",
+      "title": "1. Initial Recon",
+      "action": "No flag string in .rodata — unlike its sibling [[Password Hunter — Strings]], the flag is baked into the code as comparison constants.",
+      "purpose": "",
+      "precondition": "",
+      "command": "file easy2\neasy2: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped\n\nstrings easy2 | grep -iE 'flag|success|incorrect'\nEnter flag:\nSuccess! Flag accepted.\nIncorrect.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. The `check` Function — Custom Character Verifier",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-the-check-function-custom-character-verifier",
+      "phase": "analysis",
+      "title": "3. The `check` Function — Custom Character Verifier",
+      "action": "The check function at 0x401905 implements a manual character-by-character comparison — each byte of the input is loaded, compared against a hardcoded hex value, and branches to 0x4019fa (return 0, failure) if any mismatch is found. If all checks pass, it returns 1 (success). Each character check follows the same pattern: 1. Load byte from buffer at offset N 2. Compare with a hex constant 3. Jump to failure if not equal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "check:\n  401905:  endbr64\n  401909:  push   %rbp\n  40190a:  mov    %rsp,%rbp\n  40190d:  mov    %rdi,-0x8(%rbp)        ; buffer pointer\n\n  ; Position 0: 'E' = 0x45\n  401915:  movzbl (%rax),%eax\n  401918:  cmp    $0x45,%al\n  40191a:  jne    4019fa                  ; return 0 if mismatch\n\n  ; Position 1: 'A' = 0x41\n  401928:  movzbl (%rax),%eax\n  40192b:  cmp    $0x41,%al\n  40192d:  jne    4019fa\n\n  ; ... repeats for each character ...",
+      "language": "asm",
+      "tool": "",
+      "expected": "return 0, failure) if any mismatch is found.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "[REDACTED]*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-initial-recon",
+      "phase": "recon",
+      "title": "1. Initial Recon",
+      "action": "No flag string in .rodata — unlike its sibling [[Password Hunter — Strings]], the flag is baked into the code as comparison constants.",
+      "purpose": "",
+      "precondition": "",
+      "command": "file easy2\neasy2: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, not stripped\n\nstrings easy2 | grep -iE 'flag|success|incorrect'\nEnter flag:\nSuccess! Flag accepted.\nIncorrect.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. The `check` Function — Custom Character Verifier",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-the-check-function-custom-character-verifier",
+      "phase": "analysis",
+      "title": "3. The `check` Function — Custom Character Verifier",
+      "action": "The check function at 0x401905 implements a manual character-by-character comparison — each byte of the input is loaded, compared against a hardcoded hex value, and branches to 0x4019fa (return 0, failure) if any mismatch is found. If all checks pass, it returns 1 (success). Each character check follows the same pattern: 1. Load byte from buffer at offset N 2. Compare with a hex constant 3. Jump to failure if not equal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "check:\n  401905:  endbr64\n  401909:  push   %rbp\n  40190a:  mov    %rsp,%rbp\n  40190d:  mov    %rdi,-0x8(%rbp)        ; buffer pointer\n\n  ; Position 0: 'E' = 0x45\n  401915:  movzbl (%rax),%eax\n  401918:  cmp    $0x45,%al\n  40191a:  jne    4019fa                  ; return 0 if mismatch\n\n  ; Position 1: 'A' = 0x41\n  401928:  movzbl (%rax),%eax\n  40192b:  cmp    $0x41,%al\n  40192d:  jne    4019fa\n\n  ; ... repeats for each character ...",
+      "language": "asm",
+      "tool": "",
+      "expected": "return 0, failure) if any mismatch is found.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "[REDACTED]*",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:21:31.265798+00:00",
+  "updated_at": "2026-11-27T10:21:31.265818+00:00"
+}

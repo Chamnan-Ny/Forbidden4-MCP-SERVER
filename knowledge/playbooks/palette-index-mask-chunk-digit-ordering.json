@@ -1,0 +1,458 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "All concatenated PNG signatures and their IHDR/PLTE/IEND boundaries",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "The two near-identical palette entries and the rendered palette-index mask per stream",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "The 12-character token recovered from each mask",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Nine 4-character chunks whose internal digits form a 1..9 permutation",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "The ordered 36-character body",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Each concatenated stream renders a readable 12-character mixed-case token",
+      "Each token contains exactly three digits",
+      "The nine 4-character chunks carry digits 1..9 exactly once",
+      "Sorting chunks by the internal digit yields a printable 36-character body"
+    ],
+    "artifacts": [
+      "palette-index masks",
+      "three tokens",
+      "nine ordered chunks",
+      "flag body"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Opening only the first PNG stream (a viewer stops at the first IEND)",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Rendering the visible colors instead of the palette indices",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Splitting tokens into three 3-character chunks instead of chunks that each contain one digit",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Dropping the digits when concatenating chunks",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Token-only passphrase fails to decrypt the OpenSSL Salted__ blobs",
+      "likely_cause": "The passphrase is composite (token + separator + a tag recovered from private chunk metadata), so a bare token always fails",
+      "alternative": "Derive the private-chunk low-byte tag and retry token-tag passwords before treating the locks as decoys",
+      "next_technique": "png-private-chunk-tag-openssl-salted-lock"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 30,
+    "notes": "Most time is OCR/glyph verification; the ordering step is immediate once digits form 1..9."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "palette-index-mask-chunk-digit-ordering",
+  "technique_id": "TECH-1FC2F10C1991DE7C",
+  "name": "Palette-index mask tokens — order chunks by the digit inside each chunk",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "image_steganography",
+  "platform": "Hacklido Indexed Absence (author prap) — generalized technique",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "PNG",
+    "indexed color",
+    "PLTE",
+    "palette-index bitmap",
+    "OCR"
+  ],
+  "description": "A PNG that looks like a flat grey rectangle contains several concatenated indexed PNG streams. Each stream has two near-identical palette entries and a 1-bit palette-index mask that renders a short token when the index values are drawn as black/white. The tokens are then split into equal chunks that each contain one digit; the chunks are ordered by that internal digit (not by their position in the token) and concatenated to form the flag body.",
+  "concept": "Recover a flag body assembled from palette-index text tokens whose chunks are ordered by embedded numbers.",
+  "objective": "Recover a flag body assembled from palette-index text tokens whose chunks are ordered by embedded numbers.",
+  "prerequisites": [],
+  "indicators": [
+    "PNG looks flat/blank because two palette entries differ by only 1 in one channel",
+    "Multiple PNG signatures or IEND chunks inside one file (concatenated streams)",
+    "Palette-index bitmap renders readable 12-character tokens",
+    "Every token contains the same number of digits, and the digits across tokens form a 1..N permutation",
+    "A hint says to order by the number inside the chunk, not the chunk's place"
+  ],
+  "flag_method": {
+    "method": "Extract the palette-index tokens from every concatenated PNG, split each token into chunks that each contain one digit, sort the chunks by that digit, and concatenate them into the flag body (digits included).",
+    "location": "Palette-index masks of the concatenated indexed PNGs",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A viewer stops at the first IEND; always search for every PNG signature and extract all streams.",
+    "Near-identical palette entries are a mask: draw the index values, not the rendered colors.",
+    "The number inside a chunk is the ordering key; the chunk's position is not.",
+    "Do not drop the digits from the output — they are part of the ordered chunks.",
+    "A 12-character token with 3 digits naturally splits into three 4-character chunks; 3-letter chunking was the earlier mistake.",
+    "Encrypted blobs in the same file are not automatically decoys: a token-only password fails when the real passphrase is token + '-' + a hidden tag. See the related private-chunk tag playbook before discarding them.",
+    "Re-running the digit-ordering reconstruction on the same artifact produced a plausible-looking body but never a platform-verified flag; the verified solve arrived through the token-tag OpenSSL lock instead. Treat the 36-character ordering body as unconfirmed."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-28"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "disputed",
+    "tested": true,
+    "notes": "Tested against the original 1869-byte Hacklido Indexed Absence artifact on 2026-12-20: splitting the palette-index tokens into digit-bearing fragments and ordering them yields only a flag-shaped decoy candidate and opens no Salted__ lock. The valid solve uses the private tgC low-byte tag with the stream-1 token to decrypt the stream-1 ciPh OpenSSL blob (playbook png-private-chunk-tag-openssl-salted-lock). The palette-index token extraction remains useful; the digit-order flag-body claim is rejected.",
+    "evidence": "Original artifact: 3 concatenated streams, 8 tgC chunks, 6 Salted__ blobs; Python PBKDF2/AES-CBC and OpenSSL CLI recovered a printable flag-format plaintext from the hidden-tag lock, while no lock validated with any token-digit reordering. Values redacted.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-20T05:51:31.513272+00:00"
+  },
+  "validation_status": "disputed",
+  "validation_notes": "Tested against the original 1869-byte Hacklido Indexed Absence artifact on 2026-12-20: splitting the palette-index tokens into digit-bearing fragments and ordering them yields only a flag-shaped decoy candidate and opens no Salted__ lock. The valid solve uses the private tgC low-byte tag with the stream-1 token to decrypt the stream-1 ciPh OpenSSL blob (playbook png-private-chunk-tag-openssl-salted-lock). The palette-index token extraction remains useful; the digit-order flag-body claim is rejected. Original artifact: 3 concatenated streams, 8 tgC chunks, 6 Salted__ blobs; Python PBKDF2/AES-CBC and OpenSSL CLI recovered a printable flag-format plaintext from the hidden-tag lock, while no lock validated with any token-digit reordering. Values redacted.",
+  "when": {
+    "signals": [
+      "image looks blank but file is a valid indexed PNG",
+      "palette entries are near-identical grays",
+      "one file contains several PNG signatures",
+      "decoded tokens are 12 chars with digits at fixed positions",
+      "hint mentions chunks, numbers, or ordering"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "walk-all-png-streams",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Read every concatenated PNG, not just the first",
+      "action": "Search the file for every PNG signature and walk chunks to each IEND. A normal viewer stops at the first IEND, so later images are invisible. Extract each stream separately.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re\nsigs=[m.start() for m in re.finditer(b'\\x89PNG\\r\\n\\x1a\\n', open('blank.png','rb').read())]\nprint(sigs)\nfor i,s in enumerate(sigs):\n    e=sigs[i+1] if i+1<len(sigs) else len(open('blank.png','rb').read())\n    open(f'part{i+1}.png','wb').write(open('blank.png','rb').read()[s:e])",
+      "language": "python",
+      "tool": "",
+      "expected": "Three (or more) valid PNG streams, each with its own IHDR/PLTE/IDAT/IEND.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If only one signature exists, check for appended ZIP/OpenSSL data after IEND instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-index-mask",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Render the palette-index mask and read the token",
+      "action": "Open each stream in palette mode, find the two near-identical entries, and draw a black/white mask for the non-background index. Upscale with nearest-neighbor and OCR or read the glyphs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim=Image.open('part1.png')\na=np.array(im)\nmask=(a==1)\ninv=((1-mask)*255).astype(np.uint8)\nImage.fromarray(inv).resize((a.shape[1]*8,a.shape[0]*8),Image.NEAREST).save('mask.png')\n# tesseract mask.png stdout --psm 7",
+      "language": "python",
+      "tool": "",
+      "expected": "A short token such as a 12-character mixed-case string.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If OCR confuses 0/O or 1/l, inspect the glyphs at 8-12x.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "split-into-digit-bearing-chunks",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Split each token into chunks that each contain one digit",
+      "action": "Count the digits per token. If a token has k digits, split it into k equal chunks (length = token_len / k). Each chunk should contain exactly one digit. Do not split by arbitrary letter boundaries; the digit inside the chunk is the ordering key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tokens=['TOKEN_STREAM_0','TOKEN_STREAM_1','TOKEN_STREAM_2']  # values read from the rendered planes\nchunks=[]\nfor t in tokens:\n    nd=sum(c.isdigit() for c in t)\n    size=len(t)//nd\n    for i in range(0,len(t),size):\n        c=t[i:i+size]\n        d=[x for x in c if x.isdigit()]\n        assert len(d)==1, c\n        chunks.append((int(d[0]),c))\nprint(chunks)",
+      "language": "python",
+      "tool": "",
+      "expected": "Nine 4-character chunks, each with one digit, covering 1..9 exactly once.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a chunk has no digit, adjust the chunk size; the digits may label groups of different lengths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "order-by-internal-digit",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Order chunks by the digit inside, not by position",
+      "action": "Sort the chunks by their internal digit 1..N and concatenate. Keep the digits in the output; dropping them was the earlier mistake. Wrap with the flag prefix/suffix.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "chunks.sort(key=lambda x:x[0])\nbody=''.join(c for d,c in chunks)\nflag='PREFIX{'+body+'}'\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag body of token_len * number_of_tokens characters, including all digits.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the result looks random, try the reverse digit order or sort within each token; the hint usually says exactly which.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate",
+      "order": 5,
+      "phase": "verification",
+      "title": "Validate format and ordering",
+      "action": "Check that every digit 1..N is used exactly once, the body length is the sum of chunk lengths, and the flag format matches. Record the token strings and chunk mapping as evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "digits=[d for d,c in chunks]\nassert sorted(digits)==list(range(1,len(chunks)+1))\nassert flag.startswith('PREFIX{') and flag.endswith('}')\nprint('ok', len(body))",
+      "language": "python",
+      "tool": "",
+      "expected": "Unique digit ordering and a valid-looking flag body.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If digits repeat or skip, the chunk size is wrong.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "walk-all-png-streams",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Read every concatenated PNG, not just the first",
+      "action": "Search the file for every PNG signature and walk chunks to each IEND. A normal viewer stops at the first IEND, so later images are invisible. Extract each stream separately.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re\nsigs=[m.start() for m in re.finditer(b'\\x89PNG\\r\\n\\x1a\\n', open('blank.png','rb').read())]\nprint(sigs)\nfor i,s in enumerate(sigs):\n    e=sigs[i+1] if i+1<len(sigs) else len(open('blank.png','rb').read())\n    open(f'part{i+1}.png','wb').write(open('blank.png','rb').read()[s:e])",
+      "language": "python",
+      "tool": "",
+      "expected": "Three (or more) valid PNG streams, each with its own IHDR/PLTE/IDAT/IEND.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If only one signature exists, check for appended ZIP/OpenSSL data after IEND instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-index-mask",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Render the palette-index mask and read the token",
+      "action": "Open each stream in palette mode, find the two near-identical entries, and draw a black/white mask for the non-background index. Upscale with nearest-neighbor and OCR or read the glyphs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim=Image.open('part1.png')\na=np.array(im)\nmask=(a==1)\ninv=((1-mask)*255).astype(np.uint8)\nImage.fromarray(inv).resize((a.shape[1]*8,a.shape[0]*8),Image.NEAREST).save('mask.png')\n# tesseract mask.png stdout --psm 7",
+      "language": "python",
+      "tool": "",
+      "expected": "A short token such as a 12-character mixed-case string.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If OCR confuses 0/O or 1/l, inspect the glyphs at 8-12x.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "split-into-digit-bearing-chunks",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Split each token into chunks that each contain one digit",
+      "action": "Count the digits per token. If a token has k digits, split it into k equal chunks (length = token_len / k). Each chunk should contain exactly one digit. Do not split by arbitrary letter boundaries; the digit inside the chunk is the ordering key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tokens=['TOKEN_STREAM_0','TOKEN_STREAM_1','TOKEN_STREAM_2']  # values read from the rendered planes\nchunks=[]\nfor t in tokens:\n    nd=sum(c.isdigit() for c in t)\n    size=len(t)//nd\n    for i in range(0,len(t),size):\n        c=t[i:i+size]\n        d=[x for x in c if x.isdigit()]\n        assert len(d)==1, c\n        chunks.append((int(d[0]),c))\nprint(chunks)",
+      "language": "python",
+      "tool": "",
+      "expected": "Nine 4-character chunks, each with one digit, covering 1..9 exactly once.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a chunk has no digit, adjust the chunk size; the digits may label groups of different lengths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "order-by-internal-digit",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Order chunks by the digit inside, not by position",
+      "action": "Sort the chunks by their internal digit 1..N and concatenate. Keep the digits in the output; dropping them was the earlier mistake. Wrap with the flag prefix/suffix.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "chunks.sort(key=lambda x:x[0])\nbody=''.join(c for d,c in chunks)\nflag='PREFIX{'+body+'}'\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag body of token_len * number_of_tokens characters, including all digits.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the result looks random, try the reverse digit order or sort within each token; the hint usually says exactly which.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate",
+      "order": 5,
+      "phase": "verification",
+      "title": "Validate format and ordering",
+      "action": "Check that every digit 1..N is used exactly once, the body length is the sum of chunk lengths, and the flag format matches. Record the token strings and chunk mapping as evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "digits=[d for d,c in chunks]\nassert sorted(digits)==list(range(1,len(chunks)+1))\nassert flag.startswith('PREFIX{') and flag.endswith('}')\nprint('ok', len(body))",
+      "language": "python",
+      "tool": "",
+      "expected": "Unique digit ordering and a valid-looking flag body.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If digits repeat or skip, the chunk size is wrong.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "PIL/Pillow",
+    "numpy",
+    "tesseract"
+  ],
+  "technique": "image_steganography",
+  "architecture": "",
+  "protections": [],
+  "required_tools": [
+    "python3",
+    "PIL/Pillow",
+    "numpy",
+    "tesseract"
+  ],
+  "source_type": "",
+  "verified": false,
+  "tags": [],
+  "playbook_type": "technique",
+  "success_count": 4,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T11:51:53.475304+00:00",
+  "updated_at": "2026-12-20T05:51:31.516172+00:00"
+}

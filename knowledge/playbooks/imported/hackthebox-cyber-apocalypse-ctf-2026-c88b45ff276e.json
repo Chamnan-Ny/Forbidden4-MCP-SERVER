@@ -1,0 +1,227 @@
+{
+  "id": "hackthebox-cyber-apocalypse-ctf-2026-c88b45ff276e",
+  "technique_id": "TECH-824F15958BACCD81",
+  "name": "Synopsis",
+  "category": "misc",
+  "schema_category": "misc",
+  "subcategory": "hardware",
+  "platform": "Cyber Apocalypse CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A Fault in the Cinder 15th July 2026 Prepared By: TeslaPulse Challenge Author(s): TeslaPulse Difficulty: Hard",
+  "concept": "A Fault in the Cinder 15th July 2026 Prepared By: TeslaPulse Challenge Author(s): TeslaPulse Difficulty: Hard",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "SPI bus analysis and reconstructing data from a logic-analyzer capture.",
+    "Bounded Cortex-M (Thumb-2) reversing with Ghidra: boot flow, a small crypto/session routine.",
+    "Fault-injection fundamentals: a raw digital trigger and a trigger-relative single instruction skip.",
+    "Basic applied crypto plumbing (SHA-256 / HMAC / ECDSA verification) — used, not broken."
+  ],
+  "flag_method": {
+    "method": "The recovery application, once booted, opens a factory session and derives a session key from the legacy transport key it carries, the live host/element nonces, and the boot PCR, then unseals the record into a fragmented, tag-authenticated FIFO. Reverse that small routine in the recovered recovery.bin, recover the transport key, replay the derivation on the captured nonces, verify each fragment's tag, unwrap, and reassemble the TLV record — the flag is one of its fields. The routine reversed out",
+    "location": "Getting the flag",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/cyber-apocalypse-ctf-2026",
+    "url": "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/hardware/A%20Fault%20in%20the%20Cinder/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "hardware/A Fault in the Cinder/README.md",
+    "commit": "9f0a3510866870cff3447ad1a21645c1c911d753",
+    "retrieved_at": "2026-11-26T18:01:15.142971+00:00",
+    "content_sha256": "b952962869976da04f9b85fce255453ba48fa71644e997f3da7621e83c7dd53a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "4c9d34ea57966525552bfb83d28f2dd8284f6830460c1c6517ccc5f196faad6a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/hardware/A%20Fault%20in%20the%20Cinder/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/hardware/A%20Fault%20in%20the%20Cinder/README.md"
+  ],
+  "source_repository": "hackthebox/cyber-apocalypse-ctf-2026",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:01:15.143102+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "general",
+      "Cyber Apocalypse CTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analyzing-the-handout",
+      "phase": "analysis",
+      "title": "Analyzing the handout",
+      "action": "The release (hardware_a_fault_in_the_cinder.zip, password hackthebox) contains: Open factory_spi.sr in PulseView. It is the internal SPI bus (SCK/MOSI/MISO/CS_FLASH); the bus master issues flash READ commands (0x03 + 24-bit address) and the flash streams bytes back on MISO. Follow the MISO stream, reassemble bytes by address, and two slot images fall out: production at 0x000000, security counter 5; recovery at 0x040000, security counter 2. Each image begins with a 128-byte CNDR manifest (SHA-256",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "region = {}\nfor mosi, miso in spi_transactions:          # per CS-framed SPI transfer\n    if not mosi or mosi[0] != 0x03:          # only READ commands carry image bytes\n        continue\n    addr = int.from_bytes(mosi[1:4], \"big\")  # 24-bit start address\n    for i, b in enumerate(miso[4:]):         # data streams after the 4 command bytes\n        region[addr + i] = b",
+      "language": "python",
+      "tool": "",
+      "expected": "show the intended recovery path.",
+      "next_step": "The key insight",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-key-insight",
+      "phase": "analysis",
+      "title": "The key insight",
+      "action": "Load cinder_boot.elf and the reconstructed images into Ghidra. The boot flow validates the manifest, compares the image's security counter against the element's trusted minimum, and — for a recovery image whose counter is too low — runs the ticket path. All of it collapses into a single allowed decision. The enforcement does not stand alone, though: it sits at the end of a short gauntlet of near-identical cmp; beq.n reject gates (secure-element and rollback sanity checks that hold on a genuine b",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "; boot_main authorization fold — accumulates `allowed` in r2, then one branch enforces it\n; (selected instructions):\n0xbe:  cmp    r3, r4     ; counter (r3) >= trusted minimum (r4)   -> counter_ok\n0xc6:  cmp    r0, #0     ; ticket status == AUTHORIZED            -> ticket_ok\n0xca:  orreq  r2, r2, #1 ; allowed = counter_ok | ticket_ok   (folded into r2)\n0xce:  cmp    r2, #0     ; test the accumulated `allowed`\n0xd0:  beq.n  reject     ; ENFORCEMENT — skip this, control falls through to launch",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "Connecting to the server",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "connecting-to-the-server",
+      "phase": "analysis",
+      "title": "Connecting to the server",
+      "action": "The container exposes three interfaces — rig.py speaks all three, at the endpoints your spawned instance provides — each mapping part of the physical bench: Boots are serialized and paced, so blind sweeping is slow; the intended attack derives its one configuration from evidence. These ports are the coffer's own recovery-ward service header — the non-destructive tap the rig clamps onto. The internal SE bus is never reached by opening the shell: the sealing key sits behind an active tamper mesh t\n\nDocumented artifact:\ndelay = D_drv + boot_main = 221 + 26 = 247 cycles",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "shows the fresh GET_RECOVERY_CHALLENGE, then VERIFY_RECOVERY_TICKET -> AUTH_DENIED, CS_SE rising, and no measurement or unseal traffic.",
+      "next_step": "Getting the flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-the-flag",
+      "phase": "flag_recovery",
+      "title": "Getting the flag",
+      "action": "The recovery application, once booted, opens a factory session and derives a session key from the legacy transport key it carries, the live host/element nonces, and the boot PCR, then unseals the record into a fragmented, tag-authenticated FIFO. Reverse that small routine in the recovered recovery.bin, recover the transport key, replay the derivation on the captured nonces, verify each fragment's tag, unwrap, and reassemble the TLV record — the flag is one of its fields. The routine reversed out",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def session_key(k_factory, host_nonce, elem_nonce, boot_pcr):\n    return hmac_sha256(k_factory, b\"CINDER-SESSION-v1\" + host_nonce + elem_nonce + boot_pcr)\n\ndef unwrap(k_sess, sid, seq, ct, tag):                                # one FIFO fragment\n    assert hmac_sha256(k_sess, pack(\"<IB\", sid, seq) + ct)[:16] == tag       # authenticate\n    ks = b\"\".join(hmac_sha256(k_sess, b\"RESPONSE\" + pack(\"<IBI\", sid, seq, i))\n                  for i in range(-(-len(ct) // 32)))                         # keystream blocks\n    return bytes(c ^ k for c, k in zip(ct, ks))                             # XOR to plaintext",
+      "language": "python",
+      "tool": "",
+      "expected": "reveal the order — it proves Cassian authored it.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analyzing-the-handout",
+      "phase": "analysis",
+      "title": "Analyzing the handout",
+      "action": "The release (hardware_a_fault_in_the_cinder.zip, password hackthebox) contains: Open factory_spi.sr in PulseView. It is the internal SPI bus (SCK/MOSI/MISO/CS_FLASH); the bus master issues flash READ commands (0x03 + 24-bit address) and the flash streams bytes back on MISO. Follow the MISO stream, reassemble bytes by address, and two slot images fall out: production at 0x000000, security counter 5; recovery at 0x040000, security counter 2. Each image begins with a 128-byte CNDR manifest (SHA-256",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "region = {}\nfor mosi, miso in spi_transactions:          # per CS-framed SPI transfer\n    if not mosi or mosi[0] != 0x03:          # only READ commands carry image bytes\n        continue\n    addr = int.from_bytes(mosi[1:4], \"big\")  # 24-bit start address\n    for i, b in enumerate(miso[4:]):         # data streams after the 4 command bytes\n        region[addr + i] = b",
+      "language": "python",
+      "tool": "",
+      "expected": "show the intended recovery path.",
+      "next_step": "The key insight",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-key-insight",
+      "phase": "analysis",
+      "title": "The key insight",
+      "action": "Load cinder_boot.elf and the reconstructed images into Ghidra. The boot flow validates the manifest, compares the image's security counter against the element's trusted minimum, and — for a recovery image whose counter is too low — runs the ticket path. All of it collapses into a single allowed decision. The enforcement does not stand alone, though: it sits at the end of a short gauntlet of near-identical cmp; beq.n reject gates (secure-element and rollback sanity checks that hold on a genuine b",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "; boot_main authorization fold — accumulates `allowed` in r2, then one branch enforces it\n; (selected instructions):\n0xbe:  cmp    r3, r4     ; counter (r3) >= trusted minimum (r4)   -> counter_ok\n0xc6:  cmp    r0, #0     ; ticket status == AUTHORIZED            -> ticket_ok\n0xca:  orreq  r2, r2, #1 ; allowed = counter_ok | ticket_ok   (folded into r2)\n0xce:  cmp    r2, #0     ; test the accumulated `allowed`\n0xd0:  beq.n  reject     ; ENFORCEMENT — skip this, control falls through to launch",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "Connecting to the server",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "connecting-to-the-server",
+      "phase": "analysis",
+      "title": "Connecting to the server",
+      "action": "The container exposes three interfaces — rig.py speaks all three, at the endpoints your spawned instance provides — each mapping part of the physical bench: Boots are serialized and paced, so blind sweeping is slow; the intended attack derives its one configuration from evidence. These ports are the coffer's own recovery-ward service header — the non-destructive tap the rig clamps onto. The internal SE bus is never reached by opening the shell: the sealing key sits behind an active tamper mesh t\n\nDocumented artifact:\ndelay = D_drv + boot_main = 221 + 26 = 247 cycles",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "shows the fresh GET_RECOVERY_CHALLENGE, then VERIFY_RECOVERY_TICKET -> AUTH_DENIED, CS_SE rising, and no measurement or unseal traffic.",
+      "next_step": "Getting the flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-the-flag",
+      "phase": "flag_recovery",
+      "title": "Getting the flag",
+      "action": "The recovery application, once booted, opens a factory session and derives a session key from the legacy transport key it carries, the live host/element nonces, and the boot PCR, then unseals the record into a fragmented, tag-authenticated FIFO. Reverse that small routine in the recovered recovery.bin, recover the transport key, replay the derivation on the captured nonces, verify each fragment's tag, unwrap, and reassemble the TLV record — the flag is one of its fields. The routine reversed out",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def session_key(k_factory, host_nonce, elem_nonce, boot_pcr):\n    return hmac_sha256(k_factory, b\"CINDER-SESSION-v1\" + host_nonce + elem_nonce + boot_pcr)\n\ndef unwrap(k_sess, sid, seq, ct, tag):                                # one FIFO fragment\n    assert hmac_sha256(k_sess, pack(\"<IB\", sid, seq) + ct)[:16] == tag       # authenticate\n    ks = b\"\".join(hmac_sha256(k_sess, b\"RESPONSE\" + pack(\"<IBI\", sid, seq, i))\n                  for i in range(-(-len(ct) // 32)))                         # keystream blocks\n    return bytes(c ^ k for c, k in zip(ct, ks))                             # XOR to plaintext",
+      "language": "python",
+      "tool": "",
+      "expected": "reveal the order — it proves Cassian authored it.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "objdump",
+    "file",
+    "ghidra",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:01:15.874416+00:00",
+  "updated_at": "2026-11-29T12:11:22+00:00"
+}

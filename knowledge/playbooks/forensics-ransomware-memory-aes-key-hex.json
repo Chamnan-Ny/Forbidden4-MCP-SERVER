@@ -1,0 +1,341 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "forensics-ransomware-memory-aes-key-hex",
+  "technique_id": "TECH-1EC7E837B7D09101",
+  "name": "Ransomware memory image AES key extraction and hex decode",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "memory_forensics",
+  "platform": "Windows ransomware memory images",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Windows memory image",
+    "Sysmon",
+    "PowerShell logs",
+    "Hex encoding"
+  ],
+  "description": "Recover a ransomware key from a workstation memory image by scanning for config strings such as AES_KEY=<hex>, decoding the hex to its ASCII key phrase, and corroborating the attack chain with process-creation and PowerShell logs. Avoids assuming the hex representation is the final key.",
+  "concept": "Extract and decode the ransomware encryption key from a memory image and identify the execution chain.",
+  "objective": "Extract and decode the ransomware encryption key from a memory image and identify the execution chain.",
+  "prerequisites": [],
+  "indicators": [
+    "Ransom note and .locked files on the desktop/documents",
+    "EDR/Sysmon process chain: WINWORD.EXE -> update.exe --encrypt",
+    "PowerShell log showing a downloaded payload URL",
+    "Memory image containing AES_KEY=<hex> or similar key strings"
+  ],
+  "flag_method": {
+    "method": "Extract AES_KEY=<hex> from the memory image, hex-decode it, and use the decoded phrase as the flag body when the challenge format says HackCTF{key}.",
+    "location": "Memory image config string",
+    "format": "PREFIX{decoded_key}"
+  },
+  "lessons_learned": [
+    "Ransomware keys in memory are often hex-encoded; decode before submitting, and check whether the decoded phrase matches the challenge title.",
+    "A short strings scan is often enough for beginner memory challenges; corroborate with process logs to avoid decoys.",
+    "Office macro -> downloaded updater -> --encrypt is a common ransomware chain; document it for the writeup."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Applied to Hacklido 'Operation BlackLock'. The memory image contained AES_KEY=<hex>; hex decoding produced a readable operation name. The attack chain was corroborated by Sysmon/PowerShell/Security logs. No live key is stored in this playbook.",
+    "evidence": "Memory image AES_KEY line, ransom note, locked files, process-creation and PowerShell download logs.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T05:01:15.351457+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Applied to Hacklido 'Operation BlackLock'. The memory image contained AES_KEY=<hex>; hex decoding produced a readable operation name. The attack chain was corroborated by Sysmon/PowerShell/Security logs. No live key is stored in this playbook. Memory image AES_KEY line, ransom note, locked files, process-creation and PowerShell download logs.",
+  "when": {
+    "signals": [
+      "ransomware",
+      "memory image",
+      "AES_KEY",
+      "locked files",
+      "invoice macro",
+      "update.exe --encrypt"
+    ],
+    "services": [],
+    "os": "Windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "triage-note-and-logs",
+      "order": 1,
+      "phase": "recon",
+      "title": "Triage the ransom note and process logs",
+      "action": "Read the ransom note and locked-file placeholders. Extract the process-creation chain from Security/Sysmon/PowerShell logs: document -> WINWORD.EXE -> downloaded executable -> encryption command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in Desktop/*.txt Logs/*.evtx Documents/*.locked; do echo \"== $f\"; cat \"$f\"; done",
+      "commands": [
+        {
+          "shell": "for f in Desktop/*.txt Logs/*.evtx Documents/*.locked; do echo \"== $f\"; cat \"$f\"; done",
+          "description": "",
+          "expected": "A ransomware note, locked files, and a parent/child process chain with a download URL."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A ransomware note, locked files, and a parent/child process chain with a download URL.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs are text placeholders, rely on strings and file names.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scan-memory-for-key",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Scan the memory image for key material",
+      "action": "Run strings over the memory image and filter for key, AES, ransom, decrypt, and config markers. Record the exact key line and offset.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "strings -a -n 4 workstation.mem | grep -inE 'AES_KEY|key=|ransom|decrypt|blacklock|encrypt'",
+      "commands": [
+        {
+          "shell": "strings -a -n 4 workstation.mem | grep -inE 'AES_KEY|key=|ransom|decrypt|blacklock|encrypt'",
+          "description": "",
+          "expected": "A line such as AES_KEY=<hex> near the end of the memory image."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A line such as AES_KEY=<hex> near the end of the memory image.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no key string appears, carve high-entropy regions and inspect config structures.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-key",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decode the hex key and validate it",
+      "action": "Hex-decode the value after AES_KEY=. If the decoded bytes form a meaningful phrase that matches the challenge theme, use the decoded phrase as the key; otherwise retain the raw hex if the flag format expects it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key_hex = 'KEY_HEX'\nprint(bytes.fromhex(key_hex).decode('utf-8','replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A readable key phrase such as an operation name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If decoding fails, submit the raw hex value or check for a second key/config string.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corroborate-chain",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Corroborate the attack chain",
+      "action": "Tie the key to the ransomware execution: the document macro spawns the downloaded updater, which runs with --encrypt; the ransom note and locked files confirm impact. This separates the real key from decoy strings.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -RniE 'WINWORD|update.exe|--encrypt|http://' Logs/",
+      "commands": [
+        {
+          "shell": "grep -RniE 'WINWORD|update.exe|--encrypt|http://' Logs/",
+          "description": "",
+          "expected": "A coherent initial-access -> execution -> impact chain."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A coherent initial-access -> execution -> impact chain.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs conflict, prioritize the memory key line and the encrypted-file extensions.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage-note-and-logs",
+      "order": 1,
+      "phase": "recon",
+      "title": "Triage the ransom note and process logs",
+      "action": "Read the ransom note and locked-file placeholders. Extract the process-creation chain from Security/Sysmon/PowerShell logs: document -> WINWORD.EXE -> downloaded executable -> encryption command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in Desktop/*.txt Logs/*.evtx Documents/*.locked; do echo \"== $f\"; cat \"$f\"; done",
+      "commands": [
+        {
+          "shell": "for f in Desktop/*.txt Logs/*.evtx Documents/*.locked; do echo \"== $f\"; cat \"$f\"; done",
+          "description": "",
+          "expected": "A ransomware note, locked files, and a parent/child process chain with a download URL."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A ransomware note, locked files, and a parent/child process chain with a download URL.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs are text placeholders, rely on strings and file names.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scan-memory-for-key",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Scan the memory image for key material",
+      "action": "Run strings over the memory image and filter for key, AES, ransom, decrypt, and config markers. Record the exact key line and offset.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "strings -a -n 4 workstation.mem | grep -inE 'AES_KEY|key=|ransom|decrypt|blacklock|encrypt'",
+      "commands": [
+        {
+          "shell": "strings -a -n 4 workstation.mem | grep -inE 'AES_KEY|key=|ransom|decrypt|blacklock|encrypt'",
+          "description": "",
+          "expected": "A line such as AES_KEY=<hex> near the end of the memory image."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A line such as AES_KEY=<hex> near the end of the memory image.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no key string appears, carve high-entropy regions and inspect config structures.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-key",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decode the hex key and validate it",
+      "action": "Hex-decode the value after AES_KEY=. If the decoded bytes form a meaningful phrase that matches the challenge theme, use the decoded phrase as the key; otherwise retain the raw hex if the flag format expects it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key_hex = 'KEY_HEX'\nprint(bytes.fromhex(key_hex).decode('utf-8','replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A readable key phrase such as an operation name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If decoding fails, submit the raw hex value or check for a second key/config string.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corroborate-chain",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Corroborate the attack chain",
+      "action": "Tie the key to the ransomware execution: the document macro spawns the downloaded updater, which runs with --encrypt; the ransom note and locked files confirm impact. This separates the real key from decoy strings.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -RniE 'WINWORD|update.exe|--encrypt|http://' Logs/",
+      "commands": [
+        {
+          "shell": "grep -RniE 'WINWORD|update.exe|--encrypt|http://' Logs/",
+          "description": "",
+          "expected": "A coherent initial-access -> execution -> impact chain."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A coherent initial-access -> execution -> impact chain.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs conflict, prioritize the memory key line and the encrypted-file extensions.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "grep",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T05:01:15.351790+00:00",
+  "updated_at": "2026-12-02T05:01:20.569957+00:00"
+}

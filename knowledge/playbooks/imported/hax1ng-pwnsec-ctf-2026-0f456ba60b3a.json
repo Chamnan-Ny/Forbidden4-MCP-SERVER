@@ -1,0 +1,334 @@
+{
+  "id": "hax1ng-pwnsec-ctf-2026-0f456ba60b3a",
+  "technique_id": "TECH-18BF0A8DE2264F08",
+  "name": "Gap Gap",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "ssh"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "There are two gaps in this RSA key. One gap is in the private exponent. The other is hiding between a shared divisor and the modulus. @chamaaaa We're given chall.py (the RSA key generator) and a live service that prints a fresh N, e, c, and a partially redacted private exponent d_leak each connection.",
+  "concept": "Reproduce the documented solution for Gap Gap and recover the flag.",
+  "objective": "Reproduce the documented solution for Gap Gap and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "The Vulnerability / Core Concept",
+    "Exploitation",
+    "Exploitation (command 2)"
+  ],
+  "flag_method": {
+    "method": "Quick reproduction (no Sage needed — uses the digits Coppersmith already found):",
+    "location": "Flag",
+    "format": "pwnsec{...}"
+  },
+  "lessons_learned": [
+    "Structured RSA primes (p = 2*g*a + 1) leak algebraic relations. Here the same hidden g divides both e*d - 1 and N - 1.",
+    "A partially known secret becomes a Coppersmith small-root over an unknown divisor problem when the correct value vanishes modulo a large unknown factor.",
+    "Check that a polynomial's leading coefficient is invertible before making it monic — dividing out a common factor of 2 was the small but essential preprocessing step.",
+    "Generator size constraints can turn an approximate relation into an exact one: a + b < 2*g lets a plain divmod recover the factors.",
+    "In instance-based CTFs, a mathematically valid plaintext from the *static attachment* can still differ from the *live* accepted flag. Always solve the fresh capture."
+  ],
+  "source": {
+    "repository": "hax1ng/pwnsec-ctf-2026",
+    "url": "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/gap-gap/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/gap-gap/README.md",
+    "commit": "e318d219c0b701ff6bdc9200d79ac90f264a12c7",
+    "retrieved_at": "2026-11-25T15:07:38.707911+00:00",
+    "content_sha256": "ea02e5ef28417190edee177478af567985f32804a45e23e6801356ebb1d80ef3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "eae2dc5fe8f41a84a2e88553f5940eaf363eea6fdcea66dfc707580e339a2f32",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 5,
+      "passed": 4,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 3,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-3>, line 4)"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/gap-gap/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/gap-gap/README.md"
+  ],
+  "source_repository": "hax1ng/pwnsec-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 4/5 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:38.707986+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 4/5 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Gap Gap",
+      "rsa",
+      "Unknown"
+    ],
+    "services": [
+      "ssh"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "This looks like RSA, but the key generation is doing something very unusual. Instead of two independent random primes, it builds both primes out of a shared 600-bit prime g: The service also hands us the private exponent d with a hole punched in it. The full d is 124 decimal digits; we get the first 47 and the last 47, with the middle 30 digits replaced by *: So the \"two gaps\" from the flavor text are literal: 1. a 30-digit gap in the private exponent, and 2. a hidden shared divisor g sitting be",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "g = getPrime(600)\np = 2 * g * a + 1          # so p - 1 = 2*g*a\nq = 2 * g * b + 1          # so q - 1 = 2*g*b\nh = p * b + a\nlam = 2 * g * a * b        # Carmichael lambda, since gcd(a,b)=1\ne = pow(d, -1, lam)",
+      "language": "python",
+      "tool": "",
+      "expected": "d_leak = '93561958556505568031598881410780016108913853954' + '*'*30 + '61501251584271136576288777262606558999703562879'",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "Two algebraic facts fall out of the generator, and together they break it. Fact 1 — 2*g divides e*d - 1. Because d is the private exponent, e*d - 1 = k * lambda = k * (2*g*a*b) for some integer k. So e*d - 1 is a multiple of 2*g, and in particular of the unknown 600-bit prime g. Fact 2 — 2*g divides N - 1 too. Expand the modulus: So the same hidden g divides both the private-exponent relation and N - 1. That's the \"gap between a shared divisor and the modulus.\" Now the leaked digits turn this in",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "N - 1 = (2*g*a + 1)(2*g*b + 1) - 1\n      = 2*g*(2*g*a*b + a + b)\n      = 2*g*h           (since h = p*b + a = 2*g*a*b + a + b)\n...\nd(x) = prefix*10^77 + suffix + 10^47 * x = d0 + B*x,   B = 10^47\n...\nM = (N-1)/2 = g*h\nf(x) = (e*d0 - 1)/2 + (e*B/2)*x   (mod M)",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "B = 10^47\nd0 = prefix * 10^77 + suffix\nM = (N - 1) // 2\nR. = PolynomialRing(Zmod(M))\nf = (e * d0 - 1) // 2 + (e * B // 2) * x\nf = f * inverse_mod(Integer(f.leading_coefficient()), M)   # make it monic\nroots = f.small_roots(X=10^30, beta=0.292, epsilon=0.02)\nmiddle = Integer(roots[0])        # -> 394763461651477606961253008639\nd = Integer(d0 + B * middle)      # full 124-digit private exponent",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "g = gcd(e*d - 1, N - 1) // 2\nassert g.nbits() == 600 and is_prime(g)",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "h = (N - 1) // (2*g)\nk = Integer(round(QQ(e*d) / h))\nlam = (e*d - 1) // k\ns  = h - lam          # = a + b\nab = lam // (2*g)     # = a * b\nDelta = s^2 - 4*ab\nsqrt_Delta = Integer(Delta).isqrt()\na = (s + sqrt_Delta) // 2\nb = (s - sqrt_Delta) // 2\np, q = 2*g*a + 1, 2*g*b + 1",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Quick reproduction (no Sage needed — uses the digits Coppersmith already found):\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Flag (command 2)",
+      "action": "Quick reproduction (no Sage needed — uses the digits Coppersmith already found):",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 verify.py\nplaintext = b''",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "This looks like RSA, but the key generation is doing something very unusual. Instead of two independent random primes, it builds both primes out of a shared 600-bit prime g: The service also hands us the private exponent d with a hole punched in it. The full d is 124 decimal digits; we get the first 47 and the last 47, with the middle 30 digits replaced by *: So the \"two gaps\" from the flavor text are literal: 1. a 30-digit gap in the private exponent, and 2. a hidden shared divisor g sitting be",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "g = getPrime(600)\np = 2 * g * a + 1          # so p - 1 = 2*g*a\nq = 2 * g * b + 1          # so q - 1 = 2*g*b\nh = p * b + a\nlam = 2 * g * a * b        # Carmichael lambda, since gcd(a,b)=1\ne = pow(d, -1, lam)",
+      "language": "python",
+      "tool": "",
+      "expected": "d_leak = '93561958556505568031598881410780016108913853954' + '*'*30 + '61501251584271136576288777262606558999703562879'",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "Two algebraic facts fall out of the generator, and together they break it. Fact 1 — 2*g divides e*d - 1. Because d is the private exponent, e*d - 1 = k * lambda = k * (2*g*a*b) for some integer k. So e*d - 1 is a multiple of 2*g, and in particular of the unknown 600-bit prime g. Fact 2 — 2*g divides N - 1 too. Expand the modulus: So the same hidden g divides both the private-exponent relation and N - 1. That's the \"gap between a shared divisor and the modulus.\" Now the leaked digits turn this in",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "N - 1 = (2*g*a + 1)(2*g*b + 1) - 1\n      = 2*g*(2*g*a*b + a + b)\n      = 2*g*h           (since h = p*b + a = 2*g*a*b + a + b)\n...\nd(x) = prefix*10^77 + suffix + 10^47 * x = d0 + B*x,   B = 10^47\n...\nM = (N-1)/2 = g*h\nf(x) = (e*d0 - 1)/2 + (e*B/2)*x   (mod M)",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "B = 10^47\nd0 = prefix * 10^77 + suffix\nM = (N - 1) // 2\nR. = PolynomialRing(Zmod(M))\nf = (e * d0 - 1) // 2 + (e * B // 2) * x\nf = f * inverse_mod(Integer(f.leading_coefficient()), M)   # make it monic\nroots = f.small_roots(X=10^30, beta=0.292, epsilon=0.02)\nmiddle = Integer(roots[0])        # -> 394763461651477606961253008639\nd = Integer(d0 + B * middle)      # full 124-digit private exponent",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "g = gcd(e*d - 1, N - 1) // 2\nassert g.nbits() == 600 and is_prime(g)",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Full solver: solve.sage (SageMath, for the lattice step) with verify.py as a fast pure-Python cross-check. Step 1 — Recover the 30 missing digits with Coppersmith. This is the one heavy (lattice) step: Step 2 — Pull out the shared divisor with a GCD. Both relations share 2*g: Step 3 — Factor N from the N-1 = 2*g*h structure. We have h = (N-1)/(2*g), and since h = lambda + (a+b) with a+b tiny (~425 bits) compared to h (~1447 bits), k is simply the nearest integer to e*d/h: verify.py does the same",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "h = (N - 1) // (2*g)\nk = Integer(round(QQ(e*d) / h))\nlam = (e*d - 1) // k\ns  = h - lam          # = a + b\nab = lam // (2*g)     # = a * b\nDelta = s^2 - 4*ab\nsqrt_Delta = Integer(Delta).isqrt()\na = (s + sqrt_Delta) // 2\nb = (s - sqrt_Delta) // 2\np, q = 2*g*a + 1, 2*g*b + 1",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Quick reproduction (no Sage needed — uses the digits Coppersmith already found):\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Flag (command 2)",
+      "action": "Quick reproduction (no Sage needed — uses the digits Coppersmith already found):",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 verify.py\nplaintext = b''",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:38.785374+00:00",
+  "updated_at": "2026-11-25T16:19:43.617363+00:00"
+}

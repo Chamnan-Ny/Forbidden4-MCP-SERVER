@@ -1,0 +1,226 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "ICHSA CTF 2021",
+    "task": "Not My Fault",
+    "tags": [
+      "fault-injection"
+    ],
+    "team": "JCTF",
+    "original_url": "http://log.info"
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "full_text",
+    "untrusted_external_content"
+  ],
+  "id": "ctftime-2021-28787",
+  "technique_id": "TECH-313863D934A37DCD",
+  "name": "Not My Fault — ICHSA CTF 2021",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "uncategorized",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Not My Fault This is a fault injection attack. The service allows us to encrypt any plaintext and recieve the ciphertext. According to the description, every time we encrypt some input, a random bit in the key is zeroed. Therefore, if we perform enough encryptions, eventually the ciphertext we'll get back will be one that was encrypted with a zeroed-out key. So, we take a known input (e.g. \"a\"), and encrypt it until we get back a result that decrypts back to \"a\" using a zeroed key. We save all i",
+  "concept": "Not My Fault This is a fault injection attack. The service allows us to encrypt any plaintext and recieve the ciphertext. According to the description, every time we encrypt some input, a random bit in the key is zeroed. Therefore, if we perform enough encryptions, eventually the ciphertext we'll get back will be one that was encrypted with a zeroed-out key. So, we take a known input (e.g. \"a\"), and encrypt it until we get back a result that decrypts back to \"a\" using a zeroed key. We save all i",
+  "objective": "Not My Fault This is a fault injection attack. The service allows us to encrypt any plaintext and recieve the ciphertext. According to the description, every time we encrypt some input, a random bit in the key is zeroed. Therefore, if we perform enough encryptions, eventually the ciphertext we'll get back will be one that was encrypted with a zeroed-out key. So, we take a known input (e.g. \"a\"), and encrypt it until we get back a result that decrypts back to \"a\" using a zeroed key. We save all i",
+  "prerequisites": [],
+  "indicators": [
+    "fault-injection"
+  ],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2021",
+    "url": "https://ctftime.org/writeup/28787",
+    "author": "JCTF",
+    "license": "respective authors",
+    "path": "writeup/28787",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "2cdf3234c56ec2e74684df26f671c3290f83706608b58331b9c8f0512009fc72",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://ctftime.org/writeup/28787",
+      "http://log.info",
+      "https://gitlab.com/kobi3028/ichsa-ctf/-/blob/master/not_my_fault/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://ctftime.org/writeup/28787",
+    "http://log.info",
+    "https://gitlab.com/kobi3028/ichsa-ctf/-/blob/master/not_my_fault/solve.py"
+  ],
+  "source_repository": "ctftime/2021",
+  "author": "JCTF",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced.",
+  "when": {
+    "signals": [
+      "Not My Fault",
+      "ICHSA CTF 2021",
+      "fault-injection"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Not My Fault",
+      "action": "This is a fault injection attack.\n\nThe service allows us to encrypt any plaintext and recieve the ciphertext.\n\nAccording to the description, every time we encrypt some input, a random bit in the key is zeroed.\n\nTherefore, if we perform enough encryptions, eventually the ciphertext we'll get back will be one that was encrypted with a zeroed-out key.\n\nSo, we take a known input (e.g. \"a\"), and encrypt it until we get back a result that decrypts back to \"a\" using a zeroed key. We save all intermediate ciphertexts in a list.\n\nOnce we've arrived to a zero key, we start brute-forcing the key bit by bit. We go to the intermediate ciphertext we've received immediately before, and try to decrypt it with a key that has just one bit set. Once we get our known input, we continue to the one before that, and try all positions for the additional bit in the key until we get a match.\n\nWe continue until we've recovered the complete key.\n\n```python from pwn import * from Crypto.Cipher import AES from Crypto.Util.Padding import unpad from Crypto.Util.number import bytes_to_long, long_to_bytes import itertools\n\nKEY_LEN = 16 # AES-128 KEY_LEN_BITS = KEY_LEN * 8\n\ndef decrypt(key, enc, iv): try: cipher = AES.new(key, AES.MODE_CBC, iv ) return unpad(cipher.decrypt( enc ), AES.block_size) except ValueError: return None\n\ndef set_key_bit(key, bit): return long_to_bytes((bytes_to_long(key) | (1 << bit)), len(key))\n\np = remote(\"not_my_fault.ichsa.ctf.today\", 8013)\n\np.recvline() ciphertext = b64d(p.recvline()) p.recvline() iv = b64d(p.recvline())\n\n[log.info](http://log.info)(f\"Ciphertext: {enhex(ciphertext)}\") [log.info](http://log.info)(f\"IV: {enhex(iv)}\")\n\ndummy_text = b'a' zero_key = b'\\x00' * KEY_LEN encrypted_history = []\n\nwith log.progress(\"Encrypting\") as progress: for i in itertools.count(): progress.status(f\"Iteration #{i}\") p.sendlineafter(\"Enter base64-encoded input to be encrypted: \", b64e(dummy_text))\n\np.recvuntil(\"Encrypted result:\\n\") encrypted = b64d(p.recvline(keepends = False))\n\ndecrypted = decrypt(zero_key, encrypted, iv) if (decrypted == dummy_text): [log.info](http://log.info)(\"Arrived to zero key\") break\n\nencrypted_history.append(encrypted)\n\nwith log.progress(\"Brute forcing key\") as progress: key = zero_key for phase_index, encrypted_phase in enumerate(encrypted_history[::-1]): progress.status(f\"Phase #{phase_index}/{len(encrypted_history)}\") for i in range(KEY_LEN_BITS): test_key = set_key_bit(key, i) if (decrypt(test_key, encrypted_phase, iv) == dummy_text): progress.status(f\"Found bit #{i} set in key\") key = test_key break",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "step-2",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Since fault occurs before the encryption, one last bit might or might not be set in the key decrypted = decrypt(key, ciphertext, iv) if decrypted == None: for i in range(KEY_LEN_BITS): test_key = set_",
+      "action": "if decrypted != None: [log.info](http://log.info)(f\"Found key: {enhex(key)}\") log.success(f\"Flag: {decrypt(key, ciphertext, iv)}\") else: log.error(f\"Can't find key, best guess: {enhex(key)}\")\n\n```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Not My Fault",
+      "action": "This is a fault injection attack.\n\nThe service allows us to encrypt any plaintext and recieve the ciphertext.\n\nAccording to the description, every time we encrypt some input, a random bit in the key is zeroed.\n\nTherefore, if we perform enough encryptions, eventually the ciphertext we'll get back will be one that was encrypted with a zeroed-out key.\n\nSo, we take a known input (e.g. \"a\"), and encrypt it until we get back a result that decrypts back to \"a\" using a zeroed key. We save all intermediate ciphertexts in a list.\n\nOnce we've arrived to a zero key, we start brute-forcing the key bit by bit. We go to the intermediate ciphertext we've received immediately before, and try to decrypt it with a key that has just one bit set. Once we get our known input, we continue to the one before that, and try all positions for the additional bit in the key until we get a match.\n\nWe continue until we've recovered the complete key.\n\n```python from pwn import * from Crypto.Cipher import AES from Crypto.Util.Padding import unpad from Crypto.Util.number import bytes_to_long, long_to_bytes import itertools\n\nKEY_LEN = 16 # AES-128 KEY_LEN_BITS = KEY_LEN * 8\n\ndef decrypt(key, enc, iv): try: cipher = AES.new(key, AES.MODE_CBC, iv ) return unpad(cipher.decrypt( enc ), AES.block_size) except ValueError: return None\n\ndef set_key_bit(key, bit): return long_to_bytes((bytes_to_long(key) | (1 << bit)), len(key))\n\np = remote(\"not_my_fault.ichsa.ctf.today\", 8013)\n\np.recvline() ciphertext = b64d(p.recvline()) p.recvline() iv = b64d(p.recvline())\n\n[log.info](http://log.info)(f\"Ciphertext: {enhex(ciphertext)}\") [log.info](http://log.info)(f\"IV: {enhex(iv)}\")\n\ndummy_text = b'a' zero_key = b'\\x00' * KEY_LEN encrypted_history = []\n\nwith log.progress(\"Encrypting\") as progress: for i in itertools.count(): progress.status(f\"Iteration #{i}\") p.sendlineafter(\"Enter base64-encoded input to be encrypted: \", b64e(dummy_text))\n\np.recvuntil(\"Encrypted result:\\n\") encrypted = b64d(p.recvline(keepends = False))\n\ndecrypted = decrypt(zero_key, encrypted, iv) if (decrypted == dummy_text): [log.info](http://log.info)(\"Arrived to zero key\") break\n\nencrypted_history.append(encrypted)\n\nwith log.progress(\"Brute forcing key\") as progress: key = zero_key for phase_index, encrypted_phase in enumerate(encrypted_history[::-1]): progress.status(f\"Phase #{phase_index}/{len(encrypted_history)}\") for i in range(KEY_LEN_BITS): test_key = set_key_bit(key, i) if (decrypt(test_key, encrypted_phase, iv) == dummy_text): progress.status(f\"Found bit #{i} set in key\") key = test_key break",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "step-2",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Since fault occurs before the encryption, one last bit might or might not be set in the key decrypted = decrypt(key, ciphertext, iv) if decrypted == None: for i in range(KEY_LEN_BITS): test_key = set_",
+      "action": "if decrypted != None: [log.info](http://log.info)(f\"Found key: {enhex(key)}\") log.success(f\"Flag: {decrypt(key, ciphertext, iv)}\") else: log.error(f\"Can't find key, best guess: {enhex(key)}\")\n\n```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/28787",
+      "name": "Not My Fault",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2021 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-29T17:24:25.785480+00:00",
+  "updated_at": "2026-11-29T17:24:25.785492+00:00"
+}

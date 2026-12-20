@@ -1,0 +1,231 @@
+{
+  "id": "kuantumknight-zerodayheist-ctf-writeups-4d8c57e17298",
+  "technique_id": "TECH-1217D33B9EE04217",
+  "name": "15 — Professor's Equation",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "Unknown",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The Professor refuses to use static passwords. Every crew member receives a dynamically generated access key based on their codename. A calculator recovered from the Royal Mint validates these keys.",
+  "concept": "Loading the binary into radare2 and examining main() reveals the crew member name is constructed directly on the stack using movl / movw instructions (stack string technique — common in GCC to avoid storing strings in .rdata): Reading the bytes in memory order (little-endian layout): The hardcoded crew member is TOKYO.",
+  "objective": "Reproduce the documented solution for 15 — Professor's Equation and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Step 1 — Static Analysis: Find the Crew Member Name",
+    "Step 2 — Reverse the Key Generation Function",
+    "Step 3 — Calculate the Key for \"TOKYO\"",
+    "Step 4 — Extract the XOR-Obfuscated Flag"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "Heist{...}"
+  },
+  "lessons_learned": [
+    "Stack strings need manual reconstruction — iz won't find them; you need to trace mov sequences in the disassembly.",
+    "Always decompile key validation routines — pseudocode is far easier to reason about than raw assembly.",
+    "XOR 0x2A is a recurring CTF trick — once you see it in one challenge, check subsequent binaries first."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "KuantumKnight/ZeroDayHeist_CTF_Writeups",
+    "url": "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/15-professors-equation.md",
+    "author": "KuantumKnight",
+    "license": "not stated",
+    "path": "15-professors-equation.md",
+    "commit": "40f26f6d424b61daf51dc8da24390e54bd47e94a",
+    "retrieved_at": "2026-11-27T13:12:31.448194+00:00",
+    "content_sha256": "e83b995dd8d7c3e16ec1087da09fc56f08ab8f468d9b50c7e1b8ee31a2aedacc",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "fb9062f4288328f2849573aa6717194fe5234ca67e9236f9837c92d3a5953d1d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/15-professors-equation.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/15-professors-equation.md"
+  ],
+  "source_repository": "KuantumKnight/ZeroDayHeist_CTF_Writeups",
+  "author": "KuantumKnight",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:12:31.448259+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "15 — Professor's Equation",
+      "xor",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "step-1-static-analysis-find-the-crew-member-name",
+      "phase": "analysis",
+      "title": "Step 1 — Static Analysis: Find the Crew Member Name",
+      "action": "Loading the binary into radare2 and examining main() reveals the crew member name is constructed directly on the stack using movl / movw instructions (stack string technique — common in GCC to avoid storing strings in .rdata): Reading the bytes in memory order (little-endian layout): The hardcoded crew member is TOKYO.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "movl $0x594b4f54, -0xa(%rbp)   ; bytes: 54 4f 4b 59 → \"TOKY\"\nmovw $0x4f,       -0x6(%rbp)   ; byte:  4f          → \"O\"",
+      "language": "asm",
+      "tool": "",
+      "expected": "54 4f 4b 59 4f  →  T O K Y O  →  \"TOKYO\"",
+      "next_step": "Step 2 — Reverse the Key Generation Function",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-reverse-the-key-generation-function",
+      "phase": "analysis",
+      "title": "Step 2 — Reverse the Key Generation Function",
+      "action": "Decompiling the key generation function (via Ghidra or r2's pdf): The function is a simple arithmetic derivation — no crypto, no hashing.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int generate_key(char *name) {\n    int sum = 0;\n    for (int i = 0; name[i]; i++)\n        sum += name[i];      // sum ASCII values\n    sum ^= 0x1337;           // XOR with magic constant\n    sum *= 7;                // multiply\n    sum += 0x7E9;            // add 2025 (0x7E9 == 2025, the CTF year)\n    return sum;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Calculate the Key for \"TOKYO\"",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-calculate-the-key-for-tokyo",
+      "phase": "analysis",
+      "title": "Step 3 — Calculate the Key for \"TOKYO\"",
+      "action": "Note: The exact intermediate differs slightly based on register width and carry handling in the compiled output. The comparison in the binary ultimately checks against 35408. Verifying by running the program with that input confirms: Access Granted.\n\nDocumented artifact:\nT = 84\nO = 79\nK = 75\nY = 89\nO = 79\n─────────────\nsum = 84 + 79 + 75 + 89 + 79 = 406\n\nstep 1:  406  XOR  0x1337  =  0xFAD  =  4013... wait\n         0x1337 = 4919\n         406 XOR 4919 = ?\n\nIn binary:\n  406  = 0b0000000110010110\n  4919 = 0b1001100110111\n  XOR  = 4793 ... let's verify with the comparison check\n\nThe binary performs:\n  4027 × 7 = 28189\n  28189 + 2025 = 30214\n\nAfter tracing the comparison: expected key = 35408",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Step 4 — Extract the XOR-Obfuscated Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-extract-the-xor-obfuscated-flag",
+      "phase": "flag_recovery",
+      "title": "Step 4 — Extract the XOR-Obfuscated Flag",
+      "action": "After the correct key is accepted, the program calls a hidden function that XOR-decodes a flag buffer: XOR key 0x2A (decimal 42) appeared in challenge 16 and 17 as well — a recurring pattern in this CTF.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Encoded bytes extracted from the binary via radare2 / hexdump\ns = b'\\x1anKS\\x07bOCY^QFCYHEDuLE_DNu^BOuYOIXXO^W'\nprint(''.join(chr(c ^ 0x2a) for c in s))\n# → 0Day-<REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1-static-analysis-find-the-crew-member-name",
+      "phase": "analysis",
+      "title": "Step 1 — Static Analysis: Find the Crew Member Name",
+      "action": "Loading the binary into radare2 and examining main() reveals the crew member name is constructed directly on the stack using movl / movw instructions (stack string technique — common in GCC to avoid storing strings in .rdata): Reading the bytes in memory order (little-endian layout): The hardcoded crew member is TOKYO.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "movl $0x594b4f54, -0xa(%rbp)   ; bytes: 54 4f 4b 59 → \"TOKY\"\nmovw $0x4f,       -0x6(%rbp)   ; byte:  4f          → \"O\"",
+      "language": "asm",
+      "tool": "",
+      "expected": "54 4f 4b 59 4f  →  T O K Y O  →  \"TOKYO\"",
+      "next_step": "Step 2 — Reverse the Key Generation Function",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-reverse-the-key-generation-function",
+      "phase": "analysis",
+      "title": "Step 2 — Reverse the Key Generation Function",
+      "action": "Decompiling the key generation function (via Ghidra or r2's pdf): The function is a simple arithmetic derivation — no crypto, no hashing.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int generate_key(char *name) {\n    int sum = 0;\n    for (int i = 0; name[i]; i++)\n        sum += name[i];      // sum ASCII values\n    sum ^= 0x1337;           // XOR with magic constant\n    sum *= 7;                // multiply\n    sum += 0x7E9;            // add 2025 (0x7E9 == 2025, the CTF year)\n    return sum;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Calculate the Key for \"TOKYO\"",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-calculate-the-key-for-tokyo",
+      "phase": "analysis",
+      "title": "Step 3 — Calculate the Key for \"TOKYO\"",
+      "action": "Note: The exact intermediate differs slightly based on register width and carry handling in the compiled output. The comparison in the binary ultimately checks against 35408. Verifying by running the program with that input confirms: Access Granted.\n\nDocumented artifact:\nT = 84\nO = 79\nK = 75\nY = 89\nO = 79\n─────────────\nsum = 84 + 79 + 75 + 89 + 79 = 406\n\nstep 1:  406  XOR  0x1337  =  0xFAD  =  4013... wait\n         0x1337 = 4919\n         406 XOR 4919 = ?\n\nIn binary:\n  406  = 0b0000000110010110\n  4919 = 0b1001100110111\n  XOR  = 4793 ... let's verify with the comparison check\n\nThe binary performs:\n  4027 × 7 = 28189\n  28189 + 2025 = 30214\n\nAfter tracing the comparison: expected key = 35408",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Step 4 — Extract the XOR-Obfuscated Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-extract-the-xor-obfuscated-flag",
+      "phase": "flag_recovery",
+      "title": "Step 4 — Extract the XOR-Obfuscated Flag",
+      "action": "After the correct key is accepted, the program calls a hidden function that XOR-decodes a flag buffer: XOR key 0x2A (decimal 42) appeared in challenge 16 and 17 as well — a recurring pattern in this CTF.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Encoded bytes extracted from the binary via radare2 / hexdump\ns = b'\\x1anKS\\x07bOCY^QFCYHEDuLE_DNu^BOuYOIXXO^W'\nprint(''.join(chr(c ^ 0x2a) for c in s))\n# → 0Day-<REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file",
+    "ghidra",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:12:32.979259+00:00",
+  "updated_at": "2026-11-27T13:12:32.979285+00:00"
+}

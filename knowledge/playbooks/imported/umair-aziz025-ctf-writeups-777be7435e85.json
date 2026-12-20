@@ -1,0 +1,124 @@
+{
+  "id": "umair-aziz025-ctf-writeups-777be7435e85",
+  "technique_id": "TECH-614FCCCAE8A22777",
+  "name": "writeups",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Ramadan CTF 2026",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js",
+    "Python"
+  ],
+  "description": "recover the sensitive training data from the model We are provided with a single 32.64 KB file: model.pkl.",
+  "concept": "The .pkl extension indicates a Python pickle file. To analyze it safely, we loaded it in Python and found it contains a Scikit-Learn RandomForestClassifier trained on an unknown dataset. Key observations from the model's attributes: n_estimators: 25 (the forest has 25 decision trees) n_features_in_: 24 (the model takes a 24-bit input) _n_samples: 80 (trained on 80 samples) bootstrap: False (all 80 samples are used in every tree, no randomized bootstrapping) Every tree split uses a threshold of 0.5, implying the 24 inputs are strictly binary (0 or 1). The challenge description tells us to \"recover the sensitive training data from the model\". Given that the training set had 80 samples, we need",
+  "objective": "Reproduce the documented solution for writeups and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "The Extraction Script"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "VBD{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "umair-aziz025/CTF_WRITEUPS",
+    "url": "https://github.com/umair-aziz025/CTF_WRITEUPS/blob/6146a7dc24011d0b95b3d937eafbe2cd343c24d8/Ramadan%20CTF%202026/writeups/forest_writeup.md",
+    "author": "umair-aziz025",
+    "license": "not stated",
+    "path": "Ramadan CTF 2026/writeups/forest_writeup.md",
+    "commit": "6146a7dc24011d0b95b3d937eafbe2cd343c24d8",
+    "retrieved_at": "2026-11-25T16:53:23.918464+00:00",
+    "content_sha256": "28e2694b09db3042772c15384ec57071c271eb289c5326711d97af1952f7116a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8837684b0c7786b49c224f3081b34b1ea6cd86e37c82fe332b03490bc13e0e5c",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/umair-aziz025/CTF_WRITEUPS/blob/6146a7dc24011d0b95b3d937eafbe2cd343c24d8/Ramadan%20CTF%202026/writeups/forest_writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/umair-aziz025/CTF_WRITEUPS/blob/6146a7dc24011d0b95b3d937eafbe2cd343c24d8/Ramadan%20CTF%202026/writeups/forest_writeup.md"
+  ],
+  "source_repository": "umair-aziz025/CTF_WRITEUPS",
+  "author": "umair-aziz025",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T16:53:23.918503+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "writeups",
+      "encoding",
+      "Ramadan CTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "the-extraction-script",
+      "phase": "exfiltration",
+      "title": "The Extraction Script",
+      "action": "Loading modern scikit-learn pickles in older environments or with newer numpy versions requires a small shim, which we included in our solver.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "\"\"\"\nDeep tree structure analysis to extract the class-1 training sample.\n\"\"\"\nimport sys, types, warnings, pickle\nwarnings.filterwarnings('ignore')\nimport numpy as np\n\n# -- numpy 2.x compat shim --\nif not hasattr(np, '_core'):\n    np._core = types.ModuleType('numpy._core')\n    sys.modules['numpy._core'] = np._core\nimport numpy.core as _nc\nfor attr in dir(_nc): setattr(np._core, attr, getattr(_nc, attr))\nfor sub in ['multiarray','numeric','numerictypes','fromnumeric',\n            'defchararray','records','memmap','function_base',\n            'shape_base','einsumfunc','umath','overrides']:\n    o, n = f'numpy.core.{sub}', f'numpy._core.{sub}'\n    if o in sys.modules and n not in sys.modules: sys.modules[n] = sys.modules[o]\n\nclass CP(pickle.Unpickler):\n    def find_class(self, m, name):\n        if m.startswith('numpy._core'): m = m.replace('numpy._core','numpy.core',1)\n        return super().find_class(m, name)\n\nMODEL_PATH = \"model.pkl\"\nwith open(MODEL_PATH,'rb') as f:\n    rf = CP(f).load()\n\nn_feat = rf.n_features_in_\nTREE_LEAF = -1\n\ndef class1_path(tree_obj):\n    \"\"\"Trace the path to the class-1 singleton leaf, return feature constraints.\"\"\"\n    fl = tree_obj.feature; lc = tree_obj.children_left; rc = tree_obj.children_right\n    ns = tree_obj.n_node_samples; val = tree_obj.value\n    def recurse(node, constraints):\n        if lc[node] == TREE_LEAF:\n            cls = int(np.argmax(val[node][0]))\n            if cls == 1 and ns[node] == 1:\n                return dict(constraints)\n            return None\n        f = fl[node]\n        left = dict(constraints); left[f] = 0\n        right = dict(constraints); right[f] = 1\n        r = recurse(lc[node], left)\n        if r is not None: return r\n        return recurse(rc[node], right)\n    return recurse(0, {})\n\n# Merge constraints from all 25 trees\nmerged = {}\nfor tidx, est in enumerate(rf.estimators_):\n    path = class1_path(est.tree_)\n    if path is not None:\n        for feat, val in path.items():\n            merged[feat] = val\n\n# Extract and decode full 24-bit vector\nbits = [merged[i] for i in range(n_feat)]\nbit_str = ''.join(map(str, bits))\nhex_val = int(bit_str, 2)\n\nprint(f\"Recovered 24-Bit Vector: {bit_str}\")\nprint(f\"Hex equivalent: {hex_val:06x}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "the-extraction-script",
+      "phase": "exfiltration",
+      "title": "The Extraction Script",
+      "action": "Loading modern scikit-learn pickles in older environments or with newer numpy versions requires a small shim, which we included in our solver.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "\"\"\"\nDeep tree structure analysis to extract the class-1 training sample.\n\"\"\"\nimport sys, types, warnings, pickle\nwarnings.filterwarnings('ignore')\nimport numpy as np\n\n# -- numpy 2.x compat shim --\nif not hasattr(np, '_core'):\n    np._core = types.ModuleType('numpy._core')\n    sys.modules['numpy._core'] = np._core\nimport numpy.core as _nc\nfor attr in dir(_nc): setattr(np._core, attr, getattr(_nc, attr))\nfor sub in ['multiarray','numeric','numerictypes','fromnumeric',\n            'defchararray','records','memmap','function_base',\n            'shape_base','einsumfunc','umath','overrides']:\n    o, n = f'numpy.core.{sub}', f'numpy._core.{sub}'\n    if o in sys.modules and n not in sys.modules: sys.modules[n] = sys.modules[o]\n\nclass CP(pickle.Unpickler):\n    def find_class(self, m, name):\n        if m.startswith('numpy._core'): m = m.replace('numpy._core','numpy.core',1)\n        return super().find_class(m, name)\n\nMODEL_PATH = \"model.pkl\"\nwith open(MODEL_PATH,'rb') as f:\n    rf = CP(f).load()\n\nn_feat = rf.n_features_in_\nTREE_LEAF = -1\n\ndef class1_path(tree_obj):\n    \"\"\"Trace the path to the class-1 singleton leaf, return feature constraints.\"\"\"\n    fl = tree_obj.feature; lc = tree_obj.children_left; rc = tree_obj.children_right\n    ns = tree_obj.n_node_samples; val = tree_obj.value\n    def recurse(node, constraints):\n        if lc[node] == TREE_LEAF:\n            cls = int(np.argmax(val[node][0]))\n            if cls == 1 and ns[node] == 1:\n                return dict(constraints)\n            return None\n        f = fl[node]\n        left = dict(constraints); left[f] = 0\n        right = dict(constraints); right[f] = 1\n        r = recurse(lc[node], left)\n        if r is not None: return r\n        return recurse(rc[node], right)\n    return recurse(0, {})\n\n# Merge constraints from all 25 trees\nmerged = {}\nfor tidx, est in enumerate(rf.estimators_):\n    path = class1_path(est.tree_)\n    if path is not None:\n        for feat, val in path.items():\n            merged[feat] = val\n\n# Extract and decode full 24-bit vector\nbits = [merged[i] for i in range(n_feat)]\nbit_str = ''.join(map(str, bits))\nhex_val = int(bit_str, 2)\n\nprint(f\"Recovered 24-Bit Vector: {bit_str}\")\nprint(f\"Hex equivalent: {hex_val:06x}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T16:53:24.106885+00:00",
+  "updated_at": "2026-11-25T16:53:24.106902+00:00"
+}

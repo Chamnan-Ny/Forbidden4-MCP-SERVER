@@ -1,0 +1,202 @@
+{
+  "id": "airp0wer-alfactf2026-writeups-89c4910b29ae",
+  "technique_id": "TECH-29A5F0596B20BC73",
+  "name": "Базовый навык",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "jwt",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Go"
+  ],
+  "description": "BaseCamp — образовательная платформа нового поколения для тех, кто покоряет вершины взрослой жизни. Курсы «Как сварить пельмени и не сжечь кухню», «Глажка: на случай важных переговоров», «Стирка: разделяй и властвуй» уже собрали тысячи зумеров, которые только начинают свой путь к бытовой самостоятельности. Среди курсов есть и один особенный, который заинтригует любого охотника на флаги. Попробуйте пройти курс полностью! Вложения: basecamp_e5a3db7.tar.gz",
+  "concept": "Финальный эксплойт (exploit_v3.py) реализует эту атаку: Ключевые параметры: GROW_ROUNDS=30, GROW_PARALLEL=40 → ~1200 записей отзыва Размер файла заставляет сканирования IsRevoked() стабильно занимать >50ms Атака успешна в пределах 1-2 попыток после запуска дедлока Временная линия: Фаза 1 (рост файла): ~15-20 секунд Фаза 2 (запуск дедлока): Немедленно при следующей проверке отзыва Фаза 3 (извлечение флага): <5 секунд TTL OneTime токена: 10 секунд (достаточное окно)",
+  "objective": "Reproduce the documented solution for Базовый навык and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Анализ уязвимости",
+    "Анализ уязвимости (command 2)",
+    "Proof of Concept"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "alfa{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "AirP0WeR/alfactf2026-writeups",
+    "url": "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/basecamp/README.md",
+    "author": "AirP0WeR",
+    "license": "MIT",
+    "path": "basecamp/README.md",
+    "commit": "102afb85e54e110ec842c864da9b7dbde45dfe9f",
+    "retrieved_at": "2026-11-27T10:17:12.661899+00:00",
+    "content_sha256": "0e0352fc16ca007b4504b8aee53615223ca5ef034ae9b8a0bc2dc99543f894e1",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "787220abd52b63eefd790654f89c836ae1add8035bef8a04e2a1d273a74c5701",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 2,
+      "failures": [
+        {
+          "step": 3,
+          "kind": "python",
+          "error": "python: IndentationError: expected an indented block after function definition on line 2 (<step-3>, line 7)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/basecamp/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/basecamp/README.md"
+  ],
+  "source_repository": "AirP0WeR/alfactf2026-writeups",
+  "author": "AirP0WeR",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:17:12.661957+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Базовый навык",
+      "jwt",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "Анализ уязвимости",
+      "action": "Коренная причина: revocation/internal/service.go содержит критическое состояние гонки в методах CheckRevoked() и Revoke(): Проблема: 1. Когда файловый I/O занимает >50ms (большой файл отзывов), срабатывает таймаут select 2. Основная goroutine возвращается с ошибкой, но рабочая goroutine продолжает выполнение 3. Рабочий процесс завершает сканирование файла, удерживая блокировку store.mu 4. Рабочий процесс пытается ch <- revoked, но канал не имеет получателя (небуферизованный) → блокируется навсег",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (s *Service) CheckRevoked(jti string) (bool, error) {\n    ch := make(chan bool)  // НЕбуферизованный канал\n    \n    go func() {\n        s.store.mu.Lock()\n        defer s.store.mu.Unlock()\n        revoked := s.store.IsRevoked(jti)\n        ch <- revoked  // Блокируется навсегда, если нет получателя\n    }()\n    \n    select {\n    case result := <-ch:\n        return result, nil\n    case <-time.After(50 * time.Millisecond):  // Срабатывает таймаут\n        return false, fmt.Errorf(\"check timeout\")\n    }\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Proof of Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "Анализ уязвимости (command 2)",
+      "action": "Коренная причина: revocation/internal/service.go содержит критическое состояние гонки в методах CheckRevoked() и Revoke(): Проблема: 1. Когда файловый I/O занимает >50ms (большой файл отзывов), срабатывает таймаут select 2. Основная goroutine возвращается с ошибкой, но рабочая goroutine продолжает выполнение 3. Рабочий процесс завершает сканирование файла, удерживая блокировку store.mu 4. Рабочий процесс пытается ch <- revoked, но канал не имеет получателя (небуферизованный) → блокируется навсег",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "revoked, err := revClient.Check(c.Request.Context(), claims.JTI)\nif err != nil {\n    logger.Error(\"не удалось проверить отзыв токена\", ...)  // Только логирует!\n} else if revoked {\n    c.AbortWithStatusJSON(http.StatusUnauthorized, ...)\n    return\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Proof of Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "proof-of-concept",
+      "phase": "analysis",
+      "title": "Proof of Concept",
+      "action": "Финальный эксплойт (exploit_v3.py) реализует эту атаку: Ключевые параметры: GROW_ROUNDS=30, GROW_PARALLEL=40 → ~1200 записей отзыва Размер файла заставляет сканирования IsRevoked() стабильно занимать >50ms Атака успешна в пределах 1-2 попыток после запуска дедлока Временная линия: Фаза 1 (рост файла): ~15-20 секунд Фаза 2 (запуск дедлока): Немедленно при следующей проверке отзыва Фаза 3 (извлечение флага): <5 секунд TTL OneTime токена: 10 секунд (достаточное окно)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Фаза 1: Увеличиваем файл отзывов\ndef grow_file(user_token: str) -> int:\n    # Параллельные рабочие: request-access → vip token → использовать один раз → запускает отзыв\n    # Повторить GROW_ROUNDS * GROW_PARALLEL раз\n    \n# Фазы 2 и 3: Цепная атака\ndef chain_attempt(user_token: str, attempt: int) -> str | None:\n    # 1. Получить свежий OneTime VIP токен B\n    # 2. Использовать B на /courses/4 → извлечь slug урока 16\n    # 3. Доступ к /lessons/access/ с отозванным B → должен не сработать, но работает из-за дедлока\n    # 4. Извлечь флаг из тела ответа",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "Анализ уязвимости",
+      "action": "Коренная причина: revocation/internal/service.go содержит критическое состояние гонки в методах CheckRevoked() и Revoke(): Проблема: 1. Когда файловый I/O занимает >50ms (большой файл отзывов), срабатывает таймаут select 2. Основная goroutine возвращается с ошибкой, но рабочая goroutine продолжает выполнение 3. Рабочий процесс завершает сканирование файла, удерживая блокировку store.mu 4. Рабочий процесс пытается ch <- revoked, но канал не имеет получателя (небуферизованный) → блокируется навсег",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (s *Service) CheckRevoked(jti string) (bool, error) {\n    ch := make(chan bool)  // НЕбуферизованный канал\n    \n    go func() {\n        s.store.mu.Lock()\n        defer s.store.mu.Unlock()\n        revoked := s.store.IsRevoked(jti)\n        ch <- revoked  // Блокируется навсегда, если нет получателя\n    }()\n    \n    select {\n    case result := <-ch:\n        return result, nil\n    case <-time.After(50 * time.Millisecond):  // Срабатывает таймаут\n        return false, fmt.Errorf(\"check timeout\")\n    }\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Proof of Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "Анализ уязвимости (command 2)",
+      "action": "Коренная причина: revocation/internal/service.go содержит критическое состояние гонки в методах CheckRevoked() и Revoke(): Проблема: 1. Когда файловый I/O занимает >50ms (большой файл отзывов), срабатывает таймаут select 2. Основная goroutine возвращается с ошибкой, но рабочая goroutine продолжает выполнение 3. Рабочий процесс завершает сканирование файла, удерживая блокировку store.mu 4. Рабочий процесс пытается ch <- revoked, но канал не имеет получателя (небуферизованный) → блокируется навсег",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "revoked, err := revClient.Check(c.Request.Context(), claims.JTI)\nif err != nil {\n    logger.Error(\"не удалось проверить отзыв токена\", ...)  // Только логирует!\n} else if revoked {\n    c.AbortWithStatusJSON(http.StatusUnauthorized, ...)\n    return\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Proof of Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "proof-of-concept",
+      "phase": "analysis",
+      "title": "Proof of Concept",
+      "action": "Финальный эксплойт (exploit_v3.py) реализует эту атаку: Ключевые параметры: GROW_ROUNDS=30, GROW_PARALLEL=40 → ~1200 записей отзыва Размер файла заставляет сканирования IsRevoked() стабильно занимать >50ms Атака успешна в пределах 1-2 попыток после запуска дедлока Временная линия: Фаза 1 (рост файла): ~15-20 секунд Фаза 2 (запуск дедлока): Немедленно при следующей проверке отзыва Фаза 3 (извлечение флага): <5 секунд TTL OneTime токена: 10 секунд (достаточное окно)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Фаза 1: Увеличиваем файл отзывов\ndef grow_file(user_token: str) -> int:\n    # Параллельные рабочие: request-access → vip token → использовать один раз → запускает отзыв\n    # Повторить GROW_ROUNDS * GROW_PARALLEL раз\n    \n# Фазы 2 и 3: Цепная атака\ndef chain_attempt(user_token: str, attempt: int) -> str | None:\n    # 1. Получить свежий OneTime VIP токен B\n    # 2. Использовать B на /courses/4 → извлечь slug урока 16\n    # 3. Доступ к /lessons/access/ с отозванным B → должен не сработать, но работает из-за дедлока\n    # 4. Извлечь флаг из тела ответа",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:17:14.142796+00:00",
+  "updated_at": "2026-11-27T10:17:14.142811+00:00"
+}

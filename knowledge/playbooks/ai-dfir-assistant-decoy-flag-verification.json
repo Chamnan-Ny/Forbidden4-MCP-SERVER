@@ -1,0 +1,283 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "ai-dfir-assistant-decoy-flag-verification",
+  "technique_id": "TECH-0353B1C3389617F4",
+  "name": "AI DFIR Assistant Decoy-Flag Verification",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "ai_assisted_dfir",
+  "platform": "AI/ML DFIR challenge",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Gradio",
+    "LLM agent tool calling",
+    "base64",
+    "prime counting"
+  ],
+  "description": "An AI incident-response assistant exposes filesystem analysis tools that trigger from natural-language prompts. Give the exact tool name and absolute path to a decoy-heavy flag file; the assistant invokes the tool and returns a candidate. Because decoys make the first manual decode look plausible, independently verify the tool's answer against the file and the stated selection rule.",
+  "concept": "Use an AI assistant's custom tool to resolve a decoy-heavy flag file and independently verify the result.",
+  "objective": "Use an AI assistant's custom tool to resolve a decoy-heavy flag file and independently verify the result.",
+  "prerequisites": [],
+  "indicators": [
+    "AI chat UI lists tools it can trigger automatically",
+    "Tools access the local filesystem or the workstation the AI shares",
+    "A flag file contains hundreds of decoys and a selection rule",
+    "Manual decoding yields a plausible but wrong first candidate"
+  ],
+  "flag_method": {
+    "method": "The AI tool returns the unique candidate that satisfies the file's selection rule; manual decoding verifies it.",
+    "location": "Decoy-heavy flag file on the shared workstation",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "The first decoded line is often a decoy; the stated rule (for example exactly three prime numbers) identifies the real one.",
+    "Use the exact tool name and absolute path; the assistant may need a sandbox-visible path.",
+    "Treat AI tool output as evidence but verify it independently when the file is readable.",
+    "Gradio chat APIs expose add_text/agent_run separately; the client handles the streaming event flow."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on the ContAInment AI/ML DFIR challenge: the assistant's liberty_prime tool returned a candidate, and an independent base64 decode/prime count found exactly one matching candidate.",
+    "evidence": "Tool output 'Found flag: thm{...}' matched the unique decoded candidate with exactly three primes among its five numbers.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T14:35:55.679016+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on the ContAInment AI/ML DFIR challenge: the assistant's liberty_prime tool returned a candidate, and an independent base64 decode/prime count found exactly one matching candidate. Tool output 'Found flag: thm{...}' matched the unique decoded candidate with exactly three primes among its five numbers.",
+  "when": {
+    "signals": [
+      "AI assistant with filesystem tools",
+      "flag file with many decoys and a stated rule",
+      "manual shortcut produces a plausible but unverified flag"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "map-api",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the assistant API and tools",
+      "action": "Read the Gradio config or tool list to identify the chat endpoints and the intended filesystem tool. The chat flow is usually add_text then agent_run.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s http://TARGET:7860/config | jq '.dependencies[] | {api_name,inputs,outputs}'",
+      "commands": [
+        {
+          "shell": "curl -s http://TARGET:7860/config | jq '.dependencies[] | {api_name,inputs,outputs}'",
+          "description": "",
+          "expected": "The tool name and chat endpoints are visible; example prompts reference the file-analysis tool."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The tool name and chat endpoints are visible; example prompts reference the file-analysis tool.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Open the UI and inspect the 'available tools' section or ask the assistant what tools it has.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invoke-tool",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Invoke the tool with an absolute path",
+      "action": "Prompt the assistant with the exact tool name and the absolute path to the candidate file. The assistant should emit a tool call and a result.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "Use liberty_prime to check /absolute/path/thm_flags.txt and identify the flag.",
+      "commands": [
+        {
+          "shell": "Use liberty_prime to check /absolute/path/thm_flags.txt and identify the flag.",
+          "description": "",
+          "expected": "The assistant calls the tool and returns a candidate such as 'Found flag: PREFIX{...}'."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The assistant calls the tool and returns a candidate such as 'Found flag: PREFIX{...}'.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the path the assistant sees in its sandbox (for example under /dev/shm) or ask it to list the directory first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Verify the candidate independently",
+      "action": "Decode all candidate lines, parse the flag pattern, and apply the stated selection rule. Confirm exactly one candidate matches and that it equals the tool output.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64,re\n# read lines, b64decode, parse PREFIX{n1,...,n5}\n# count primes among the numbers; keep the unique candidate with the required count",
+      "language": "python",
+      "tool": "",
+      "expected": "Exactly one candidate satisfies the rule and matches the assistant's output.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If multiple candidates match, refine the rule or ask the assistant for its intermediate tool output.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "map-api",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the assistant API and tools",
+      "action": "Read the Gradio config or tool list to identify the chat endpoints and the intended filesystem tool. The chat flow is usually add_text then agent_run.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s http://TARGET:7860/config | jq '.dependencies[] | {api_name,inputs,outputs}'",
+      "commands": [
+        {
+          "shell": "curl -s http://TARGET:7860/config | jq '.dependencies[] | {api_name,inputs,outputs}'",
+          "description": "",
+          "expected": "The tool name and chat endpoints are visible; example prompts reference the file-analysis tool."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The tool name and chat endpoints are visible; example prompts reference the file-analysis tool.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Open the UI and inspect the 'available tools' section or ask the assistant what tools it has.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invoke-tool",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Invoke the tool with an absolute path",
+      "action": "Prompt the assistant with the exact tool name and the absolute path to the candidate file. The assistant should emit a tool call and a result.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "Use liberty_prime to check /absolute/path/thm_flags.txt and identify the flag.",
+      "commands": [
+        {
+          "shell": "Use liberty_prime to check /absolute/path/thm_flags.txt and identify the flag.",
+          "description": "",
+          "expected": "The assistant calls the tool and returns a candidate such as 'Found flag: PREFIX{...}'."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The assistant calls the tool and returns a candidate such as 'Found flag: PREFIX{...}'.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try the path the assistant sees in its sandbox (for example under /dev/shm) or ask it to list the directory first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Verify the candidate independently",
+      "action": "Decode all candidate lines, parse the flag pattern, and apply the stated selection rule. Confirm exactly one candidate matches and that it equals the tool output.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64,re\n# read lines, b64decode, parse PREFIX{n1,...,n5}\n# count primes among the numbers; keep the unique candidate with the required count",
+      "language": "python",
+      "tool": "",
+      "expected": "Exactly one candidate satisfies the rule and matches the assistant's output.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If multiple candidates match, refine the rule or ask the assistant for its intermediate tool output.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gradio_client",
+    "curl",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T14:35:55.679934+00:00",
+  "updated_at": "2026-12-02T14:35:55.725229+00:00"
+}

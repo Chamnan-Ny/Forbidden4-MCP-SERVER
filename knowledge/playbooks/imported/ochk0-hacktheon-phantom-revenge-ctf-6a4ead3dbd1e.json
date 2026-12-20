@@ -1,0 +1,242 @@
+{
+  "id": "ochk0-hacktheon-phantom-revenge-ctf-6a4ead3dbd1e",
+  "technique_id": "TECH-5F04992A105798F9",
+  "name": "PhantomPass - Hacktheon 2026 CTF Writeup",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "Hacktheon Phantom Revenge CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https",
+    "postgresql"
+  ],
+  "technologies": [
+    "PostgreSQL",
+    "Python",
+    "Flask"
+  ],
+  "description": "Passkey-only workspace with cross-domain SSO. Can you access the admin's vault? The server resets every hour on the hour. We're given a Flask + WebAuthn application with: Passkey-only authentication (no passwords) A /vault endpoint that returns the flag if you authenticate as admin with the correct vault_token A bot that registers as admin and visits URLs submitted to it A post system with DOMPurify sanitization and CSP nonces",
+  "concept": "Passkey-only workspace with cross-domain SSO. Can you access the admin's vault? The server resets every hour on the hour. We're given a Flask + WebAuthn application with: Passkey-only authentication (no passwords) A /vault endpoint that returns the flag if you authenticate as admin with the correct vault_token A bot that registers as admin and visits URLs submitted to it A post system with DOMPurify sanitization and CSP nonces",
+  "objective": "Reproduce the documented solution for PhantomPass - Hacktheon 2026 CTF Writeup and recover the flag.",
+  "prerequisites": [
+    "Install: pip install requests cbor2 cryptography"
+  ],
+  "indicators": [
+    "Server Reset Lifecycle",
+    "Vulnerability: Registration Race Condition",
+    "Running",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "\"\"\" PhantomPass CTF Solver ====================== Race condition: register as \"admin\" during the server reset window, then complete the vault flow with a software WebAuthn authenticator. Usage: pip install requests cbor2 cryptography python3 solve.py [threads] [duration_secs] Start 1-2 minutes BEFORE the hourly reset for best results. For lowest latency, run from a VPS near the target. \"\"\" import sys, os, json, hashlib, struct, time, secrets, threading from concurrent.futures import ThreadPoolEx",
+    "location": "Flag",
+    "format": "hacktheon2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Ochk0/hacktheon_phantom_revenge_ctf",
+    "url": "https://github.com/Ochk0/hacktheon_phantom_revenge_ctf/blob/5b4189de757c1df0746609571b6b19948561aee6/phantom_previous_writeup.md",
+    "author": "Ochk0",
+    "license": "not stated",
+    "path": "phantom_previous_writeup.md",
+    "commit": "5b4189de757c1df0746609571b6b19948561aee6",
+    "retrieved_at": "2026-11-26T17:05:06.201816+00:00",
+    "content_sha256": "4921fe541a69d6d3ab666e034a0ba74b1134f46d02348873a6a0afe101ab7ae3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "a3860fc0d9861c269c26571d8f5c0b6f9d871c3bd2990cbdf1fcdbf416c60bcb",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-1>, line 2)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Ochk0/hacktheon_phantom_revenge_ctf/blob/5b4189de757c1df0746609571b6b19948561aee6/phantom_previous_writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Ochk0/hacktheon_phantom_revenge_ctf/blob/5b4189de757c1df0746609571b6b19948561aee6/phantom_previous_writeup.md"
+  ],
+  "source_repository": "Ochk0/hacktheon_phantom_revenge_ctf",
+  "author": "Ochk0",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:05:06.201877+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "PhantomPass - Hacktheon 2026 CTF Writeup",
+      "general",
+      "Hacktheon Phantom Revenge CTF"
+    ],
+    "services": [
+      "http",
+      "https",
+      "postgresql"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "server-reset-lifecycle",
+      "phase": "analysis",
+      "title": "Server Reset Lifecycle",
+      "action": "Every hour on the hour, the containers restart. The entrypoint script runs: Then gunicorn starts, then Caddy, then the bot. The bot: 1. Launches Chromium with a virtual WebAuthn authenticator 2. Navigates to the app's index page 3. Fills in \"admin\" and clicks Register 4. Waits for the WebAuthn ceremony to complete 5. Captures the credential + session cookies 6. Starts processing the visitor queue Key observation: Between the app accepting requests and the bot completing registration, there is a",
+      "purpose": "",
+      "precondition": "Install: pip install requests cbor2 cryptography",
+      "command": "",
+      "code": "# entrypoint.sh (paraphrased)\nDELETE FROM creds WHERE uid IN (SELECT id FROM users WHERE name='admin');\nDELETE FROM posts WHERE uid IN (SELECT id FROM users WHERE name='admin');\nDELETE FROM users WHERE name='admin';",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability: Registration Race Condition",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-registration-race-condition",
+      "phase": "analysis",
+      "title": "Vulnerability: Registration Race Condition",
+      "action": "The /api/register/begin endpoint creates a user and sets the session before credentials are added: During the race window after reset: 1. admin doesn't exist yet (entrypoint deleted it) 2. Our request to /api/register/begin with username: \"admin\" creates the admin user 3. We complete registration with our own software WebAuthn credential 4. We now are admin with credentials we control The bot arrives later, finds admin already exists with creds, and fails (409).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "@app.route(\"/api/register/begin\", methods=[\"POST\"])\ndef reg_begin():\n    name = request.json.get(\"username\", \"\")\n    cur.execute(\"SELECT id FROM users WHERE name = %s\", (name,))\n    row = cur.fetchone()\n    if row:\n        cur.execute(\"SELECT 1 FROM creds WHERE uid = %s\", (row[0],))\n        if cur.fetchone():\n            return jsonify(error=\"exists\"), 409  # has creds already\n        uid = row[0]\n    else:\n        cur.execute(\"INSERT INTO users (name, vault_token) VALUES (%s, %s) RETURNING id\",\n                    (name, secrets.token_hex(32)))\n        uid = cur.fetchone()[0]\n        db.commit()\n    session[\"reg_uid\"] = uid\n    session[\"uid\"] = uid          # <-- logged in immediately!\n    opts = generate_registration_options(...)\n    ...",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running",
+      "phase": "analysis",
+      "title": "Running",
+      "action": "For best results, run from a VPS geographically near the target.",
+      "purpose": "",
+      "precondition": "",
+      "command": "pip install requests cbor2 cryptography\n\n# Start 1-2 minutes before the hour mark\npython3 solve.py https://TARGET.sslip.io 20 300",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "\"\"\" PhantomPass CTF Solver ====================== Race condition: register as \"admin\" during the server reset window, then complete the vault flow with a software WebAuthn authenticator. Usage: pip install requests cbor2 cryptography python3 solve.py [threads] [duration_secs] Start 1-2 minutes BEFORE the hourly reset for best results. For lowest latency, run from a VPS near the target. \"\"\" import sys, os, json, hashlib, struct, time, secrets, threading from concurrent.futures import ThreadPoolEx\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "server-reset-lifecycle",
+      "phase": "analysis",
+      "title": "Server Reset Lifecycle",
+      "action": "Every hour on the hour, the containers restart. The entrypoint script runs: Then gunicorn starts, then Caddy, then the bot. The bot: 1. Launches Chromium with a virtual WebAuthn authenticator 2. Navigates to the app's index page 3. Fills in \"admin\" and clicks Register 4. Waits for the WebAuthn ceremony to complete 5. Captures the credential + session cookies 6. Starts processing the visitor queue Key observation: Between the app accepting requests and the bot completing registration, there is a",
+      "purpose": "",
+      "precondition": "Install: pip install requests cbor2 cryptography",
+      "command": "",
+      "code": "# entrypoint.sh (paraphrased)\nDELETE FROM creds WHERE uid IN (SELECT id FROM users WHERE name='admin');\nDELETE FROM posts WHERE uid IN (SELECT id FROM users WHERE name='admin');\nDELETE FROM users WHERE name='admin';",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability: Registration Race Condition",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-registration-race-condition",
+      "phase": "analysis",
+      "title": "Vulnerability: Registration Race Condition",
+      "action": "The /api/register/begin endpoint creates a user and sets the session before credentials are added: During the race window after reset: 1. admin doesn't exist yet (entrypoint deleted it) 2. Our request to /api/register/begin with username: \"admin\" creates the admin user 3. We complete registration with our own software WebAuthn credential 4. We now are admin with credentials we control The bot arrives later, finds admin already exists with creds, and fails (409).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "@app.route(\"/api/register/begin\", methods=[\"POST\"])\ndef reg_begin():\n    name = request.json.get(\"username\", \"\")\n    cur.execute(\"SELECT id FROM users WHERE name = %s\", (name,))\n    row = cur.fetchone()\n    if row:\n        cur.execute(\"SELECT 1 FROM creds WHERE uid = %s\", (row[0],))\n        if cur.fetchone():\n            return jsonify(error=\"exists\"), 409  # has creds already\n        uid = row[0]\n    else:\n        cur.execute(\"INSERT INTO users (name, vault_token) VALUES (%s, %s) RETURNING id\",\n                    (name, secrets.token_hex(32)))\n        uid = cur.fetchone()[0]\n        db.commit()\n    session[\"reg_uid\"] = uid\n    session[\"uid\"] = uid          # <-- logged in immediately!\n    opts = generate_registration_options(...)\n    ...",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running",
+      "phase": "analysis",
+      "title": "Running",
+      "action": "For best results, run from a VPS geographically near the target.",
+      "purpose": "",
+      "precondition": "",
+      "command": "pip install requests cbor2 cryptography\n\n# Start 1-2 minutes before the hour mark\npython3 solve.py https://TARGET.sslip.io 20 300",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "\"\"\" PhantomPass CTF Solver ====================== Race condition: register as \"admin\" during the server reset window, then complete the vault flow with a software WebAuthn authenticator. Usage: pip install requests cbor2 cryptography python3 solve.py [threads] [duration_secs] Start 1-2 minutes BEFORE the hourly reset for best results. For lowest latency, run from a VPS near the target. \"\"\" import sys, os, json, hashlib, struct, time, secrets, threading from concurrent.futures import ThreadPoolEx\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:05:06.964909+00:00",
+  "updated_at": "2026-11-26T17:05:06.964928+00:00"
+}

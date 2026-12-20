@@ -1,0 +1,151 @@
+{
+  "id": "sunshinectf-sunshinectf-2025-public-35851454d0a5",
+  "technique_id": "TECH-AB79B209FCDCA709",
+  "name": "main.bpf",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "SunshineCTF 2025 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include \"vmlinux.h\" include  include  include  define COMMAND_LEN 32",
+  "concept": "include \"vmlinux.h\" include  include  include  define COMMAND_LEN 32",
+  "objective": "Use the documented main.bpf script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "main.bpf",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "SunshineCTF/SunshineCTF-2025-Public",
+    "url": "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/main.bpf.c",
+    "author": "SunshineCTF",
+    "license": "MIT",
+    "path": "RE/Warp/src/w-ebpf/main.bpf.c",
+    "commit": "2298771a7313a38d5bfbdca94f558b75b9eaf1ac",
+    "retrieved_at": "2026-11-27T10:12:29.011027+00:00",
+    "content_sha256": "a155f99cfc13cbe112846dd64b87bc9f2baa3032bb8e809e0fef303a84d84568",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "832ea8f38f3634210bab00c142c45f3d80ab3136b82cb52a5163459f1a053d7b",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/main.bpf.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/SunshineCTF/SunshineCTF-2025-Public/blob/2298771a7313a38d5bfbdca94f558b75b9eaf1ac/RE/Warp/src/w-ebpf/main.bpf.c"
+  ],
+  "source_repository": "SunshineCTF/SunshineCTF-2025-Public",
+  "author": "SunshineCTF",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:12:29.011077+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "main.bpf",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  include  define COMMAND_LEN 32",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "main-bpf",
+      "phase": "exploitation",
+      "title": "main.bpf",
+      "action": "Run the documented main.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n#include \n#include \n#include \n\n#define COMMAND_LEN 32\nstruct event {\n    char text[COMMAND_LEN];\n    __u8 is_flag;\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_RINGBUF);\n    __uint(max_entries, 4096); // power of two\n} rb SEC(\".maps\");\n\nstatic const int prefix_size = 4;\nstatic const char prefix[4] = { 'W', '4', 'r', 'p' };\n\nstatic const char check[] = {0x24,0x26,0x5f,0x2c,0x5f,0x3f,0x5f,0x50,0x58,0x21,0x00,0x50,0x11,0x41,0x15,0x50,0x54,0x20,0x55,0x56,0x50,0x58,0x3f,0x50,0x53,0x23,0x23,0x23,0x23,0x2e};\n\nstatic __always_inline void override_event(struct event *f) {\n    for (int i = 0; i text[i] = check[i] ^ 0x60;\n        // rot 47\n        if (f->text[i] >= 33 && f->text[i] text[i] = 33 + ((f->text[i] + 14) % 94u);\n        }\n    }\n    f->text[sizeof(check)] = 0;\n}\n\nSEC(\"xdp\")\nint xdp_prog(struct xdp_md *ctx)\n{\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    // Check minimum size for Ethernet header\n    if (data + sizeof(struct ethhdr) > data_end)\n        return XDP_PASS;\n\n    struct ethhdr *eth = data;\n    __u16 h_proto = bpf_ntohs(eth->h_proto);\n\n    // Only parse ipv4 packets\n    if (h_proto != 0x0800)\n        return XDP_PASS;\n\n    // Move pointer to IP header\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end)\n        return XDP_PASS;\n\n    u32 ip_header_len = ip->ihl * 4;\n    if (ip_header_len protocol == IPPROTO_UDP) {\n        struct udphdr *udp = (void *)ip + ip_header_len;\n        payload = (void *)(udp + 1);\n    } else if (ip->protocol == IPPROTO_TCP) {\n        struct tcphdr *tcp = (void *)ip + ip_header_len;\n        if ((void *)(tcp + 1) > data_end)\n            return XDP_PASS;\n\n        // extract TCP header length\n        __u32 tcp_hdr_len = tcp->doff * 4;\n        if (tcp_hdr_len  data_end)\n        return XDP_PASS;\n    \n    // check the prefix\n    if (__builtin_memcmp(payload, prefix, prefix_size) != 0)\n        return XDP_PASS;\n\n    void *event_data = payload + prefix_size;\n\n    struct event *e = bpf_ringbuf_reserve(&rb, sizeof(*e), 0);\n    if (!e)\n        return XDP_PASS;\n    \n#pragma clang loop unroll(full)\n    for (int i = 0; i = data_end)\n            break; // satisfy verifier with explicit bounds check\n        e->text[i] = ((char *)event_data)[i];\n    }\n    \n    struct event f;\n    override_event(&f);\n\n    // zero out event if it didn't match the flag\n    if (__builtin_memcmp(e->text, f.text, sizeof(check)) == 0) {\n        e->is_flag = 1;\n    } else {\n        e->is_flag = 0;\n    }\n    bpf_ringbuf_submit(e, 0);\n\n    return XDP_PASS;\n}\n\nchar LICENSE[] SEC(\"license\") = \"Proprietary\";",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  include  define COMMAND_LEN 32",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "main-bpf",
+      "phase": "exploitation",
+      "title": "main.bpf",
+      "action": "Run the documented main.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n#include \n#include \n#include \n\n#define COMMAND_LEN 32\nstruct event {\n    char text[COMMAND_LEN];\n    __u8 is_flag;\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_RINGBUF);\n    __uint(max_entries, 4096); // power of two\n} rb SEC(\".maps\");\n\nstatic const int prefix_size = 4;\nstatic const char prefix[4] = { 'W', '4', 'r', 'p' };\n\nstatic const char check[] = {0x24,0x26,0x5f,0x2c,0x5f,0x3f,0x5f,0x50,0x58,0x21,0x00,0x50,0x11,0x41,0x15,0x50,0x54,0x20,0x55,0x56,0x50,0x58,0x3f,0x50,0x53,0x23,0x23,0x23,0x23,0x2e};\n\nstatic __always_inline void override_event(struct event *f) {\n    for (int i = 0; i text[i] = check[i] ^ 0x60;\n        // rot 47\n        if (f->text[i] >= 33 && f->text[i] text[i] = 33 + ((f->text[i] + 14) % 94u);\n        }\n    }\n    f->text[sizeof(check)] = 0;\n}\n\nSEC(\"xdp\")\nint xdp_prog(struct xdp_md *ctx)\n{\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    // Check minimum size for Ethernet header\n    if (data + sizeof(struct ethhdr) > data_end)\n        return XDP_PASS;\n\n    struct ethhdr *eth = data;\n    __u16 h_proto = bpf_ntohs(eth->h_proto);\n\n    // Only parse ipv4 packets\n    if (h_proto != 0x0800)\n        return XDP_PASS;\n\n    // Move pointer to IP header\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end)\n        return XDP_PASS;\n\n    u32 ip_header_len = ip->ihl * 4;\n    if (ip_header_len protocol == IPPROTO_UDP) {\n        struct udphdr *udp = (void *)ip + ip_header_len;\n        payload = (void *)(udp + 1);\n    } else if (ip->protocol == IPPROTO_TCP) {\n        struct tcphdr *tcp = (void *)ip + ip_header_len;\n        if ((void *)(tcp + 1) > data_end)\n            return XDP_PASS;\n\n        // extract TCP header length\n        __u32 tcp_hdr_len = tcp->doff * 4;\n        if (tcp_hdr_len  data_end)\n        return XDP_PASS;\n    \n    // check the prefix\n    if (__builtin_memcmp(payload, prefix, prefix_size) != 0)\n        return XDP_PASS;\n\n    void *event_data = payload + prefix_size;\n\n    struct event *e = bpf_ringbuf_reserve(&rb, sizeof(*e), 0);\n    if (!e)\n        return XDP_PASS;\n    \n#pragma clang loop unroll(full)\n    for (int i = 0; i = data_end)\n            break; // satisfy verifier with explicit bounds check\n        e->text[i] = ((char *)event_data)[i];\n    }\n    \n    struct event f;\n    override_event(&f);\n\n    // zero out event if it didn't match the flag\n    if (__builtin_memcmp(e->text, f.text, sizeof(check)) == 0) {\n        e->is_flag = 1;\n    } else {\n        e->is_flag = 0;\n    }\n    bpf_ringbuf_submit(e, 0);\n\n    return XDP_PASS;\n}\n\nchar LICENSE[] SEC(\"license\") = \"Proprietary\";",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:12:29.851440+00:00",
+  "updated_at": "2026-11-27T10:12:29.851453+00:00"
+}

@@ -1,0 +1,314 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "copy-move forgery",
+    "image cloning detection",
+    "block duplication"
+  ],
+  "related_techniques": [
+    "ela-forensics",
+    "image-metadata"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Metadata/compression findings",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Matched block coordinates and offset map",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Duplicated blocks found",
+      "Offset map consistent",
+      "Forgery region identified"
+    ],
+    "artifacts": [
+      "match list",
+      "overlay image"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No exact matches",
+      "likely_cause": "Image was recompressed or resized",
+      "alternative": "Use DCT/quantized block features and a distance threshold",
+      "next_technique": "ela-forensics"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Exact-hash matching is fast; DCT matching is slower but handles recompression."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-copy-move-image-forgery",
+  "technique_id": "TECH-3662CD59D5E387F3",
+  "name": "Copy-move forgery detection — find duplicated image regions",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "image_forensics",
+  "platform": "JPEG/PNG image forensics",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "JPEG",
+    "PNG",
+    "DCT",
+    "image forensics"
+  ],
+  "description": "Copy-move forgery duplicates a region within the same image to hide or add content. Detect it by matching overlapping blocks (hash or DCT features), then cluster the matching offsets and visualize the duplicated regions.",
+  "concept": "Duplicated regions preserve local texture and noise but repeat at a translation offset; block matching reveals pairs with the same content at different coordinates.",
+  "objective": "Locate duplicated regions in an image and use the offset map as evidence.",
+  "prerequisites": [],
+  "indicators": [
+    "Image tampering or provenance challenge",
+    "Region that looks cloned or repeated",
+    "Metadata/C2PA hints of editing",
+    "No external source image available"
+  ],
+  "flag_method": {
+    "method": "Read the flag from the forged region or the recovered original content.",
+    "location": "Duplicated region or hidden area.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Copy-move preserves local statistics but repeats at a translation.",
+    "Exact hashes fail after recompression; DCT features are more robust.",
+    "A dominant offset vector is stronger evidence than a single match."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T12:12:46.829094+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "image forgery",
+      "cloned region",
+      "C2PA/metadata",
+      "manipulation detection"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "metadata",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Check metadata and compression history",
+      "action": "Read EXIF/XMP/C2PA and look for editor traces or multiple compressions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "exiftool -a -G1 {image}; identify -verbose {image} | head -40",
+      "commands": [
+        {
+          "shell": "exiftool -a -G1 {image}; identify -verbose {image} | head -40",
+          "description": "",
+          "expected": "Editor/software tags or inconsistent compression hints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Editor/software tags or inconsistent compression hints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run ELA (error level analysis) if metadata is stripped.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "blocks",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Match overlapping blocks",
+      "action": "Slide a block over the image, hash each block, and find identical/near-identical pairs at different offsets.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np, hashlib\nim = np.array(Image.open('{image}').convert('RGB'))\nB, step = 16, 4\nseen = {}\nfor y in range(0, im.shape[0]-B, step):\n    for x in range(0, im.shape[1]-B, step):\n        blk = im[y:y+B, x:x+B].tobytes()\n        h = hashlib.md5(blk).hexdigest()\n        seen.setdefault(h, []).append((x, y))\nfor h, pts in seen.items():\n    if len(pts) > 1 and max(abs(pts[0][0]-p[0])+abs(pts[0][1]-p[1]) for p in pts[1:]) > B:\n        print(h[:8], pts[:6])",
+      "language": "python",
+      "tool": "",
+      "expected": "Pairs of coordinates with the same block content at a translation offset.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use DCT/quantized features instead of exact hashes for recompressed images.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "visualize",
+      "order": 3,
+      "phase": "verification",
+      "title": "Visualize and cluster the offsets",
+      "action": "Draw the matching regions and group pairs by their translation vector.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"from PIL import Image, ImageDraw; im=Image.open('{image}').convert('RGB'); d=ImageDraw.Draw(im); [d.rectangle([x,y,x+15,y+15],outline='red') for x,y in {points}]; im.save('matches.png')\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"from PIL import Image, ImageDraw; im=Image.open('{image}').convert('RGB'); d=ImageDraw.Draw(im); [d.rectangle([x,y,x+15,y+15],outline='red') for x,y in {points}]; im.save('matches.png')\"",
+          "description": "",
+          "expected": "A visual overlay showing the cloned region and its source."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A visual overlay showing the cloned region and its source.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Plot the offset histogram; a dominant vector is the copy-move translation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "metadata",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Check metadata and compression history",
+      "action": "Read EXIF/XMP/C2PA and look for editor traces or multiple compressions.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "exiftool -a -G1 {image}; identify -verbose {image} | head -40",
+      "commands": [
+        {
+          "shell": "exiftool -a -G1 {image}; identify -verbose {image} | head -40",
+          "description": "",
+          "expected": "Editor/software tags or inconsistent compression hints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Editor/software tags or inconsistent compression hints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run ELA (error level analysis) if metadata is stripped.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "blocks",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Match overlapping blocks",
+      "action": "Slide a block over the image, hash each block, and find identical/near-identical pairs at different offsets.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np, hashlib\nim = np.array(Image.open('{image}').convert('RGB'))\nB, step = 16, 4\nseen = {}\nfor y in range(0, im.shape[0]-B, step):\n    for x in range(0, im.shape[1]-B, step):\n        blk = im[y:y+B, x:x+B].tobytes()\n        h = hashlib.md5(blk).hexdigest()\n        seen.setdefault(h, []).append((x, y))\nfor h, pts in seen.items():\n    if len(pts) > 1 and max(abs(pts[0][0]-p[0])+abs(pts[0][1]-p[1]) for p in pts[1:]) > B:\n        print(h[:8], pts[:6])",
+      "language": "python",
+      "tool": "",
+      "expected": "Pairs of coordinates with the same block content at a translation offset.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use DCT/quantized features instead of exact hashes for recompressed images.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "visualize",
+      "order": 3,
+      "phase": "verification",
+      "title": "Visualize and cluster the offsets",
+      "action": "Draw the matching regions and group pairs by their translation vector.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -c \"from PIL import Image, ImageDraw; im=Image.open('{image}').convert('RGB'); d=ImageDraw.Draw(im); [d.rectangle([x,y,x+15,y+15],outline='red') for x,y in {points}]; im.save('matches.png')\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"from PIL import Image, ImageDraw; im=Image.open('{image}').convert('RGB'); d=ImageDraw.Draw(im); [d.rectangle([x,y,x+15,y+15],outline='red') for x,y in {points}]; im.save('matches.png')\"",
+          "description": "",
+          "expected": "A visual overlay showing the cloned region and its source."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A visual overlay showing the cloned region and its source.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Plot the offset histogram; a dominant vector is the copy-move translation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "pillow",
+    "numpy",
+    "imagemagick",
+    "exiftool"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T12:12:46.829277+00:00",
+  "updated_at": "2026-12-02T12:12:46.829596+00:00"
+}

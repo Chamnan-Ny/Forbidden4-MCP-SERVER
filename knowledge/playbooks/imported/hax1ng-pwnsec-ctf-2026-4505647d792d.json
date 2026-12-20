@@ -1,0 +1,266 @@
+{
+  "id": "hax1ng-pwnsec-ctf-2026-4505647d792d",
+  "technique_id": "TECH-1BCC901F723E2EAA",
+  "name": "tap tap",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "prng",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Git"
+  ],
+  "description": "tap tap, who's there? @Tsumi We get chall.py, which generates a sequence of big numbers, chops the low bits off each, prints the high bits plus a ciphertext, and quits.",
+  "concept": "Reproduce the documented solution for tap tap and recover the flag.",
+  "objective": "Reproduce the documented solution for tap tap and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "The Vulnerability / Core Concept",
+    "Exploitation",
+    "Exploitation (command 2)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "pwnsec{...}"
+  },
+  "lessons_learned": [
+    "Chopping bits off a linear-recurrence output doesn't make it safe: every sample still satisfies the same recurrence, and 180 of them give a lattice tons of repeated structure.",
+    "Resultants + GCD recover an unknown modulus from polynomials that share a factor modulo it (p^25 shows up as a ~3200-bit GCD).",
+    "A prime \"near a power of two\" is a gift — you know where to look even before recovering it.",
+    "Once the generator state is recovered, strong final hashes (SHA-256/SHAKE-256) can't save it: the attacker reconstructs their exact input. And watch the exact serialization — decimal join with no separators."
+  ],
+  "source": {
+    "repository": "hax1ng/pwnsec-ctf-2026",
+    "url": "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/tap-tap/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/tap-tap/README.md",
+    "commit": "e318d219c0b701ff6bdc9200d79ac90f264a12c7",
+    "retrieved_at": "2026-11-25T15:07:39.075927+00:00",
+    "content_sha256": "cff226d90daf4db06c9e146c6b929569a4c22c7b9f3a379a87a9c953be0334bd",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "0c865578f9b391ea7d1e98067a1237fb30a082c2cb8d6c304d350f71f34ee303",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/tap-tap/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/tap-tap/README.md"
+  ],
+  "source_repository": "hax1ng/pwnsec-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:39.076006+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "tap tap",
+      "prng",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The whole generator fits in a few lines: Three things are secret: the prime p, the 25 coefficients C, and the full sequence A (low bits included). The hashing itself is not broken — SHA-256 and SHAKE-256 are doing their job. The weakness is that their input is a recoverable linear sequence. Each printed value is a 128-bit number with its bottom 48 bits sawn off: So we know 80 of the 128 bits of each output, for 180 consecutive outputs.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = 2**128 - randint(2**48, 2**50)       # prime just below 2^128\nwhile not isPrime(p):\n    p -= 1\n\nn = 25\nC = [randint(1, p) for _ in range(n)]    # 25 secret feedback coefficients\nA = [randint(1, p) for _ in range(n)]    # 25 secret initial state words\n\nfor _ in range(180):                      # extend the sequence 180 steps\n    A.append(sum(ci * ai for ci, ai in zip(C[::-1], A[::-1])) % p)\n\nY = [ai >> 48 for ai in A[::-1][:180]][::-1]   # leak only the top 80 bits\n\nseed = sha256(''.join(map(str, A)).encode()).digest()\nkey  = shake_256(seed).digest(len(flag))\nct   = strxor(key, flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A[i+25] = 2^48 * Y[i] + z[i],   0 <= z[i] < 2^48",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "This is a Fibonacci-style LFSR over GF(p) of order 25: If full outputs were printed, plain linear algebra would recover the coefficients. The twist is that only the high 80 bits leak and the recurrence is over an unknown prime. But \"many modular linear equations, each off by a small error\" is precisely what lattice reduction eats for breakfast. This is the truncated-LFSR / truncated-LCG family of attacks. A couple of structural gifts make it tractable: p lives just below 2^128. p = 2^128 - (a 48",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "A[t] = C[0]*A[t-25] + C[1]*A[t-24] + ... + C[24]*A[t-1]   (mod p)",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Full solver: solve_tap.py. It wraps the lattice engine from truncated-fibonacci-lfsr-solver with the challenge-specific parsing, sequence rebuild, and decryption. Step 1 — Find annihilating relations with a lattice. Take length-90 sliding windows of the leaked values. Because the real sequence has order 25, enough shifted windows can't be independent; there are integer combinations that cancel modulo the real p. The hidden low bits add a small error, which lattice reduction (flatter + a short BK",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "seed = sha256(\"\".join(map(str, A)).encode()).digest()\nkey  = shake_256(seed).digest(len(ct))\nflag = bytes(x ^ y for x, y in zip(ct, key))",
+      "language": "python",
+      "tool": "",
+      "expected": "p = 340282366920938463463374127620052448857\n...\nA[i] = C[0]^-1 * (A[i+25] - C[1]*A[i+1] - ... - C[24]*A[i+24])  (mod p)\n...\n[*] gcd(resultants) has 3200 bits\n[*] Modulus candidates: [340282366920938463463374127620052448857]\n[+] p = 340282366920938463463374127620052448857\n[+] flag = b''",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Full solver: solve_tap.py. It wraps the lattice engine from truncated-fibonacci-lfsr-solver with the challenge-specific parsing, sequence rebuild, and decryption. Step 1 — Find annihilating relations with a lattice. Take length-90 sliding windows of the leaked values. Because the real sequence has order 25, enough shifted windows can't be independent; there are integer combinations that cancel modulo the real p. The hidden low bits add a small error, which lattice reduction (flatter + a short BK",
+      "purpose": "",
+      "precondition": "",
+      "command": "git clone https://github.com/MrBanhMi/truncated-fibonacci-lfsr-solver.git\nPYTHONPATH=\"$PWD/truncated-fibonacci-lfsr-solver\" sage-run solve_tap.py chall.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "p = 340282366920938463463374127620052448857\n...\nA[i] = C[0]^-1 * (A[i+25] - C[1]*A[i+1] - ... - C[24]*A[i+24])  (mod p)\n...\n[*] gcd(resultants) has 3200 bits\n[*] Modulus candidates: [340282366920938463463374127620052448857]\n[+] p = 340282366920938463463374127620052448857\n[+] flag = b''",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The whole generator fits in a few lines: Three things are secret: the prime p, the 25 coefficients C, and the full sequence A (low bits included). The hashing itself is not broken — SHA-256 and SHAKE-256 are doing their job. The weakness is that their input is a recoverable linear sequence. Each printed value is a 128-bit number with its bottom 48 bits sawn off: So we know 80 of the 128 bits of each output, for 180 consecutive outputs.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = 2**128 - randint(2**48, 2**50)       # prime just below 2^128\nwhile not isPrime(p):\n    p -= 1\n\nn = 25\nC = [randint(1, p) for _ in range(n)]    # 25 secret feedback coefficients\nA = [randint(1, p) for _ in range(n)]    # 25 secret initial state words\n\nfor _ in range(180):                      # extend the sequence 180 steps\n    A.append(sum(ci * ai for ci, ai in zip(C[::-1], A[::-1])) % p)\n\nY = [ai >> 48 for ai in A[::-1][:180]][::-1]   # leak only the top 80 bits\n\nseed = sha256(''.join(map(str, A)).encode()).digest()\nkey  = shake_256(seed).digest(len(flag))\nct   = strxor(key, flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A[i+25] = 2^48 * Y[i] + z[i],   0 <= z[i] < 2^48",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "This is a Fibonacci-style LFSR over GF(p) of order 25: If full outputs were printed, plain linear algebra would recover the coefficients. The twist is that only the high 80 bits leak and the recurrence is over an unknown prime. But \"many modular linear equations, each off by a small error\" is precisely what lattice reduction eats for breakfast. This is the truncated-LFSR / truncated-LCG family of attacks. A couple of structural gifts make it tractable: p lives just below 2^128. p = 2^128 - (a 48",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "A[t] = C[0]*A[t-25] + C[1]*A[t-24] + ... + C[24]*A[t-1]   (mod p)",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Full solver: solve_tap.py. It wraps the lattice engine from truncated-fibonacci-lfsr-solver with the challenge-specific parsing, sequence rebuild, and decryption. Step 1 — Find annihilating relations with a lattice. Take length-90 sliding windows of the leaked values. Because the real sequence has order 25, enough shifted windows can't be independent; there are integer combinations that cancel modulo the real p. The hidden low bits add a small error, which lattice reduction (flatter + a short BK",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "seed = sha256(\"\".join(map(str, A)).encode()).digest()\nkey  = shake_256(seed).digest(len(ct))\nflag = bytes(x ^ y for x, y in zip(ct, key))",
+      "language": "python",
+      "tool": "",
+      "expected": "p = 340282366920938463463374127620052448857\n...\nA[i] = C[0]^-1 * (A[i+25] - C[1]*A[i+1] - ... - C[24]*A[i+24])  (mod p)\n...\n[*] gcd(resultants) has 3200 bits\n[*] Modulus candidates: [340282366920938463463374127620052448857]\n[+] p = 340282366920938463463374127620052448857\n[+] flag = b''",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Full solver: solve_tap.py. It wraps the lattice engine from truncated-fibonacci-lfsr-solver with the challenge-specific parsing, sequence rebuild, and decryption. Step 1 — Find annihilating relations with a lattice. Take length-90 sliding windows of the leaked values. Because the real sequence has order 25, enough shifted windows can't be independent; there are integer combinations that cancel modulo the real p. The hidden low bits add a small error, which lattice reduction (flatter + a short BK",
+      "purpose": "",
+      "precondition": "",
+      "command": "git clone https://github.com/MrBanhMi/truncated-fibonacci-lfsr-solver.git\nPYTHONPATH=\"$PWD/truncated-fibonacci-lfsr-solver\" sage-run solve_tap.py chall.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "p = 340282366920938463463374127620052448857\n...\nA[i] = C[0]^-1 * (A[i+25] - C[1]*A[i+1] - ... - C[24]*A[i+24])  (mod p)\n...\n[*] gcd(resultants) has 3200 bits\n[*] Modulus candidates: [340282366920938463463374127620052448857]\n[+] p = 340282366920938463463374127620052448857\n[+] flag = b''",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "git",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:39.147062+00:00",
+  "updated_at": "2026-11-25T16:19:43.632717+00:00"
+}

@@ -1,0 +1,55 @@
+---
+id: challenge-overthewire-bandit-walkthrough-14-21-651534
+name: OverTheWire – Bandit Walkthrough (14-21)
+description: > Source: https://www.hackingarticles.in/overthewire-bandit-walkthrough-14-21/ [CTF Challenges](https://www.hackingarticles.in/category/ctf-challenges/), [VulnHub](https://www.hackingarticles.in/category/ctf-challenges/vulnhub/) # OverTheWire – Bandit Walkthrough (14-21) [July 28, 2018](https://www.hackingarticles.in/overthewire-bandit-walkthrough-14-21/) by Today, we will continue to play the war-game called **Bandit**. [OverTheWire](http://overthewire.org) Organization hosts this war-game. To play this war-game, go to the Bandit website by clicking [here](http://overthewire.org/wargames/band
+category: web
+triggers: [overthewire bandit walkthrough 14-21, web, overthewire, bandit, walkthrough]
+tools: [curl]
+artifacts: []
+requires: [target]
+auto: false
+trusted: false
+priority: 30
+network: true
+validation: imported
+source_playbook: hackingarticles-2026-12-03-976b2d67745c
+source_type: challenge
+version: 1.0.0
+level: technique
+depends_on: [web-category-overview]
+references: [skill:web-category-overview]
+created_at: 2026-12-20
+updated_at: 2026-12-20
+evaluation_status: unverified
+---
+# OverTheWire – Bandit Walkthrough (14-21)
+
+> Converted from a challenge write-up. **Reference only:** this is
+> challenge-specific evidence, not a reusable technique. Keep
+> `auto: false` and `trusted: false` unless a generic technique is
+> extracted and separately tested.
+
+**Source:** `hackingarticles-2026-12-03-976b2d67745c.json` (`TECH-1F1DB12400CCB6BB`)
+**Source validation:** `imported`
+
+## When to use
+
+- OverTheWire – Bandit Walkthrough (14-21)
+- web
+
+## Steps
+
+### 1. Reproduce the walkthrough
+
+> Source: https://www.hackingarticles.in/overthewire-bandit-walkthrough-14-21/ [CTF Challenges](https://www.hackingarticles.in/category/ctf-challenges/), [VulnHub](https://www.hackingarticles.in/category/ctf-challenges/vulnhub/) # OverTheWire – Bandit Walkthrough (14-21) [July 28, 2018](https://www.hackingarticles.in/overthewire-bandit-walkthrough-14-21/) by Today, we will continue to play the war-game called **Bandit**. [OverTheWire](http://overthewire.org) Organization hosts this war-game. To play this war-game, go to the Bandit website by clicking [here](http://overthewire.org/wargames/bandit/). Get the solutions of other levels from below. [OverTheWire – Bandit Walkthrough (1-14)]
+
+**Expected:** Flag recovered.
+
+_No executable command or code block was present in the source._
+
+## Review checklist
+
+- Replace challenge-specific paths, hostnames, hashes, and constants.
+- Confirm the command works on a synthetic fixture.
+- Set `auto: true` and `trusted: true` only after a successful test.
+- Do not store live flags or credentials in this skill.

@@ -1,0 +1,358 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "ELF binary containing the checker loop and stored secret bytes",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "disassembly",
+      "description": "Exact per-index transform and comparison",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 3,
+    "max_minutes": 10,
+    "notes": "A few minutes with objdump once the check function is identified."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "possible_secret"
+  ],
+  "id": "reverse-affine-xor-byte-constraint-inversion",
+  "technique_id": "TECH-733F2BA6421BDA16",
+  "name": "Per-index XOR and modular-add byte checker inversion",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "constraint_inversion",
+  "platform": "Native ELF crackmes with a passphrase-check loop",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "ELF x86-64",
+    "C",
+    "Python"
+  ],
+  "description": "When a checker validates each input byte at position i by comparing an invertible transform T(input[i], i) against stored secret bytes, recover the input by inverting T bytewise modulo 256 instead of brute forcing. Typical transforms combine XOR with a cycling key and an index-dependent add or multiply.",
+  "concept": "Recover the exact input accepted by a per-index byte checker by algebraically inverting its transform.",
+  "objective": "Recover the exact input accepted by a per-index byte checker by algebraically inverting its transform.",
+  "prerequisites": [],
+  "indicators": [
+    "check() requires strlen(input) == N and compares per-character results to a .rodata array",
+    "A helper computes something like ((c ^ key[i % k]) + a*i) & 0xff before comparison",
+    "Symbols such as secret, key, check, and turn are present in a non-stripped ELF"
+  ],
+  "flag_method": {
+    "method": "Invert the per-byte transform and feed the resulting input to the checker.",
+    "location": "Candidate input is recovered from the checker constraint, not stored directly in the binary.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Invert byte operations in reverse order: undo additions before XOR when the forward path XORs first.",
+    "Mask intermediate arithmetic to 8 bits and use the real key length; trailing NUL padding is not part of the key.",
+    "Always confirm the recovered input against the original checker rather than relying only on the inverse calculation."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-19"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a non-stripped x86-64 ELF passphrase checker with a 42-byte constraint and a 6-byte cycling key; forward transform matched all secret bytes and the binary accepted the recovered input.",
+    "evidence": "Static disassembly of check()/helper, bytewise inverse script, forward check equality, and successful binary run.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-19T12:49:29.416455+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a non-stripped x86-64 ELF passphrase checker with a 42-byte constraint and a 6-byte cycling key; forward transform matched all secret bytes and the binary accepted the recovered input. Static disassembly of check()/helper, bytewise inverse script, forward check equality, and successful binary run.",
+  "when": {
+    "signals": [
+      "non-stripped ELF passphrase checker",
+      "position-dependent byte transform in check()",
+      "secret byte array in .rodata"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "map-check-functions",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Locate the check loop and transform helper",
+      "action": "Disassemble main and the checker symbol, then identify the stored secret array, key length, input length constraint, and the exact per-byte operation.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel --disassemble=check ./challenge",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel --disassemble=check ./challenge",
+          "description": "",
+          "expected": "A loop over input indices calling a small transform helper and comparing against a .rodata array."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A loop over input indices calling a small transform helper and comparing against a .rodata array.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Disassemble main and list functions with `nm -n` or `readelf -sW`; if stripped, locate .rodata references from the input loop.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-secret-and-key",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract exact byte ranges from .rodata",
+      "action": "Dump .rodata and slice the documented symbol sizes so trailing null bytes are not confused with key material.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objcopy --dump-section .rodata=/tmp/rodata.bin ./challenge && xxd /tmp/rodata.bin",
+      "commands": [
+        {
+          "shell": "objcopy --dump-section .rodata=/tmp/rodata.bin ./challenge && xxd /tmp/rodata.bin",
+          "description": "",
+          "expected": "Exact secret bytes and key bytes matching the symbol addresses and sizes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact secret bytes and key bytes matching the symbol addresses and sizes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use readelf -sW and objdump -s -j .rodata with the virtual address-to-file offset mapping.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-byte-transform",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Apply the inverse transform per index",
+      "action": "Algebraically reverse the byte operations in reverse order. For T(c,i) = ((c ^ key[i % k]) + a*i) & 0xff, compute c = ((secret[i] - a*i) & 0xff) ^ key[i % k].",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key = b'KEYPLACEHOLDER'\nsecret = bytes.fromhex('SECRET_HEX_PLACEHOLDER')\nout = bytes(((s - A_PLACEHOLDER*i) & 0xff) ^ key[i % len(key)] for i, s in enumerate(secret))\nprint(out.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate input whose length equals the checker's required length.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck operator order in the disassembly, especially whether XOR happens before or after the add, and mask each intermediate value to 8 bits.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-candidate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Verify against the original checker",
+      "action": "Pipe the recovered input into the unmodified binary and confirm the success branch.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'CANDIDATE_PLACEHOLDER' | ./challenge",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'CANDIDATE_PLACEHOLDER' | ./challenge",
+          "description": "",
+          "expected": "The binary's accepted/success message and successful exit status."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The binary's accepted/success message and successful exit status.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Re-derive the transform from assembly; test one index at a time if the candidate differs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "map-check-functions",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Locate the check loop and transform helper",
+      "action": "Disassemble main and the checker symbol, then identify the stored secret array, key length, input length constraint, and the exact per-byte operation.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel --disassemble=check ./challenge",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel --disassemble=check ./challenge",
+          "description": "",
+          "expected": "A loop over input indices calling a small transform helper and comparing against a .rodata array."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A loop over input indices calling a small transform helper and comparing against a .rodata array.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Disassemble main and list functions with `nm -n` or `readelf -sW`; if stripped, locate .rodata references from the input loop.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-secret-and-key",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract exact byte ranges from .rodata",
+      "action": "Dump .rodata and slice the documented symbol sizes so trailing null bytes are not confused with key material.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objcopy --dump-section .rodata=/tmp/rodata.bin ./challenge && xxd /tmp/rodata.bin",
+      "commands": [
+        {
+          "shell": "objcopy --dump-section .rodata=/tmp/rodata.bin ./challenge && xxd /tmp/rodata.bin",
+          "description": "",
+          "expected": "Exact secret bytes and key bytes matching the symbol addresses and sizes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact secret bytes and key bytes matching the symbol addresses and sizes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use readelf -sW and objdump -s -j .rodata with the virtual address-to-file offset mapping.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-byte-transform",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Apply the inverse transform per index",
+      "action": "Algebraically reverse the byte operations in reverse order. For T(c,i) = ((c ^ key[i % k]) + a*i) & 0xff, compute c = ((secret[i] - a*i) & 0xff) ^ key[i % k].",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "key = b'KEYPLACEHOLDER'\nsecret = bytes.fromhex('SECRET_HEX_PLACEHOLDER')\nout = bytes(((s - A_PLACEHOLDER*i) & 0xff) ^ key[i % len(key)] for i, s in enumerate(secret))\nprint(out.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate input whose length equals the checker's required length.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck operator order in the disassembly, especially whether XOR happens before or after the add, and mask each intermediate value to 8 bits.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-candidate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Verify against the original checker",
+      "action": "Pipe the recovered input into the unmodified binary and confirm the success branch.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'CANDIDATE_PLACEHOLDER' | ./challenge",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'CANDIDATE_PLACEHOLDER' | ./challenge",
+          "description": "",
+          "expected": "The binary's accepted/success message and successful exit status."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The binary's accepted/success message and successful exit status.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Re-derive the transform from assembly; test one index at a time if the candidate differs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "objdump",
+    "readelf",
+    "objcopy",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[3].code"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-19T12:49:29.417226+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T12:49:29.417267+00:00",
+  "updated_at": "2026-12-19T12:49:33.437062+00:00"
+}

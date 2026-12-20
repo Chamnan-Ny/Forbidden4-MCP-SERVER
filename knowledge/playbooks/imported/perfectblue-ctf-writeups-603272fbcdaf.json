@@ -1,0 +1,227 @@
+{
+  "id": "perfectblue-ctf-writeups-603272fbcdaf",
+  "technique_id": "TECH-A12EE48E963969B9",
+  "name": "Halfpike",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "2019",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The 4004 is a 4-bit processor. All registers are 4 bits (so one hex digit). The accumulator is the only register hooked up to the ALU and is also 4 bits. Therefore basically all arithmetic and logical operations are done 4 bits at a time with carry.",
+  "concept": "The 4004 is a 4-bit processor. All registers are 4 bits (so one hex digit). The accumulator is the only register hooked up to the ALU and is also 4 bits. Therefore basically all arithmetic and logical operations are done 4 bits at a time with carry.",
+  "objective": "Reproduce the documented solution for Halfpike and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Bizarre addressing modes and \"segmentation\" of ROM and RAM",
+    "ROM has 8-bit words, RAM has 4-bit words",
+    "ROM has 8-bit words, RAM has 4-bit words (command 2)",
+    "ROM has 8-bit words, RAM has 4-bit words (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "perfectblue/ctf-writeups",
+    "url": "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2019/csaw-ctf-2019-quals/halfpike-500/README.md",
+    "author": "perfectblue",
+    "license": "not stated",
+    "path": "2019/csaw-ctf-2019-quals/halfpike-500/README.md",
+    "commit": "db9b964bf35c210567ea508383e91a9c423adaee",
+    "retrieved_at": "2026-11-26T13:50:51.703246+00:00",
+    "content_sha256": "1bcfebfc2f490dc6be18f43af567242d6cd98e4f930f25fd0c6319e47db0a9d6",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "7213e628ec74f9161d3a57b6406175178e0abf86296a21a3d18c674d443cbe35",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2019/csaw-ctf-2019-quals/halfpike-500/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/perfectblue/ctf-writeups/blob/db9b964bf35c210567ea508383e91a9c423adaee/2019/csaw-ctf-2019-quals/halfpike-500/README.md"
+  ],
+  "source_repository": "perfectblue/ctf-writeups",
+  "author": "perfectblue",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:51.703294+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Halfpike",
+      "decompilation",
+      "2019"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "bizarre-addressing-modes-and-segmentation-of-rom-and-ram",
+      "phase": "analysis",
+      "title": "Bizarre addressing modes and \"segmentation\" of ROM and RAM",
+      "action": "Since the largest operands we have are the 8-bit immediates and register pairs, how can we address the 12-bit address space we have available to us? For ROM, this is accomplished using a weird form of segmentation. Essentially, the highest 4 bits of the address is always the same as the highest 4 bits of the current instruction. The lower 8 bits are specified via register pair or immediate. For example, this code will load 8 bits from the ROM at address 0x712 into p0: RAM is even weirder. Essent\n\nDocumented artifact:\nfim p0 0x03 ; load 8-bit immediate 3 to r0:r1\nld r1 ; load r1 (which is holding 3) to accumulator\ndcl ; select bank 3 (based on accumulator)\nfim p1 0x69 ; load 8-bit immediate 0x69 to p1\nsrc p1 ; select RAM address r2:r3\nrdm ; fetch word from RAM to accumulator\nxch r5 ; exchange accumulator to r5",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "00000000  2000               fim p0 0x0 ; load 8-bit immediate 0 to p0\n00000002  5730               jms 0x730 ; far jump to 0x730\n00000730  32                 fin p1 ; fetch 8 bits from ROM at [p0] to p1",
+      "next_step": "ROM has 8-bit words, RAM has 4-bit words",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n00: [high 4 bits of byte 0]\n01: [low 4 bits of byte 0]\n02: [high 4 bits of byte 1]\n03: [low 4 bits of byte 1]\n... and so on",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words-command-2",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words (command 2)",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n00000000  40a9               jun 0xa9\n000000a9  2000               fim p0 0x0  // 0x700 = \"welcome\"\n000000ab  5739               jms printString\n\n000000ad  d0                 ldm 0x0  // initialize VM 0\n000000ae  fd                 dcl\n000000af  2000               fim p0 0x0  // 400\n000000b1  5480               jms copy32BytesBanks0-3\n000000b3  2000               fim p0 0x0  // 600\n000000b5  561c               jms copy3Bytes\n000000b7  5640               jms read3Bytes\n\n000000b9  d1                 ldm 0x1 // initialize VM 1\n000000ba  fd                 dcl\n000000bb  2020               fim p0 0x20\n000000bd  5480               jms copy32BytesBanks0-3\n000000bf  2003               fim p0 0x3\n000000c1  561c               jms copy3Bytes\n000000c3  5640               jms read3Bytes\n\n... etc\n\n00000101  d7                 ldm 0x7 // initialize VM 7\n00000102  fd                 dcl\n00000103  2060               fim p0 0x60\n00000105  5580               jms 0x580\n00000107  201",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words-command-3",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words (command 3)",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n// Compare two nibbles and update control flags.\n// \n// if ([0xa0+r10] != [0xa0 + r11]) {\n//   if (r12 && ![9e])\n//     [9d] = r12;\n//   [9e] = 1;\n// }\nvm_op0_cmp\n\n// Rotate a nibble left r11 times.\n// [a0 + r10] = rol([a0 + r10], r11)\nvm_op1_rol\n\n// Copy 4 bits from the host to the guest.\n// [0xa0 + r10] = [r11]\nvm_op2_recv\n\n// Xor a nibble by an immediate.\n// [a0 + r10] ^= r11\nvm_op3_xor\n\n// Send 4 bits from the guest to the host.\n// [r10] = [a0 + r11]\nvm_op4_send\n\n// Set IP=0.\n// [9f] = 0\nvm_op5_loop\n\n// If [a0 + r10] != [a0 + r11], skip the next instruction.\n// If [a0 + r10] != [a0 + r11]: [9f]++\nvm_op6_skip\n\n// Add immediate to nibble.\n// [a0 + r10] += r11\nvm_op7_add",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "bizarre-addressing-modes-and-segmentation-of-rom-and-ram",
+      "phase": "analysis",
+      "title": "Bizarre addressing modes and \"segmentation\" of ROM and RAM",
+      "action": "Since the largest operands we have are the 8-bit immediates and register pairs, how can we address the 12-bit address space we have available to us? For ROM, this is accomplished using a weird form of segmentation. Essentially, the highest 4 bits of the address is always the same as the highest 4 bits of the current instruction. The lower 8 bits are specified via register pair or immediate. For example, this code will load 8 bits from the ROM at address 0x712 into p0: RAM is even weirder. Essent\n\nDocumented artifact:\nfim p0 0x03 ; load 8-bit immediate 3 to r0:r1\nld r1 ; load r1 (which is holding 3) to accumulator\ndcl ; select bank 3 (based on accumulator)\nfim p1 0x69 ; load 8-bit immediate 0x69 to p1\nsrc p1 ; select RAM address r2:r3\nrdm ; fetch word from RAM to accumulator\nxch r5 ; exchange accumulator to r5",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "00000000  2000               fim p0 0x0 ; load 8-bit immediate 0 to p0\n00000002  5730               jms 0x730 ; far jump to 0x730\n00000730  32                 fin p1 ; fetch 8 bits from ROM at [p0] to p1",
+      "next_step": "ROM has 8-bit words, RAM has 4-bit words",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n00: [high 4 bits of byte 0]\n01: [low 4 bits of byte 0]\n02: [high 4 bits of byte 1]\n03: [low 4 bits of byte 1]\n... and so on",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words-command-2",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words (command 2)",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n00000000  40a9               jun 0xa9\n000000a9  2000               fim p0 0x0  // 0x700 = \"welcome\"\n000000ab  5739               jms printString\n\n000000ad  d0                 ldm 0x0  // initialize VM 0\n000000ae  fd                 dcl\n000000af  2000               fim p0 0x0  // 400\n000000b1  5480               jms copy32BytesBanks0-3\n000000b3  2000               fim p0 0x0  // 600\n000000b5  561c               jms copy3Bytes\n000000b7  5640               jms read3Bytes\n\n000000b9  d1                 ldm 0x1 // initialize VM 1\n000000ba  fd                 dcl\n000000bb  2020               fim p0 0x20\n000000bd  5480               jms copy32BytesBanks0-3\n000000bf  2003               fim p0 0x3\n000000c1  561c               jms copy3Bytes\n000000c3  5640               jms read3Bytes\n\n... etc\n\n00000101  d7                 ldm 0x7 // initialize VM 7\n00000102  fd                 dcl\n00000103  2060               fim p0 0x60\n00000105  5580               jms 0x580\n00000107  201",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rom-has-8-bit-words-ram-has-4-bit-words-command-3",
+      "phase": "analysis",
+      "title": "ROM has 8-bit words, RAM has 4-bit words (command 3)",
+      "action": "The ROM is addressed in terms of bytes; the RAM is addressed in terms of 4-bit nibbles. This means that RAM is laid out like this: With the ISA headache out of the way let's dive into the program. They provided us a Binary Ninja architecture plugin which is great. There were a few bugs with Python 3 support which I fixed. The program starts off by printing a welcome message then loading memory from ROM into each of the 8 RAM banks: After initializing it jumps to a coroutine vm_step, which essent\n\nDocumented artifact:\n// Compare two nibbles and update control flags.\n// \n// if ([0xa0+r10] != [0xa0 + r11]) {\n//   if (r12 && ![9e])\n//     [9d] = r12;\n//   [9e] = 1;\n// }\nvm_op0_cmp\n\n// Rotate a nibble left r11 times.\n// [a0 + r10] = rol([a0 + r10], r11)\nvm_op1_rol\n\n// Copy 4 bits from the host to the guest.\n// [0xa0 + r10] = [r11]\nvm_op2_recv\n\n// Xor a nibble by an immediate.\n// [a0 + r10] ^= r11\nvm_op3_xor\n\n// Send 4 bits from the guest to the host.\n// [r10] = [a0 + r11]\nvm_op4_send\n\n// Set IP=0.\n// [9f] = 0\nvm_op5_loop\n\n// If [a0 + r10] != [a0 + r11], skip the next instruction.\n// If [a0 + r10] != [a0 + r11]: [9f]++\nvm_op6_skip\n\n// Add immediate to nibble.\n// [a0 + r10] += r11\nvm_op7_add",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:52.056650+00:00",
+  "updated_at": "2026-11-26T14:19:47.291761+00:00"
+}

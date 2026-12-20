@@ -1,0 +1,330 @@
+{
+  "id": "cloudtronusa-codegate2026-writeups-9908050ed57e",
+  "technique_id": "TECH-0D5ACDC685E4FB03",
+  "name": "crypto/ghost",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The service prints a random 64-bit IV, allows up to 128 calls to a query oracle, and then asks for two different 256-bit message blocks. If those two blocks collide under the service’s compression function, the flag is printed. The attachment is where the structure of the challenge is revealed. In challenge/src/server.py, the submit path parses two 64-hex-character inputs, converts them into eight 32-bit words each, and computes: The flag is returned only if w1 != w2 and h1 == h2. Then challenge/src/utils.py shows the compression function and the block cipher behind it: and: The block cipher is a 32-round Feistel network. The 256-bit message block is used as the block-cipher key, split into eight 32-bit words. The key schedule is: That immediately turns the problem into a block-cipher collision problem. Because: for a fixed iv, a compression collision is equivalent to: So the real job is",
+  "concept": "The service prints a random 64-bit IV, allows up to 128 calls to a query oracle, and then asks for two different 256-bit message blocks. If those two blocks collide under the service’s compression function, the flag is printed. The attachment is where the structure of the challenge is revealed. In challenge/src/server.py, the submit path parses two 64-hex-character inputs, converts them into eight 32-bit words each, and computes: The flag is returned only if w1 != w2 and h1 == h2. Then challenge/src/utils.py shows the compression function and the block cipher behind it: and: The block cipher is a 32-round Feistel network. The 256-bit message block is used as the block-cipher key, split into eight 32-bit words. The key schedule is: That immediately turns the problem into a block-cipher collision problem. Because: for a fixed iv, a compression collision is equivalent to: So the real job is",
+  "objective": "Reproduce the documented solution for crypto/ghost and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. Use the oracle to recover every hidden S-box entry",
+    "2. Turn the first three rounds into a local collision",
+    "3. Search for a real 3-round state collision",
+    "4. Force the first 8 rounds to return to the IV"
+  ],
+  "flag_method": {
+    "method": "The write-up states: the flag is printed",
+    "location": "solution text",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CloudTronUSA/codegate2026-writeups",
+    "url": "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/crypto/ghost.md",
+    "author": "CloudTronUSA",
+    "license": "not stated",
+    "path": "crypto/ghost.md",
+    "commit": "03a808133c21b217d4b56d02616ff70ae5d966ab",
+    "retrieved_at": "2026-11-26T17:26:19.012580+00:00",
+    "content_sha256": "29ebad2b584244c938c2f5fed0600697f9f64766eca52c2464cd329b9cf25b16",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9b0332a6dc9138111be099c76c4c4f73b8cfcb4b50f2f8cabe6ab91a2fa0488c",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 6,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated string literal (detected at line 22) (<step-6>, line 22)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/crypto/ghost.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/crypto/ghost.md"
+  ],
+  "source_repository": "CloudTronUSA/codegate2026-writeups",
+  "author": "CloudTronUSA",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:26:19.012650+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "crypto/ghost",
+      "aes",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-use-the-oracle-to-recover-every-hidden-s-box-entry",
+      "phase": "exploitation",
+      "title": "1. Use the oracle to recover every hidden S-box entry",
+      "action": "From utils.py, the round core is: The sbox_layer() function applies eight 4-bit S-boxes independently, one nibble at a time: So if we can choose an input word whose eight nibbles are all the same, one oracle call tells us what all eight S-box rows output for that nibble. That is exactly what the oracle lets us do. Send: for each nibble value i from 0 through f. Then: and every one of the eight S-box rows is evaluated on input nibble i. The server returns: If we rotate that value right by 11 bits",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def sbox_layer(x, sboxes):\n    y = 0\n    for i in range(8):\n        nib = (x >> (4 * i)) & 0xF\n        y |= (sboxes[i][nib] & 0xF) << (4 * i)\n    return y & MASK32",
+      "language": "python",
+      "tool": "",
+      "expected": "round_core(right, subkey) = rotl32(sbox_layer((right + subkey) mod 2^32), 11)\n...\nright  = 0\nsubkey = 0xiiiiiiii\n...\nright + subkey = 0xiiiiiiii\n...\ncore = rotl32(sbox_layer(0xiiiiiiii), 11)\n...\nsboxes[0][i], sboxes[1][i], ..., sboxes[7][i]",
+      "next_step": "2. Turn the first three rounds into a local collision",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-turn-the-first-three-rounds-into-a-local-collision",
+      "phase": "analysis",
+      "title": "2. Turn the first three rounds into a local collision",
+      "action": "Now that the S-boxes are known, the next goal is to make two related keys collapse back to the same state after three rounds. The reason to target three rounds first is the key schedule. The first 24 rounds are three copies of k1..k8, and the last 8 rounds are k8..k1. If we can make the first three rounds collide, and later force the first 8 rounds to return to the IV, then the structure repeats and the same local collision can be used again near the end of the cipher. The bit we want to activat",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "delta1 = delta3 = 0x80000000\n...\n((1 << b) - 1) << i\n...\ndelta1 = 0x80000000\ndelta2 = 1 << (7 + i)\ndelta3 = 0x80000000\n...\nk1' = k1 ^ delta1\nk2' = k2 ^ delta2\nk3' = k3 ^ delta3",
+      "next_step": "3. Search for a real 3-round state collision",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-search-for-a-real-3-round-state-collision",
+      "phase": "analysis",
+      "title": "3. Search for a real 3-round state collision",
+      "action": "We now encrypt the session IV locally for exactly 3 rounds under two related 3-word prefixes: using the recovered S-boxes. For random k1, k2, k3, the differential only holds with some probability. There is no need to reason about that symbolically once we can execute the cipher. We simply test it directly: 1. run 3 rounds under K, 2. run 3 rounds under K', 3. keep the candidate only if the round-3 states are exactly equal. This gives us a genuine 3-round local collision for the live session.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "K  = (k1,  k2,  k3)\nK' = (k1', k2', k3')",
+      "next_step": "4. Force the first 8 rounds to return to the IV",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-force-the-first-8-rounds-to-return-to-the-iv",
+      "phase": "exploitation",
+      "title": "4. Force the first 8 rounds to return to the IV",
+      "action": "Once both encryptions have the same state after round 3, they will stay synchronized as long as we use the same later subkeys in both messages. That means we can now choose the remaining words identically and only worry about steering a single shared state. The target is: If we can make that happen, then because rounds 9 through 16 and rounds 17 through 24 reuse the same k1..k8 schedule, the state after round 24 will also be the IV. That is exactly the point where the reversed final key schedule",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "state after round 8 = IV\n...\n(L5, R5)\n...\nround_core(right, subkey) = target\n...\nm1 = [k1,  k2,  k3,  k4, k5, k6, k7, k8]\nm2 = [k1', k2', k3', k4, k5, k6, k7, k8]\n...\nstate after round 8 = IV",
+      "next_step": "5. Reuse the same local collision at the end of the cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-reuse-the-same-local-collision-at-the-end-of-the-cipher",
+      "phase": "analysis",
+      "title": "5. Reuse the same local collision at the end of the cipher",
+      "action": "The full schedule is: Because the first 8 rounds return to the IV, the next two identical 8-round blocks do the same thing again. So after round 24 the internal state is back at the IV. Rounds 25 through 29 use: and those are identical in both messages. So the two encryptions are still synchronized when round 30 begins. Then rounds 30 through 32 use: and the related key uses: That recreates the same 3-round local-collision pattern we used at the start, but now at the end of the full 32-round cip",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "k1..k8, k1..k8, k1..k8, k8..k1\n...\nk8, k7, k6, k5, k4\n...\nk3, k2, k1\n...\nk3', k2', k1'\n...\nencrypt(iv, m1) == encrypt(iv, m2)\n...\nE_m1(iv) ^ iv = E_m2(iv) ^ iv",
+      "next_step": "Final Solve",
+      "fallback": "If the equality fails, it keeps searching.",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run it with:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nimport random\nimport re\nimport socket\nimport subprocess\nimport sys\n\nHOST = \"{target_ip}\"\nPORT = 13479\nMASK32 = 0xFFFFFFFF\n\ndef rotl32(x, r):\n    x &= MASK32\n    return ((x > (32 - r))\n\ndef rotr32(x, r):\n    x &= MASK32\n    return ((x >> r) | ((x > 32) & MASK32, block & MASK32\n\ndef join_block(left, right):\n    return ((left & MASK32)  \").decode(\"latin1\")\n    iv = int(re.search(r\"IV = ([0-9a-f]{16})\", menu).group(1), 16)\n    return sock, iv\n\ndef query_core(sock, right, subkey):\n    sock.sendall(b\"1\\n\")\n    recv_until(sock, b\"right > \")\n    sock.sendall(f\"{right:x}\\n\".encode())\n    recv_until(sock, b\"subkey > \")\n    sock.sendall(f\"{subkey:x}\\n\".encode())\n    out = recv_until(sock, b\"> \").decode(\"latin1\")\n    return int(re.search(r\"core = ([0-9a-f]{8})\", out).group(1), 16)\n\ndef recover_sboxes_in_session(sock):\n    outs = []\n    for i in range(16):\n        x = int(f\"{i:x}\" * 8, 16)\n        outs.append(query_core(sock, 0, x))\n    sboxes = [[0] * 16 for _ in range(8)]\n    for i, y in enumerate(outs):\n        z = rotr32(y, 11)\n        for j in range(8):\n            sboxes[j][i] = (z >> (4 * j)) & 0xF\n    return sboxes\n\ndef build_helpers(sboxes):\n    inv = []\n    images = []\n    compat = []\n    for row in sboxes:\n        row_inv = {y: [] for y in range(16)}\n        for x, y in enumerate(row):\n            row_inv[y].append(x)\n        inv.append(row_inv)\n        img = sorted({y for y in row})\n        images.append(set(img))\n        row_compat = {}\n        for d in range(16):\n            pair = None\n            for a in img:\n                b = a ^ d\n                if b in images[-1]:\n                    pair = (a, b)\n                    break\n            row_compat[d] = pair\n        compat.append(row_compat)\n    return inv, images, compat\n\ndef sbox_layer(x, sboxes):\n    y = 0\n    for i in range(8):\n        nib = (x >> (4 * i)) & 0xF\n        y |= (sboxes[i][nib] & 0xF) > (4 * i)) & 0xF) not in images[i]:\n            return False\n    return True\n\ndef random_input_for_output(target, right, inv):\n    z = rotr32(target, 11)\n    x = 0\n    for i in range(8):\n        nib = (z >> (4 * i)) & 0xF\n        choices = inv[i][nib]\n        if not choices:\n            return None\n        x |= random.choice(choices) > (4 * i)) & 0xF]\n        if pair is None:\n            return None\n        a, _ = pair\n        z |= a  best:\n                best = cand\n    if best is None:\n        raise RuntimeError(\"no usable differential in S7\")\n    _, i, b, dy, count = best\n    return {\n        \"delta1\": 0x80000000,\n        \"delta2\": 1 << (7 + i),\n        \"delta3\": 0x800",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run it with:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 ./solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-use-the-oracle-to-recover-every-hidden-s-box-entry",
+      "phase": "exploitation",
+      "title": "1. Use the oracle to recover every hidden S-box entry",
+      "action": "From utils.py, the round core is: The sbox_layer() function applies eight 4-bit S-boxes independently, one nibble at a time: So if we can choose an input word whose eight nibbles are all the same, one oracle call tells us what all eight S-box rows output for that nibble. That is exactly what the oracle lets us do. Send: for each nibble value i from 0 through f. Then: and every one of the eight S-box rows is evaluated on input nibble i. The server returns: If we rotate that value right by 11 bits",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def sbox_layer(x, sboxes):\n    y = 0\n    for i in range(8):\n        nib = (x >> (4 * i)) & 0xF\n        y |= (sboxes[i][nib] & 0xF) << (4 * i)\n    return y & MASK32",
+      "language": "python",
+      "tool": "",
+      "expected": "round_core(right, subkey) = rotl32(sbox_layer((right + subkey) mod 2^32), 11)\n...\nright  = 0\nsubkey = 0xiiiiiiii\n...\nright + subkey = 0xiiiiiiii\n...\ncore = rotl32(sbox_layer(0xiiiiiiii), 11)\n...\nsboxes[0][i], sboxes[1][i], ..., sboxes[7][i]",
+      "next_step": "2. Turn the first three rounds into a local collision",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-turn-the-first-three-rounds-into-a-local-collision",
+      "phase": "analysis",
+      "title": "2. Turn the first three rounds into a local collision",
+      "action": "Now that the S-boxes are known, the next goal is to make two related keys collapse back to the same state after three rounds. The reason to target three rounds first is the key schedule. The first 24 rounds are three copies of k1..k8, and the last 8 rounds are k8..k1. If we can make the first three rounds collide, and later force the first 8 rounds to return to the IV, then the structure repeats and the same local collision can be used again near the end of the cipher. The bit we want to activat",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "delta1 = delta3 = 0x80000000\n...\n((1 << b) - 1) << i\n...\ndelta1 = 0x80000000\ndelta2 = 1 << (7 + i)\ndelta3 = 0x80000000\n...\nk1' = k1 ^ delta1\nk2' = k2 ^ delta2\nk3' = k3 ^ delta3",
+      "next_step": "3. Search for a real 3-round state collision",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-search-for-a-real-3-round-state-collision",
+      "phase": "analysis",
+      "title": "3. Search for a real 3-round state collision",
+      "action": "We now encrypt the session IV locally for exactly 3 rounds under two related 3-word prefixes: using the recovered S-boxes. For random k1, k2, k3, the differential only holds with some probability. There is no need to reason about that symbolically once we can execute the cipher. We simply test it directly: 1. run 3 rounds under K, 2. run 3 rounds under K', 3. keep the candidate only if the round-3 states are exactly equal. This gives us a genuine 3-round local collision for the live session.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "K  = (k1,  k2,  k3)\nK' = (k1', k2', k3')",
+      "next_step": "4. Force the first 8 rounds to return to the IV",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-force-the-first-8-rounds-to-return-to-the-iv",
+      "phase": "exploitation",
+      "title": "4. Force the first 8 rounds to return to the IV",
+      "action": "Once both encryptions have the same state after round 3, they will stay synchronized as long as we use the same later subkeys in both messages. That means we can now choose the remaining words identically and only worry about steering a single shared state. The target is: If we can make that happen, then because rounds 9 through 16 and rounds 17 through 24 reuse the same k1..k8 schedule, the state after round 24 will also be the IV. That is exactly the point where the reversed final key schedule",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "state after round 8 = IV\n...\n(L5, R5)\n...\nround_core(right, subkey) = target\n...\nm1 = [k1,  k2,  k3,  k4, k5, k6, k7, k8]\nm2 = [k1', k2', k3', k4, k5, k6, k7, k8]\n...\nstate after round 8 = IV",
+      "next_step": "5. Reuse the same local collision at the end of the cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-reuse-the-same-local-collision-at-the-end-of-the-cipher",
+      "phase": "analysis",
+      "title": "5. Reuse the same local collision at the end of the cipher",
+      "action": "The full schedule is: Because the first 8 rounds return to the IV, the next two identical 8-round blocks do the same thing again. So after round 24 the internal state is back at the IV. Rounds 25 through 29 use: and those are identical in both messages. So the two encryptions are still synchronized when round 30 begins. Then rounds 30 through 32 use: and the related key uses: That recreates the same 3-round local-collision pattern we used at the start, but now at the end of the full 32-round cip",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "k1..k8, k1..k8, k1..k8, k8..k1\n...\nk8, k7, k6, k5, k4\n...\nk3, k2, k1\n...\nk3', k2', k1'\n...\nencrypt(iv, m1) == encrypt(iv, m2)\n...\nE_m1(iv) ^ iv = E_m2(iv) ^ iv",
+      "next_step": "Final Solve",
+      "fallback": "If the equality fails, it keeps searching.",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run it with:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nimport random\nimport re\nimport socket\nimport subprocess\nimport sys\n\nHOST = \"{target_ip}\"\nPORT = 13479\nMASK32 = 0xFFFFFFFF\n\ndef rotl32(x, r):\n    x &= MASK32\n    return ((x > (32 - r))\n\ndef rotr32(x, r):\n    x &= MASK32\n    return ((x >> r) | ((x > 32) & MASK32, block & MASK32\n\ndef join_block(left, right):\n    return ((left & MASK32)  \").decode(\"latin1\")\n    iv = int(re.search(r\"IV = ([0-9a-f]{16})\", menu).group(1), 16)\n    return sock, iv\n\ndef query_core(sock, right, subkey):\n    sock.sendall(b\"1\\n\")\n    recv_until(sock, b\"right > \")\n    sock.sendall(f\"{right:x}\\n\".encode())\n    recv_until(sock, b\"subkey > \")\n    sock.sendall(f\"{subkey:x}\\n\".encode())\n    out = recv_until(sock, b\"> \").decode(\"latin1\")\n    return int(re.search(r\"core = ([0-9a-f]{8})\", out).group(1), 16)\n\ndef recover_sboxes_in_session(sock):\n    outs = []\n    for i in range(16):\n        x = int(f\"{i:x}\" * 8, 16)\n        outs.append(query_core(sock, 0, x))\n    sboxes = [[0] * 16 for _ in range(8)]\n    for i, y in enumerate(outs):\n        z = rotr32(y, 11)\n        for j in range(8):\n            sboxes[j][i] = (z >> (4 * j)) & 0xF\n    return sboxes\n\ndef build_helpers(sboxes):\n    inv = []\n    images = []\n    compat = []\n    for row in sboxes:\n        row_inv = {y: [] for y in range(16)}\n        for x, y in enumerate(row):\n            row_inv[y].append(x)\n        inv.append(row_inv)\n        img = sorted({y for y in row})\n        images.append(set(img))\n        row_compat = {}\n        for d in range(16):\n            pair = None\n            for a in img:\n                b = a ^ d\n                if b in images[-1]:\n                    pair = (a, b)\n                    break\n            row_compat[d] = pair\n        compat.append(row_compat)\n    return inv, images, compat\n\ndef sbox_layer(x, sboxes):\n    y = 0\n    for i in range(8):\n        nib = (x >> (4 * i)) & 0xF\n        y |= (sboxes[i][nib] & 0xF) > (4 * i)) & 0xF) not in images[i]:\n            return False\n    return True\n\ndef random_input_for_output(target, right, inv):\n    z = rotr32(target, 11)\n    x = 0\n    for i in range(8):\n        nib = (z >> (4 * i)) & 0xF\n        choices = inv[i][nib]\n        if not choices:\n            return None\n        x |= random.choice(choices) > (4 * i)) & 0xF]\n        if pair is None:\n            return None\n        a, _ = pair\n        z |= a  best:\n                best = cand\n    if best is None:\n        raise RuntimeError(\"no usable differential in S7\")\n    _, i, b, dy, count = best\n    return {\n        \"delta1\": 0x80000000,\n        \"delta2\": 1 << (7 + i),\n        \"delta3\": 0x800",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run it with:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 ./solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:26:19.854644+00:00",
+  "updated_at": "2026-11-26T17:26:19.854658+00:00"
+}

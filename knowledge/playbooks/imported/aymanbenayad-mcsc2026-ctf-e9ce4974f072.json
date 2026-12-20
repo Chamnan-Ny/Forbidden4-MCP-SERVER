@@ -1,0 +1,154 @@
+{
+  "id": "aymanbenayad-mcsc2026-ctf-e9ce4974f072",
+  "technique_id": "TECH-514BEFB363FC9B1B",
+  "name": "chall.bpf",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "MCSC 2026 CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include \"vmlinux.h\" include  include  define TARGET_SYSCALL 146 define NUM_INPUTS 52",
+  "concept": "include \"vmlinux.h\" include  include  define TARGET_SYSCALL 146 define NUM_INPUTS 52",
+  "objective": "Use the documented chall.bpf script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "chall.bpf",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "aymanbenayad/MCSC2026-CTF",
+    "url": "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/rev/calls/chall.bpf.c",
+    "author": "aymanbenayad",
+    "license": "not stated",
+    "path": "rev/calls/chall.bpf.c",
+    "commit": "5aa8c46c6475c32779b0983423874246b7aa6ff8",
+    "retrieved_at": "2026-11-27T10:14:13.933657+00:00",
+    "content_sha256": "5d49963a55b4131cc6b482ec8d81742baaa2a38714460e53211d7f7a473f397a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "0b962afe5ba9876e1a7c8105714461395e297ccf69d091ddc6be6aa75d97315d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/rev/calls/chall.bpf.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/rev/calls/chall.bpf.c"
+  ],
+  "source_repository": "aymanbenayad/MCSC2026-CTF",
+  "author": "aymanbenayad",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:14:13.933699+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "chall.bpf",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  define TARGET_SYSCALL 146 define NUM_INPUTS 52",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "chall-bpf",
+      "phase": "exploitation",
+      "title": "chall.bpf",
+      "action": "Run the documented chall.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n#include \n#include \n\n//bpftool btf dump file /sys/kernel/btf/vmlinux format c > vmlinux.h\n//clang -g -O2 -target bpf -c chall.bpf.c -o chall.bpf.o\n//bpftool gen skeleton chall.bpf.o > chall.skel.h\n\n#define TARGET_SYSCALL 146\n#define NUM_INPUTS 52\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u32);\n} filter_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u32);\n} idx_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u16);\n} fixed_key_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, NUM_INPUTS);\n    __type(key, u32);\n    __type(value, u8);\n} comm_channel SEC(\".maps\");\n\nSEC(\"raw_tracepoint/sys_enter\")\nint handle_syscall(struct bpf_raw_tracepoint_args *ctx)\n{\n    u64 pid_tgid = bpf_get_current_pid_tgid();\n    u32 pid = pid_tgid >> 32;\n    u32 zero = 0;\n\n    u32 *target_pid = bpf_map_lookup_elem(&filter_map, &zero);\n    if (!target_pid || *target_pid != pid) {\n        return 0;\n    }\n\n    if (ctx->args[1] != TARGET_SYSCALL) {\n        return 0;\n    }\n\n    u32 *idx = bpf_map_lookup_elem(&idx_map, &zero);\n    if (!idx) return 0;\n    \n    u32 i = *idx;\n    if (i >= NUM_INPUTS) return 0;\n\n    u16 *fixed_key_ptr = bpf_map_lookup_elem(&fixed_key_map, &zero);\n    if (!fixed_key_ptr) return 0;\n    u16 fixed_key = *fixed_key_ptr;\n\n    struct pt_regs *regs = (struct pt_regs *)ctx->args[0];\n    u64 arg_rdi = 0;\n    \n    bpf_probe_read_kernel(&arg_rdi, sizeof(arg_rdi), &regs->di);\n\n    u32 rand_key_32 = bpf_get_prandom_u32();\n    u8 r1 = (u8)(rand_key_32 & 0xFF);\n    u8 r2 = (u8)((rand_key_32 >> 8) & 0xFF);\n    \n    u8 f1 = (u8)(fixed_key & 0xFF);\n    u8 f2 = (u8)((fixed_key >> 8) & 0xFF);\n\n    u8 val_in = (u8)arg_rdi;\n    \n    u8 processed_val = (((val_in + r1) ^ f1) + (r2 * (i + 1))) ^ f2;\n\n    bpf_map_update_elem(&comm_channel, &i, &processed_val, BPF_ANY);\n\n    i++;\n    bpf_map_update_elem(&idx_map, &zero, &i, BPF_ANY);\n\n    return 0;\n}\n\nchar LICENSE[] SEC(\"license\") = \"GPL\";",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include \"vmlinux.h\" include  include  define TARGET_SYSCALL 146 define NUM_INPUTS 52",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "chall-bpf",
+      "phase": "exploitation",
+      "title": "chall.bpf",
+      "action": "Run the documented chall.bpf script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"vmlinux.h\"\n#include \n#include \n\n//bpftool btf dump file /sys/kernel/btf/vmlinux format c > vmlinux.h\n//clang -g -O2 -target bpf -c chall.bpf.c -o chall.bpf.o\n//bpftool gen skeleton chall.bpf.o > chall.skel.h\n\n#define TARGET_SYSCALL 146\n#define NUM_INPUTS 52\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u32);\n} filter_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u32);\n} idx_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, u32);\n    __type(value, u16);\n} fixed_key_map SEC(\".maps\");\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, NUM_INPUTS);\n    __type(key, u32);\n    __type(value, u8);\n} comm_channel SEC(\".maps\");\n\nSEC(\"raw_tracepoint/sys_enter\")\nint handle_syscall(struct bpf_raw_tracepoint_args *ctx)\n{\n    u64 pid_tgid = bpf_get_current_pid_tgid();\n    u32 pid = pid_tgid >> 32;\n    u32 zero = 0;\n\n    u32 *target_pid = bpf_map_lookup_elem(&filter_map, &zero);\n    if (!target_pid || *target_pid != pid) {\n        return 0;\n    }\n\n    if (ctx->args[1] != TARGET_SYSCALL) {\n        return 0;\n    }\n\n    u32 *idx = bpf_map_lookup_elem(&idx_map, &zero);\n    if (!idx) return 0;\n    \n    u32 i = *idx;\n    if (i >= NUM_INPUTS) return 0;\n\n    u16 *fixed_key_ptr = bpf_map_lookup_elem(&fixed_key_map, &zero);\n    if (!fixed_key_ptr) return 0;\n    u16 fixed_key = *fixed_key_ptr;\n\n    struct pt_regs *regs = (struct pt_regs *)ctx->args[0];\n    u64 arg_rdi = 0;\n    \n    bpf_probe_read_kernel(&arg_rdi, sizeof(arg_rdi), &regs->di);\n\n    u32 rand_key_32 = bpf_get_prandom_u32();\n    u8 r1 = (u8)(rand_key_32 & 0xFF);\n    u8 r2 = (u8)((rand_key_32 >> 8) & 0xFF);\n    \n    u8 f1 = (u8)(fixed_key & 0xFF);\n    u8 f2 = (u8)((fixed_key >> 8) & 0xFF);\n\n    u8 val_in = (u8)arg_rdi;\n    \n    u8 processed_val = (((val_in + r1) ^ f1) + (r2 * (i + 1))) ^ f2;\n\n    bpf_map_update_elem(&comm_channel, &i, &processed_val, BPF_ANY);\n\n    i++;\n    bpf_map_update_elem(&idx_map, &zero, &i, BPF_ANY);\n\n    return 0;\n}\n\nchar LICENSE[] SEC(\"license\") = \"GPL\";",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "radare2"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:14:14.941522+00:00",
+  "updated_at": "2026-11-27T10:14:14.941537+00:00"
+}

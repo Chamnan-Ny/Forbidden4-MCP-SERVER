@@ -1,0 +1,316 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "brainfuck timing",
+    "esolang timing oracle",
+    "timing side channel"
+  ],
+  "related_techniques": [
+    "side-channel-analysis",
+    "esolang"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Interpreter/program identification",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Timing table showing the winning prefix",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Accepted input and flag",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Timing signal separated",
+      "Input recovered byte-by-byte",
+      "Checker accepts and prints flag"
+    ],
+    "artifacts": [
+      "timing log",
+      "candidate input"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No timing difference",
+      "likely_cause": "Constant-time check or interpreter overhead dominates",
+      "alternative": "Use instruction-count instrumentation or a different side channel",
+      "next_technique": "side-channel-analysis"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Timing noise and alphabet size drive the time."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-brainfuck-timing-oracle",
+  "technique_id": "TECH-26EBD65863EF277B",
+  "name": "Brainfuck timing oracle — recover input from runtime",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "esolang",
+  "platform": "Brainfuck/Piet interpreters with timing checks",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Brainfuck",
+    "Piet",
+    "timing side channel"
+  ],
+  "description": "Some esolang challenges validate input by timing, not by a visible comparison. The interpreter branches on each byte and the correct prefix runs longer. Measure runtime per candidate prefix and recover the input byte-by-byte.",
+  "concept": "A timing side channel leaks the length of the matching prefix even when the program never prints a comparison result.",
+  "objective": "Recover the accepted input from a Brainfuck/Piet checker by timing.",
+  "prerequisites": [],
+  "indicators": [
+    "Esolang interpreter challenge",
+    "No output difference between correct/incorrect prefixes",
+    "Runtime grows with the matching prefix",
+    "Loop-heavy Brainfuck program"
+  ],
+  "flag_method": {
+    "method": "Run the recovered input through the checker to print the flag.",
+    "location": "Checker output.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Timing can leak a prefix match with no visible output.",
+    "Medians over repeated runs beat single measurements.",
+    "The challenge's own interpreter is the best timing reference."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T12:12:46.837628+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "esolang checker",
+      "timing difference",
+      "no visible comparison"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "interp",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Get a faithful interpreter",
+      "action": "Use the challenge interpreter or a known-compatible one; confirm the program runs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 bf.py {program}.b <<< 'AAAA'",
+      "commands": [
+        {
+          "shell": "python3 bf.py {program}.b <<< 'AAAA'",
+          "description": "",
+          "expected": "The program runs and exits with a pass/fail signal."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The program runs and exits with a pass/fail signal.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the challenge's own interpreter binary to preserve timing behavior.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "measure",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Measure per-prefix runtime",
+      "action": "Run candidate prefixes repeatedly, take the median, and look for the slower branch.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import subprocess, statistics, string\nprefix = ''\nfor _ in range(24):\n    scores = {}\n    for ch in string.printable[:94]:\n        cand = (prefix + ch).encode()\n        ts = []\n        for _ in range(5):\n            import time; t=time.perf_counter()\n            subprocess.run(['./bf', '{program}'], input=cand, stdout=subprocess.DEVNULL)\n            ts.append(time.perf_counter()-t)\n        scores[ch] = statistics.median(ts)\n    prefix += max(scores, key=scores.get)\n    print(repr(prefix))\n    if prefix.endswith('}'): break",
+      "language": "python",
+      "tool": "",
+      "expected": "The correct next character consistently has the highest median runtime.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Increase repetitions, pin the CPU, or subtract a baseline run.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Confirm the recovered input",
+      "action": "Run the full candidate through the checker and read the output.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "./bf {program} <<< '{candidate}'",
+      "commands": [
+        {
+          "shell": "./bf {program} <<< '{candidate}'",
+          "description": "",
+          "expected": "The checker accepts the input and prints the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The checker accepts the input and prints the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a character is wrong, re-measure that position with more samples.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "interp",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Get a faithful interpreter",
+      "action": "Use the challenge interpreter or a known-compatible one; confirm the program runs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 bf.py {program}.b <<< 'AAAA'",
+      "commands": [
+        {
+          "shell": "python3 bf.py {program}.b <<< 'AAAA'",
+          "description": "",
+          "expected": "The program runs and exits with a pass/fail signal."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The program runs and exits with a pass/fail signal.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the challenge's own interpreter binary to preserve timing behavior.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "measure",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Measure per-prefix runtime",
+      "action": "Run candidate prefixes repeatedly, take the median, and look for the slower branch.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import subprocess, statistics, string\nprefix = ''\nfor _ in range(24):\n    scores = {}\n    for ch in string.printable[:94]:\n        cand = (prefix + ch).encode()\n        ts = []\n        for _ in range(5):\n            import time; t=time.perf_counter()\n            subprocess.run(['./bf', '{program}'], input=cand, stdout=subprocess.DEVNULL)\n            ts.append(time.perf_counter()-t)\n        scores[ch] = statistics.median(ts)\n    prefix += max(scores, key=scores.get)\n    print(repr(prefix))\n    if prefix.endswith('}'): break",
+      "language": "python",
+      "tool": "",
+      "expected": "The correct next character consistently has the highest median runtime.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Increase repetitions, pin the CPU, or subtract a baseline run.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Confirm the recovered input",
+      "action": "Run the full candidate through the checker and read the output.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "./bf {program} <<< '{candidate}'",
+      "commands": [
+        {
+          "shell": "./bf {program} <<< '{candidate}'",
+          "description": "",
+          "expected": "The checker accepts the input and prints the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The checker accepts the input and prints the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a character is wrong, re-measure that position with more samples.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "subprocess",
+    "brainfuck interpreter"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T12:12:46.837825+00:00",
+  "updated_at": "2026-12-02T12:12:46.837830+00:00"
+}

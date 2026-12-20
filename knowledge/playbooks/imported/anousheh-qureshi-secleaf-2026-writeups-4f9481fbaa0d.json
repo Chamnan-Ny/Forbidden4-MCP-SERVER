@@ -1,0 +1,223 @@
+{
+  "id": "anousheh-qureshi-secleaf-2026-writeups-4f9481fbaa0d",
+  "technique_id": "TECH-BEB7C1B0B530ACC2",
+  "name": "Masked AES Side-Channel Analysis: SecLeaf",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "1. Initial Reconnaissance and Artifact Inspection 2. Clock Jitter and Phase Realignment 3. 3-Share Non-Linear Profiling and Site Identification 4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher 5. Key Recovery and Decryption 6. Identified Decoys and Traps 7. Flag",
+  "concept": "Category: Cryptography / Hardware Side-Channel Analysis (SCA) Points: 500 Author: 5h1kh4r Objective: Recover the 128-bit AES key from 60,000 desynchronized power traces protected by a 3-share Boolean masking scheme with unknown linear bitline scrambling (linear_wire), then decrypt capsule.json via AES-128-GCM.",
+  "objective": "Reproduce the documented solution for Masked AES Side-Channel Analysis: SecLeaf and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "2. Clock Jitter and Phase Realignment",
+    "3. 3-Share Non-Linear Profiling and Site Identification",
+    "4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher",
+    "5. Key Recovery and Decryption"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "SecLeaf{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "anousheh-qureshi/secleaf-2026-writeups",
+    "url": "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/crypto/thrid-order-forest.md",
+    "author": "anousheh-qureshi",
+    "license": "not stated",
+    "path": "crypto/thrid-order-forest.md",
+    "commit": "8bdbec0f3c0b61d662dda69300d73599116a44f1",
+    "retrieved_at": "2026-11-27T10:18:11.648256+00:00",
+    "content_sha256": "a7a4a3d61d0232352519b2f5cdf7e430f2145394e25a02c78e24f209e6df6f23",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b05f6ac9679b32c31011a893d742ac46a38359d0753ab073928fb430da4882f8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/crypto/thrid-order-forest.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/crypto/thrid-order-forest.md"
+  ],
+  "source_repository": "anousheh-qureshi/secleaf-2026-writeups",
+  "author": "anousheh-qureshi",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:18:11.648303+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Masked AES Side-Channel Analysis: SecLeaf",
+      "aes",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "2-clock-jitter-and-phase-realignment",
+      "phase": "analysis",
+      "title": "2. Clock Jitter and Phase Realignment",
+      "action": "Inspecting the first 3 samples of each trace reveals an artificial synchronization marker (110) at index phi in {0, 1, 2}. Aligning traces from sample phi + 1 removes the clock jitter and yields an exact 192-sample window (16 bytes x 12 clock cycles):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "phases = np.argmax(traces[:, :3] == 110, axis=1)\naligned = np.zeros((N, 192), dtype=np.float32)\nfor p in (0, 1, 2):\n    idx = np.where(phases == p)[0]\n    aligned[idx] = traces[idx, p + 1 : p + 1 + 192]",
+      "language": "python",
+      "tool": "",
+      "expected": "reveals an artificial synchronization marker (110) at index phi in {0, 1, 2}.",
+      "next_step": "3. 3-Share Non-Linear Profiling and Site Identification",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-3-share-non-linear-profiling-and-site-identification",
+      "phase": "analysis",
+      "title": "3. 3-Share Non-Linear Profiling and Site Identification",
+      "action": "The hardware masking splits each S-box output into 3 shares: S1 = hw(a) - 4 S2 = hw(b) - 4 S3 = hw(z ^ a ^ b) - 4 Lower-order cross-moments average to zero, so only the third-order product retains leakage: Testing all 220 triplet combinations per 12-sample byte slot identifies the physical leakage sites with more than 8.7 sigma certainty:\n\nDocumented artifact:\nE[S1 * S2 * S3 | z] = (hw(z) - 4) / 4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-fast-walsh-hadamard-transform-fwht-spectral-distinguisher",
+      "phase": "analysis",
+      "title": "4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher",
+      "action": "Standard CPA fails because linear_wire scrambles the bitlines with an unknown 8x8 invertible matrix. However, the third-order product decomposes into exactly 8 Walsh basis functions, one per row of secret_rows: Evaluating the Fast Walsh-Hadamard Transform over the conditional means across all 256 key candidates gives: Wrong key candidates produce diffuse Gaussian noise. The correct key candidate concentrates into 8 sharp negative spectral peaks (Z > 10 sigma).\n\nDocumented artifact:\nE[S1 * S2 * S3 | x] = -1/8 * sum_j((-1)^(x . row_j))",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Key Recovery and Decryption",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-key-recovery-and-decryption",
+      "phase": "exploitation",
+      "title": "5. Key Recovery and Decryption",
+      "action": "Recovered AES key (hex): Key bytes: Decrypting capsule.json with AES-128-GCM recovers the flag in about 3 seconds.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "2f1aa90f9774de5a29ef06a881d5ee68\n...\n[0x2f, 0x1a, 0xa9, 0x0f, 0x97, 0x74, 0xde, 0x5a, 0x29, 0xef, 0x06, 0xa8, 0x81, 0xd5, 0xee, 0x68]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "2-clock-jitter-and-phase-realignment",
+      "phase": "analysis",
+      "title": "2. Clock Jitter and Phase Realignment",
+      "action": "Inspecting the first 3 samples of each trace reveals an artificial synchronization marker (110) at index phi in {0, 1, 2}. Aligning traces from sample phi + 1 removes the clock jitter and yields an exact 192-sample window (16 bytes x 12 clock cycles):",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "phases = np.argmax(traces[:, :3] == 110, axis=1)\naligned = np.zeros((N, 192), dtype=np.float32)\nfor p in (0, 1, 2):\n    idx = np.where(phases == p)[0]\n    aligned[idx] = traces[idx, p + 1 : p + 1 + 192]",
+      "language": "python",
+      "tool": "",
+      "expected": "reveals an artificial synchronization marker (110) at index phi in {0, 1, 2}.",
+      "next_step": "3. 3-Share Non-Linear Profiling and Site Identification",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-3-share-non-linear-profiling-and-site-identification",
+      "phase": "analysis",
+      "title": "3. 3-Share Non-Linear Profiling and Site Identification",
+      "action": "The hardware masking splits each S-box output into 3 shares: S1 = hw(a) - 4 S2 = hw(b) - 4 S3 = hw(z ^ a ^ b) - 4 Lower-order cross-moments average to zero, so only the third-order product retains leakage: Testing all 220 triplet combinations per 12-sample byte slot identifies the physical leakage sites with more than 8.7 sigma certainty:\n\nDocumented artifact:\nE[S1 * S2 * S3 | z] = (hw(z) - 4) / 4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-fast-walsh-hadamard-transform-fwht-spectral-distinguisher",
+      "phase": "analysis",
+      "title": "4. Fast Walsh-Hadamard Transform (FWHT) Spectral Distinguisher",
+      "action": "Standard CPA fails because linear_wire scrambles the bitlines with an unknown 8x8 invertible matrix. However, the third-order product decomposes into exactly 8 Walsh basis functions, one per row of secret_rows: Evaluating the Fast Walsh-Hadamard Transform over the conditional means across all 256 key candidates gives: Wrong key candidates produce diffuse Gaussian noise. The correct key candidate concentrates into 8 sharp negative spectral peaks (Z > 10 sigma).\n\nDocumented artifact:\nE[S1 * S2 * S3 | x] = -1/8 * sum_j((-1)^(x . row_j))",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Key Recovery and Decryption",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-key-recovery-and-decryption",
+      "phase": "exploitation",
+      "title": "5. Key Recovery and Decryption",
+      "action": "Recovered AES key (hex): Key bytes: Decrypting capsule.json with AES-128-GCM recovers the flag in about 3 seconds.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "2f1aa90f9774de5a29ef06a881d5ee68\n...\n[0x2f, 0x1a, 0xa9, 0x0f, 0x97, 0x74, 0xde, 0x5a, 0x29, 0xef, 0x06, 0xa8, 0x81, 0xd5, 0xee, 0x68]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:18:12.814639+00:00",
+  "updated_at": "2026-11-27T10:18:12.814658+00:00"
+}

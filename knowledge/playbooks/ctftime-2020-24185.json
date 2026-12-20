@@ -1,0 +1,191 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "DamCTF 2020",
+    "task": "Malware - Phase 2",
+    "tags": [
+      "malware",
+      "reverse",
+      "analysis"
+    ],
+    "team": "RootMeUpBeforeYouGoGo",
+    "original_url": ""
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "untrusted_external_content",
+    "full_text",
+    "enriched_late"
+  ],
+  "id": "ctftime-2020-24185",
+  "technique_id": "TECH-480F0A3F9B1AF7D7",
+  "name": "Malware - Phase 2 — DamCTF 2020",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "general",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Malware - Phase 2 The Malware was recovered from pcap in Phase 1. Task: Get the malware's config. A quick analysis of the code shows us that the libinit function calls another function to decrypt the config. This function is FUN 00101bbf and it recursively calls the function FUN 00101a19 that actually decrypts a config entry in .data. Function FUN 00101a19 takes two arguments: the pointer to the key located at 0x0106398 and the config entry at 0x01061a0 + i 0x32. Each config entry starts with a",
+  "concept": "Metadata Only CTFtime entry for Malware - Phase 2 at DamCTF 2020; tags: malware, reverse, analysis.",
+  "objective": "Metadata Only CTFtime entry for Malware - Phase 2 at DamCTF 2020; tags: malware, reverse, analysis.",
+  "prerequisites": [],
+  "indicators": [
+    "malware",
+    "reverse",
+    "analysis"
+  ],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2020",
+    "url": "https://ctftime.org/writeup/24185",
+    "author": "RootMeUpBeforeYouGoGo",
+    "license": "respective authors",
+    "path": "writeup/24185",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "e422fcd162126dbe39780fc5d6d63eb40b74fa10cb7648a322310b20696234f0",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://ctftime.org/writeup/24185",
+      "https://google.com",
+      "https://facebook.com",
+      "http://amazon.com",
+      "http://microsoft.com"
+    ]
+  },
+  "source_urls": [
+    "https://ctftime.org/writeup/24185",
+    "https://google.com",
+    "https://facebook.com",
+    "http://amazon.com",
+    "http://microsoft.com"
+  ],
+  "source_repository": "ctftime/2020",
+  "author": "RootMeUpBeforeYouGoGo",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced. Late enrichment fetched the CTFtime page; not independently executed.",
+  "when": {
+    "signals": [
+      "Malware - Phase 2",
+      "DamCTF 2020",
+      "malware",
+      "reverse",
+      "analysis"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Malware - Phase 2",
+      "action": "The Malware was recovered from pcap in Phase 1.\n\nTask: Get the malware's config.\n\nA quick analysis of the code shows us that the libinit function calls another function to decrypt the config. This function is FUN_00101bbf and it recursively calls the function FUN_00101a19 that actually decrypts a config entry in .data. Function FUN_00101a19 takes two arguments: the pointer to the key located at 0x0106398 and the config entry at 0x01061a0 + i * 0x32. Each config entry starts with a byte \\x04 when not yet decrypted and then \\x08 when decrypted to avoid multiple decryptions. The pointer to key points in .rodata at 0x0104010 and the key is 32 bytes long. The data to decrypt is located at 0x01061a1 + i * 0x32 for i from 0 to 9 and is 0x31 bytes long.\n\nHere's a simple python script to decrypt this config:\n\n```\n\nfrom Crypto.Cipher import ARC4 from pwn import *\n\ndef rc4_decrypt(key,ct): len = 0x31 cipher = ARC4.new(key) ctmp = list(cipher.decrypt(b\"\\x00\"*len)) ct = list(ct[1:]) i = len - 1 while i >= 0: x = (i+ ctmp[i]) % len y = ct[i] ct[i] = ct[x] ct[x] = y i -= 1 return cipher.decrypt(bytes(ct)).decode().rstrip('\\x00')\n\nfile = \"malware\"\n\nelf = ELF(file) ro = elf.get_section_by_name(\".rodata\").data() data = elf.get_section_by_name(\".data\").data()\n\nkey = ro[0x10:0x30] for i in range(10): offset = 0x20+i*0x32 ct = data[offset:offset+0x32] pt = rc4_decrypt(key,ct) print(pt[:4],pt[4:])\n\n``` Result: ``` stky <REDACTED_HASH> cont bhuwehobiwsnbqpxnws.damctf.xyz jgie [google.com](https://google.com) slti 300 xvee [facebook.com](https://facebook.com) flag <REDACTED_FLAG> ehbn [amazon.com](http://amazon.com) bnwe [microsoft.com](http://microsoft.com) stiv f83646fad02d42e6 port 3613 ```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Malware - Phase 2",
+      "action": "The Malware was recovered from pcap in Phase 1.\n\nTask: Get the malware's config.\n\nA quick analysis of the code shows us that the libinit function calls another function to decrypt the config. This function is FUN_00101bbf and it recursively calls the function FUN_00101a19 that actually decrypts a config entry in .data. Function FUN_00101a19 takes two arguments: the pointer to the key located at 0x0106398 and the config entry at 0x01061a0 + i * 0x32. Each config entry starts with a byte \\x04 when not yet decrypted and then \\x08 when decrypted to avoid multiple decryptions. The pointer to key points in .rodata at 0x0104010 and the key is 32 bytes long. The data to decrypt is located at 0x01061a1 + i * 0x32 for i from 0 to 9 and is 0x31 bytes long.\n\nHere's a simple python script to decrypt this config:\n\n```\n\nfrom Crypto.Cipher import ARC4 from pwn import *\n\ndef rc4_decrypt(key,ct): len = 0x31 cipher = ARC4.new(key) ctmp = list(cipher.decrypt(b\"\\x00\"*len)) ct = list(ct[1:]) i = len - 1 while i >= 0: x = (i+ ctmp[i]) % len y = ct[i] ct[i] = ct[x] ct[x] = y i -= 1 return cipher.decrypt(bytes(ct)).decode().rstrip('\\x00')\n\nfile = \"malware\"\n\nelf = ELF(file) ro = elf.get_section_by_name(\".rodata\").data() data = elf.get_section_by_name(\".data\").data()\n\nkey = ro[0x10:0x30] for i in range(10): offset = 0x20+i*0x32 ct = data[offset:offset+0x32] pt = rc4_decrypt(key,ct) print(pt[:4],pt[4:])\n\n``` Result: ``` stky <REDACTED_HASH> cont bhuwehobiwsnbqpxnws.damctf.xyz jgie [google.com](https://google.com) slti 300 xvee [facebook.com](https://facebook.com) flag <REDACTED_FLAG> ehbn [amazon.com](http://amazon.com) bnwe [microsoft.com](http://microsoft.com) stiv f83646fad02d42e6 port 3613 ```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/24185",
+      "name": "Malware - Phase 2",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2020 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-30T01:56:45.099901+00:00",
+  "updated_at": "2026-11-30T02:37:39.932920+00:00"
+}

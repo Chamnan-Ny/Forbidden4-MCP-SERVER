@@ -1,0 +1,154 @@
+{
+  "id": "bysmaks-ozonctf-2026-a3fa384f19f1",
+  "technique_id": "TECH-ABCCC7521E8C34F7",
+  "name": "solve",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "OzonCTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "context.log_level = \"debug\" # pi = process(\"sign/target/release/sign\")",
+  "concept": "context.log_level = \"debug\" # pi = process(\"sign/target/release/sign\")",
+  "objective": "Use the documented solve script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "solve",
+    "crypto"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "bysmaks/OzonCTF-2026",
+    "url": "https://github.com/bysmaks/OzonCTF-2026/blob/22aac9853fdfd7b15458e4305df45b106a5b70d4/crypto/sign/solve/solve.py",
+    "author": "bysmaks",
+    "license": "not stated",
+    "path": "crypto/sign/solve/solve.py",
+    "commit": "22aac9853fdfd7b15458e4305df45b106a5b70d4",
+    "retrieved_at": "2026-11-27T12:54:16.070799+00:00",
+    "content_sha256": "79a682a638060abf61a43fa4f8ec9f47cb7208acf6e57493eb1b82986f0e1a83",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "14b33425467072be2bc4a643ea309167f7a27a3500f6623b59b3effe008e6753",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/bysmaks/OzonCTF-2026/blob/22aac9853fdfd7b15458e4305df45b106a5b70d4/crypto/sign/solve/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/bysmaks/OzonCTF-2026/blob/22aac9853fdfd7b15458e4305df45b106a5b70d4/crypto/sign/solve/solve.py"
+  ],
+  "source_repository": "bysmaks/OzonCTF-2026",
+  "author": "bysmaks",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:54:16.070836+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "solve",
+      "crypto"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "context.log_level = \"debug\" # pi = process(\"sign/target/release/sign\")",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from sage.all import *\nfrom pwn import *\nimport re\nimport ast\n\n# context.log_level = \"debug\"\ncontext.encoding = \"ASCII\"\n\nE = 0x10001\n\nmsg = int.from_bytes(\n    b\"Help Gosha fix his spacecraft and give him moneys!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\",\n    \"little\",\n)\n\nwhile True:\n    # pi = process(\"sign/target/release/sign\")\n    pi = remote(\"localhost\", 6971)\n    pi.recvuntil(\"Public key: \")\n    N = int(pi.recvline())\n    r = pow(msg, E, N)\n    bts = r.to_bytes((r.bit_length() + 7) // 8, \"little\")\n    if ord(\"\\n\") not in bts:\n        break\n    pi.close()\n    print(\"retrying\")\n\npi.sendlineafter(\n    \"Enter assignment to encrypt: \",\n    bts,\n)\n\npi.recvuntil(\"Encrypted assignment: \")\nm = re.search(\n    r\"Ciphertext { iv: (\\[[^]]+\\]), ct: (\\[[^]]+\\]), tag: ([0-9]+) }\",\n    pi.recvline().decode(),\n)\n# iv = bytes(ast.literal_eval(m.group(1)))\nct = bytes(ast.literal_eval(m.group(2)))\ntag = ast.literal_eval(m.group(3))\n\nsemi_poly1305 = 0\nfor i in range(0, len(ct), 16):\n    chunk = ct[i : i + 16] + bytes([1])\n    c = int.from_bytes(chunk, \"little\")\n    semi_poly1305 = (semi_poly1305 + c) * msg % N\n\ns = tag - semi_poly1305\n\nbts = msg.to_bytes((msg.bit_length() + 7) // 8, \"little\")\nassert ord(\"\\n\") not in bts\npi.sendlineafter(\n    \"Enter assignment to encrypt: \",\n    bts,\n)\n\npi.recvuntil(\"Encrypted assignment: \")\nm = re.search(\n    r\"Ciphertext { iv: (\\[[^]]+\\]), ct: (\\[[^]]+\\]), tag: ([0-9]+) }\",\n    pi.recvline().decode(),\n)\n# iv = bytes(ast.literal_eval(m.group(1)))\nct = bytes(ast.literal_eval(m.group(2)))\ntag = ast.literal_eval(m.group(3))\n\nPR = PolynomialRing(Zmod(N), \"x\")\nx = PR.gen()\n\ntag_poly = 0\nfor i in range(0, len(ct), 16):\n    chunk = ct[i : i + 16] + bytes([1])\n    c = int.from_bytes(chunk, \"little\")\n    tag_poly = (tag_poly + c) * x\ntag_poly += s\ntag_poly -= tag\n\ndef poly_gcd(p, q):\n    if p == q:\n        return p\n    if p == 0:\n        return q\n    if q == 0:\n        return p\n    if p > q:\n        return poly_gcd(p % q, q)\n    else:\n        return poly_gcd(p, q % p)\n\nsignature_poly = x**E - msg\n\ng = poly_gcd(tag_poly, signature_poly)\n\na, b = g.coefficients()\nsig = -a / b\n\npi.sendlineafter(\"Enter the signature:\", str(sig))\nprint(pi.recvline())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "context.log_level = \"debug\" # pi = process(\"sign/target/release/sign\")",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from sage.all import *\nfrom pwn import *\nimport re\nimport ast\n\n# context.log_level = \"debug\"\ncontext.encoding = \"ASCII\"\n\nE = 0x10001\n\nmsg = int.from_bytes(\n    b\"Help Gosha fix his spacecraft and give him moneys!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\",\n    \"little\",\n)\n\nwhile True:\n    # pi = process(\"sign/target/release/sign\")\n    pi = remote(\"localhost\", 6971)\n    pi.recvuntil(\"Public key: \")\n    N = int(pi.recvline())\n    r = pow(msg, E, N)\n    bts = r.to_bytes((r.bit_length() + 7) // 8, \"little\")\n    if ord(\"\\n\") not in bts:\n        break\n    pi.close()\n    print(\"retrying\")\n\npi.sendlineafter(\n    \"Enter assignment to encrypt: \",\n    bts,\n)\n\npi.recvuntil(\"Encrypted assignment: \")\nm = re.search(\n    r\"Ciphertext { iv: (\\[[^]]+\\]), ct: (\\[[^]]+\\]), tag: ([0-9]+) }\",\n    pi.recvline().decode(),\n)\n# iv = bytes(ast.literal_eval(m.group(1)))\nct = bytes(ast.literal_eval(m.group(2)))\ntag = ast.literal_eval(m.group(3))\n\nsemi_poly1305 = 0\nfor i in range(0, len(ct), 16):\n    chunk = ct[i : i + 16] + bytes([1])\n    c = int.from_bytes(chunk, \"little\")\n    semi_poly1305 = (semi_poly1305 + c) * msg % N\n\ns = tag - semi_poly1305\n\nbts = msg.to_bytes((msg.bit_length() + 7) // 8, \"little\")\nassert ord(\"\\n\") not in bts\npi.sendlineafter(\n    \"Enter assignment to encrypt: \",\n    bts,\n)\n\npi.recvuntil(\"Encrypted assignment: \")\nm = re.search(\n    r\"Ciphertext { iv: (\\[[^]]+\\]), ct: (\\[[^]]+\\]), tag: ([0-9]+) }\",\n    pi.recvline().decode(),\n)\n# iv = bytes(ast.literal_eval(m.group(1)))\nct = bytes(ast.literal_eval(m.group(2)))\ntag = ast.literal_eval(m.group(3))\n\nPR = PolynomialRing(Zmod(N), \"x\")\nx = PR.gen()\n\ntag_poly = 0\nfor i in range(0, len(ct), 16):\n    chunk = ct[i : i + 16] + bytes([1])\n    c = int.from_bytes(chunk, \"little\")\n    tag_poly = (tag_poly + c) * x\ntag_poly += s\ntag_poly -= tag\n\ndef poly_gcd(p, q):\n    if p == q:\n        return p\n    if p == 0:\n        return q\n    if q == 0:\n        return p\n    if p > q:\n        return poly_gcd(p % q, q)\n    else:\n        return poly_gcd(p, q % p)\n\nsignature_poly = x**E - msg\n\ng = poly_gcd(tag_poly, signature_poly)\n\na, b = g.coefficients()\nsig = -a / b\n\npi.sendlineafter(\"Enter the signature:\", str(sig))\nprint(pi.recvline())",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "pwntools",
+    "sage"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:54:17.638725+00:00",
+  "updated_at": "2026-11-27T12:54:17.638746+00:00"
+}

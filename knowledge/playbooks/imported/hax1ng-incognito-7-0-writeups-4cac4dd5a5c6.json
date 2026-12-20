@@ -1,0 +1,298 @@
+{
+  "id": "hax1ng-incognito-7-0-writeups-4cac4dd5a5c6",
+  "technique_id": "TECH-4403055991EF865A",
+  "name": "Grawlix",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python",
+    "Rust"
+  ],
+  "description": "The server blasts 100 million single-character arithmetic operations over TCP and expects the final computed value back within 2 seconds. Python tops out at 5M ops/sec — nowhere near fast enough. The solution is a streaming C solver that processes ops as they arrive off the wire and fires back the answer the instant the stream ends.",
+  "concept": "Reproduce the documented solution for Grawlix and recover the flag.",
+  "objective": "Reproduce the documented solution for Grawlix and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "What We're Given",
+    "Initial Recon",
+    "Building the Exploit",
+    "Building the Exploit (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "IIITL{...}"
+  },
+  "lessons_learned": [
+    "Python has a hard ceiling for tight compute loops. ~5M iterations/sec is roughly as fast as CPython gets. If a challenge needs 50M+/sec, you need C, Rust, or something with real native compilation. NumPy is fast but can't easily handle branchy per-element logic like this.",
+    "Stream and compute simultaneously. Don't wait for all the data before starting work. Read a chunk, process it immediately, read the next. This keeps latency low and your memory footprint small.",
+    "gcc -O3 is load-bearing on performance challenges. Always compile with optimizations when throughput is the challenge.",
+    "Define your protocol boundaries precisely. Know exactly what byte signals \"the data is done.\" Relying on connection close lets server error messages corrupt your input processing — as we found out the hard way with ...killed.",
+    "\"Calvinball\" means randomized-per-connection rules. The challenge name was a direct hint. When you see a reference like this, take it literally — what aspect of Calvinball is being simulated? In this case: constants that change every game."
+  ],
+  "source": {
+    "repository": "hax1ng/Incognito-7.0-Writeups",
+    "url": "https://github.com/hax1ng/Incognito-7.0-Writeups/blob/a5bcd4851cd6ec9cf7ba505d371c786f09d6c92c/misc/Grawlix/writeup.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "misc/Grawlix/writeup.md",
+    "commit": "a5bcd4851cd6ec9cf7ba505d371c786f09d6c92c",
+    "retrieved_at": "2026-11-25T15:25:50.046128+00:00",
+    "content_sha256": "082070b15837da0059cec2b3202052f1640ad73aba96dd08d19fd4a28c60e515",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "35fd2b54df75436c5a3abbaf0bc38486f676f100c0be3fd4ad89790c692e5020",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 3,
+      "failures": [
+        {
+          "step": 6,
+          "kind": "bash",
+          "error": "bash: line 12: `RESPONSE: <REDACTED_FLAG>'"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/Incognito-7.0-Writeups/blob/a5bcd4851cd6ec9cf7ba505d371c786f09d6c92c/misc/Grawlix/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/Incognito-7.0-Writeups/blob/a5bcd4851cd6ec9cf7ba505d371c786f09d6c92c/misc/Grawlix/writeup.md"
+  ],
+  "source_repository": "hax1ng/Incognito-7.0-Writeups",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:25:50.046271+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Grawlix",
+      "general",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "what-we-re-given",
+      "phase": "analysis",
+      "title": "What We're Given",
+      "action": "A TCP service at {target_ip}:1339. No files, no source — just a port and flavor text about \"screaming into the void\" and \"distilling chaos.\" The server is named \"Calvinball Stream,\" which is already a hint if you know your Calvin and Hobbes: in Calvinball, the rules change every single game. That's exactly what's happening here. Connecting with nc shows us the protocol right away: Five operators. One hundred million of them. Then silence — the server closes its write side and waits for your a",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Starting Value (V) = 482910341\n@ : V = V + 79123    (mod 1000000007)\n# : V = V * 6571     (mod 1000000007)\n$ : V = V ^ 31337    (bitwise XOR)\n% : V = V/2 if even, (V*3+1) % MOD if odd\n& : V = (~V) & 0xFFFFF\n\n[INCOMING STREAM]\n@#$%&@@@##$%&@#@#$...  (100,000,000 characters)",
+      "next_step": "Initial Recon",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-recon",
+      "phase": "recon",
+      "title": "Initial Recon",
+      "action": "Before writing any solver, we wrote probe.py — a quick script that just connects, slurps all the data, prints the last 500 bytes, then sends a garbage value to see what the failure response looks like: This confirmed several things: the stream is exactly one enormous line, it ends with a newline, and the failure response is the literal string ...killed. The dots in that response will matter later. We also confirmed the stream is about 100MB and the server does a proper TCP half-close (closes wri",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\ns.connect((HOST, PORT))\n\ndata = b''\ns.settimeout(5)\ntry:\n    while True:\n        chunk = s.recv(65536)\n        if not chunk:\n            break\n        data += chunk\nexcept socket.timeout:\n    pass\n\n# Show last 500 bytes to understand stream termination\nprint(repr(data[-500:]))\ns.sendall(b\"12345\\n\")\nresp = s.recv(4096)\nprint(f\"Got: {resp}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Building the Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit",
+      "phase": "exploitation",
+      "title": "Building the Exploit",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char *sv = strstr(header, \"Starting Value (V) = \");\nif (sv) V = atoll(sv + strlen(\"Starting Value (V) = \"));\n\nchar *at_rule = strstr(header, \"@ : V = V + \");\nif (at_rule) add_val = atoll(at_rule + strlen(\"@ : V = V + \"));\n\nchar *hash_rule = strstr(header, \"# : V = V * \");\nif (hash_rule) mul_val = atoll(hash_rule + strlen(\"# : V = V * \"));\n\nchar *dollar_rule = strstr(header, \"$ : V = V ^ \");\nif (dollar_rule) xor_val = atoll(dollar_rule + strlen(\"$ : V = V ^ \"));",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit-command-2",
+      "phase": "exploitation",
+      "title": "Building the Exploit (command 2)",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "while (p < end) {\n    char op = *p++;\n    if (op == '\\n' || op == '\\r') {\n        stream_done = 1;\n        break;\n    }\n    count++;\n    if (op == '@')      V = (V + add_val) % MOD;\n    else if (op == '#') V = (V * mul_val) % MOD;\n    else if (op == '$') V = V ^ xor_val;\n    else if (op == '%') { if (V%2==0) V=V/2; else V=(V*3+1)%MOD; }\n    else if (op == '&') V = (~V) & 0xFFFFFLL;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit-command-3",
+      "phase": "exploitation",
+      "title": "Building the Exploit (command 3)",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char answer[64];\nint len = snprintf(answer, sizeof(answer), \"%lld\\n\", V);\nwrite(sock, answer, len);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running It",
+      "action": "100 million arithmetic operations, streamed over the open internet, processed in under 2 seconds. That's what compiled C is for.",
+      "purpose": "",
+      "precondition": "",
+      "command": "gcc -O3 -o solve3 solve3.c\n./solve3\nConnected!\nV=482910341 add=79123 mul=6571 xor=31337\nProcessed 10000000 ops, V=823041729\nProcessed 20000000 ops, V=193847261\n...\nProcessed 100000000 ops, V=591034872\nConnection closed, processed 100000000 ops\nFinal: 100000000 ops, V = 591034872\nSending: 591034872\nRESPONSE: <REDACTED_FLAG>",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "what-we-re-given",
+      "phase": "analysis",
+      "title": "What We're Given",
+      "action": "A TCP service at {target_ip}:1339. No files, no source — just a port and flavor text about \"screaming into the void\" and \"distilling chaos.\" The server is named \"Calvinball Stream,\" which is already a hint if you know your Calvin and Hobbes: in Calvinball, the rules change every single game. That's exactly what's happening here. Connecting with nc shows us the protocol right away: Five operators. One hundred million of them. Then silence — the server closes its write side and waits for your a",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Starting Value (V) = 482910341\n@ : V = V + 79123    (mod 1000000007)\n# : V = V * 6571     (mod 1000000007)\n$ : V = V ^ 31337    (bitwise XOR)\n% : V = V/2 if even, (V*3+1) % MOD if odd\n& : V = (~V) & 0xFFFFF\n\n[INCOMING STREAM]\n@#$%&@@@##$%&@#@#$...  (100,000,000 characters)",
+      "next_step": "Initial Recon",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initial-recon",
+      "phase": "recon",
+      "title": "Initial Recon",
+      "action": "Before writing any solver, we wrote probe.py — a quick script that just connects, slurps all the data, prints the last 500 bytes, then sends a garbage value to see what the failure response looks like: This confirmed several things: the stream is exactly one enormous line, it ends with a newline, and the failure response is the literal string ...killed. The dots in that response will matter later. We also confirmed the stream is about 100MB and the server does a proper TCP half-close (closes wri",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\ns.connect((HOST, PORT))\n\ndata = b''\ns.settimeout(5)\ntry:\n    while True:\n        chunk = s.recv(65536)\n        if not chunk:\n            break\n        data += chunk\nexcept socket.timeout:\n    pass\n\n# Show last 500 bytes to understand stream termination\nprint(repr(data[-500:]))\ns.sendall(b\"12345\\n\")\nresp = s.recv(4096)\nprint(f\"Got: {resp}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Building the Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit",
+      "phase": "exploitation",
+      "title": "Building the Exploit",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char *sv = strstr(header, \"Starting Value (V) = \");\nif (sv) V = atoll(sv + strlen(\"Starting Value (V) = \"));\n\nchar *at_rule = strstr(header, \"@ : V = V + \");\nif (at_rule) add_val = atoll(at_rule + strlen(\"@ : V = V + \"));\n\nchar *hash_rule = strstr(header, \"# : V = V * \");\nif (hash_rule) mul_val = atoll(hash_rule + strlen(\"# : V = V * \"));\n\nchar *dollar_rule = strstr(header, \"$ : V = V ^ \");\nif (dollar_rule) xor_val = atoll(dollar_rule + strlen(\"$ : V = V ^ \"));",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit-command-2",
+      "phase": "exploitation",
+      "title": "Building the Exploit (command 2)",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "while (p < end) {\n    char op = *p++;\n    if (op == '\\n' || op == '\\r') {\n        stream_done = 1;\n        break;\n    }\n    count++;\n    if (op == '@')      V = (V + add_val) % MOD;\n    else if (op == '#') V = (V * mul_val) % MOD;\n    else if (op == '$') V = V ^ xor_val;\n    else if (op == '%') { if (V%2==0) V=V/2; else V=(V*3+1)%MOD; }\n    else if (op == '&') V = (~V) & 0xFFFFFLL;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit-command-3",
+      "phase": "exploitation",
+      "title": "Building the Exploit (command 3)",
+      "action": "Here's the full solve, broken into the three moving parts. Part 1: Parse the header. The server sends a human-readable config block before the stream. We buffer incoming bytes until we see the [INCOMING STREAM] marker, then parse the constants out of the header text using strstr and atoll (\"ASCII to long long\" — reads a decimal integer from wherever you point it): Note that % (Collatz) and & (masked NOT) don't have variable constants — their behavior is fixed, so we hardcode those. Part 2: Proce",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "char answer[64];\nint len = snprintf(answer, sizeof(answer), \"%lld\\n\", V);\nwrite(sock, answer, len);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running It",
+      "action": "100 million arithmetic operations, streamed over the open internet, processed in under 2 seconds. That's what compiled C is for.",
+      "purpose": "",
+      "precondition": "",
+      "command": "gcc -O3 -o solve3 solve3.c\n./solve3\nConnected!\nV=482910341 add=79123 mul=6571 xor=31337\nProcessed 10000000 ops, V=823041729\nProcessed 20000000 ops, V=193847261\n...\nProcessed 100000000 ops, V=591034872\nConnection closed, processed 100000000 ops\nFinal: 100000000 ops, V = 591034872\nSending: 591034872\nRESPONSE: <REDACTED_FLAG>",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:25:50.116559+00:00",
+  "updated_at": "2026-11-25T16:19:43.399572+00:00"
+}

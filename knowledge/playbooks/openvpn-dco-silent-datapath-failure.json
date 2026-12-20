@@ -1,0 +1,180 @@
+{
+  "id": "openvpn-dco-silent-datapath-failure",
+  "technique_id": "TECH-39CF6715E5394DCD",
+  "name": "OpenVPN DCO blackhole: tunnel up but zero inner traffic",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "network_pivot",
+  "platform": "HTB Pro Lab / VPN-gated lab",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "OpenVPN",
+    "TUN",
+    "Linux networking"
+  ],
+  "description": "OpenVPN with the kernel DCO path can complete the TLS handshake, assign a tun IP, install pushed routes, and still drop every inner packet. Interface counters stay near handshake size and tcpdump shows outbound SYNs with no replies. Disabling DCO restores the userspace data path.",
+  "concept": "Diagnose a VPN tunnel that reports connected but passes no traffic, and restore the internal pivot.",
+  "objective": "Diagnose a VPN tunnel that reports connected but passes no traffic, and restore the internal pivot.",
+  "prerequisites": [],
+  "indicators": [
+    "Initialization Sequence Completed but internal hosts unreachable",
+    "tcpdump on tun shows outbound packets and no replies",
+    "RX byte counter frozen at handshake size",
+    "ICMP works after reconnect but TCP appears filtered"
+  ],
+  "flag_method": {
+    "method": "Reach the internal AD network and continue the AD attack path",
+    "location": "internal 192.168.x.0/24 behind the VPN",
+    "format": "n/a"
+  },
+  "lessons_learned": [
+    "DCO offloads crypto to the kernel; on some host/kernel combinations it silently blackholes inner traffic while the control channel still succeeds.",
+    "Interface up plus routes installed is not proof of a working data path; verify with tcpdump and a connect test.",
+    "A SYN scan can report all ports filtered while a TCP connect to 445 succeeds; confirm with -sT before concluding the host is firewalled."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-27"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on an HTB Pro Lab Handler instance: default DCO connect left internal TCP dead; --disable-dco restored full access to 192.168.37.0/24.",
+    "evidence": "openvpn log showed Initialization Sequence Completed and route 192.168.37.0/24; after --disable-dco, nc -vz reached 445 on three hosts and tcpdump captured SYN/SYN-ACK.",
+    "updated_at": "2026-11-27T09:55:55.384697+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on an HTB Pro Lab Handler instance: default DCO connect left internal TCP dead; --disable-dco restored full access to 192.168.37.0/24. openvpn log showed Initialization Sequence Completed and route 192.168.37.0/24; after --disable-dco, nc -vz reached 445 on three hosts and tcpdump captured SYN/SYN-ACK.",
+  "when": {
+    "signals": [
+      "VPN connected but no traffic",
+      "PUSH_REPLY applied but inner hosts dead",
+      "DCO enabled client"
+    ],
+    "services": [
+      "openvpn"
+    ],
+    "os": "Linux"
+  },
+  "steps": [
+    {
+      "id": "repoint-profile",
+      "phase": "preparation",
+      "title": "Repoint supplied profile to the live endpoint",
+      "action": "A supplied .ovpn may embed a stale hostname. Replace every connection block remote with the current target IP, keeping port/proto.",
+      "purpose": "",
+      "precondition": "",
+      "command": "sed -i -e 's/^remote .* 1194 udp/remote {target_ip} 1194 udp/' -e 's/^remote .* 8443 tcp/remote {target_ip} 8443 tcp/' profile.ovpn",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "All connection blocks point at the live target.",
+      "next_step": "",
+      "fallback": "Some labs publish the zip password (often the platform name); extract with 7z if unzip reports method 99.",
+      "risk": "low"
+    },
+    {
+      "id": "connect-without-dco",
+      "phase": "exploitation",
+      "title": "Connect with DCO disabled",
+      "action": "Force the userspace data path before blaming the lab network.",
+      "purpose": "",
+      "precondition": "",
+      "command": "openvpn --config profile.ovpn --disable-dco --verb 3",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "tun device up, pushed routes installed, and ICMP replies from the internal gateway.",
+      "next_step": "",
+      "fallback": "Check that the pushed route exists: ip route | grep {internal_subnet}.",
+      "risk": "low"
+    },
+    {
+      "id": "verify-datapath",
+      "phase": "validation",
+      "title": "Verify the data path and scan correctly",
+      "action": "Confirm bidirectional traffic with tcpdump. If a full SYN scan reports filtered while a connect test succeeds, use -sT.",
+      "purpose": "",
+      "precondition": "",
+      "command": "tcpdump -ni {tun_if} 'tcp or icmp'\nnc -vz -w 3 {host_ip} 445\nnmap -Pn -n -sT -p 445,135,3389 {host_ip}",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "SYN/SYN-ACK pairs visible and connect scan reports open ports.",
+      "next_step": "",
+      "fallback": "Re-check DNS/hosts entries; do not trust a single filtered SYN scan result.",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "repoint-profile",
+      "phase": "preparation",
+      "title": "Repoint supplied profile to the live endpoint",
+      "action": "A supplied .ovpn may embed a stale hostname. Replace every connection block remote with the current target IP, keeping port/proto.",
+      "purpose": "",
+      "precondition": "",
+      "command": "sed -i -e 's/^remote .* 1194 udp/remote {target_ip} 1194 udp/' -e 's/^remote .* 8443 tcp/remote {target_ip} 8443 tcp/' profile.ovpn",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "All connection blocks point at the live target.",
+      "next_step": "",
+      "fallback": "Some labs publish the zip password (often the platform name); extract with 7z if unzip reports method 99.",
+      "risk": "low"
+    },
+    {
+      "id": "connect-without-dco",
+      "phase": "exploitation",
+      "title": "Connect with DCO disabled",
+      "action": "Force the userspace data path before blaming the lab network.",
+      "purpose": "",
+      "precondition": "",
+      "command": "openvpn --config profile.ovpn --disable-dco --verb 3",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "tun device up, pushed routes installed, and ICMP replies from the internal gateway.",
+      "next_step": "",
+      "fallback": "Check that the pushed route exists: ip route | grep {internal_subnet}.",
+      "risk": "low"
+    },
+    {
+      "id": "verify-datapath",
+      "phase": "validation",
+      "title": "Verify the data path and scan correctly",
+      "action": "Confirm bidirectional traffic with tcpdump. If a full SYN scan reports filtered while a connect test succeeds, use -sT.",
+      "purpose": "",
+      "precondition": "",
+      "command": "tcpdump -ni {tun_if} 'tcp or icmp'\nnc -vz -w 3 {host_ip} 445\nnmap -Pn -n -sT -p 445,135,3389 {host_ip}",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "SYN/SYN-ACK pairs visible and connect scan reports open ports.",
+      "next_step": "",
+      "fallback": "Re-check DNS/hosts entries; do not trust a single filtered SYN scan result.",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "openvpn",
+    "ip",
+    "tcpdump",
+    "ping",
+    "nc"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T09:55:55.384760+00:00",
+  "updated_at": "2026-11-27T09:55:55.419038+00:00"
+}

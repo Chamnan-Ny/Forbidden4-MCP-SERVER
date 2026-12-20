@@ -1,0 +1,238 @@
+{
+  "id": "legeek117-battlectf2026-writeups-0a54d3e777c6",
+  "technique_id": "TECH-E11D4B0931FFEB8C",
+  "name": "PWN#Epsilon — RISC-V Stack Canary Leak + ROP",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" prompt:",
+  "concept": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" prompt:",
+  "objective": "Reproduce the documented solution for PWN#Epsilon — RISC-V Stack Canary Leak + ROP and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. Reconnaissance",
+    "1. Reconnaissance (command 2)",
+    "1. Reconnaissance (command 3)",
+    "Stage 1 — Canary leak via `%s"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the '5. Flag' section.",
+    "location": "5. Flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [
+    "Static + stripped ≠ hard. On RISC-V (and any static binary), the entire syscall surface is reachable from inside the binary; you don't need a libc leak. A single li a7, ; ecall stub plus a few stack-spilling gadgets is enough to call any syscall.",
+    "RVC gadget hunting is forgiving. Compressed 16-bit instructions mean there are *lots* of half-aligned c.ldsp / jr ra sequences to choose from. The trick is finding ones whose addi16sp increment matches the slots you actually need to fill — picking three different gadgets with three different addi16s",
+    "RISC-V canary LSB is your friend. Like x86-64, RISC-V stack cookies terminate with 0x00, which %s honors. One byte of overwrite turns the canary into a printable string and leaks the upper 7 bytes. The catch on this challenge: any of those 7 bytes may also be 0x00, so the leak is probabilistic — jus",
+    "su=nobody ≠ dead end. socat drops to nobody (uid 65534), but /flag/flag.txt is mode 444 and world-readable, so once you have any shell the flag is one cat away.",
+    "qemu-riscv64-static ≠ ASLR. The binary is mapped at a fixed address inside QEMU user-mode, so the file vaddr of \"/bin/sh\" and the gadgets is identical across every connection — no need to leak a base address."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Legeek117/battlectf2026_writeups",
+    "url": "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-epsilon.md",
+    "author": "Legeek117",
+    "license": "not stated",
+    "path": "writeups/pwn/pwn-epsilon.md",
+    "commit": "22ceb19d52c85bcfcd4bdc0c2395ebe352178bad",
+    "retrieved_at": "2026-11-26T18:00:56.750205+00:00",
+    "content_sha256": "3f7f0840a52a97c16142c814fcd39e9c7dc87c38a3ffe6b994e5bbe074ecca3d",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9a05feb6a9b17eddd1be272d2f22a9171a4ba6150edf5e1ef3c80b7469ce2391",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "bash",
+          "error": "bash: line 3: `       version 1 (GNU/Linux), statically linked,'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-epsilon.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-epsilon.md"
+  ],
+  "source_repository": "Legeek117/battlectf2026_writeups",
+  "author": "Legeek117",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:56.750243+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "PWN#Epsilon — RISC-V Stack Canary Leak + ROP",
+      "buffer_overflow",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-reconnaissance",
+      "phase": "recon",
+      "title": "1. Reconnaissance",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp",
+      "purpose": "",
+      "precondition": "",
+      "command": "file vault\nvault: ELF 64-bit LSB executable, UCB RISC-V, RVC, double-float ABI,\n       version 1 (GNU/Linux), statically linked,\n       BuildID[sha1]=8853ac948f2a7eaee1cb7640e5a3b247c1141a26,\n       for GNU/Linux 4.15.0, stripped",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-reconnaissance-command-2",
+      "phase": "recon",
+      "title": "1. Reconnaissance (command 2)",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp",
+      "purpose": "",
+      "precondition": "",
+      "command": "# /entrypoint.sh (read post-shell)\nexec socat -d -d TCP-LISTEN:5000,reuseaddr,fork \\\n    EXEC:\"qemu-riscv64-static /challenge/vault\",su=nobody",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-reconnaissance-command-3",
+      "phase": "recon",
+      "title": "1. Reconnaissance (command 3)",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp\n\nDocumented artifact:\nEnter your name: \nLeave a message for the vault keeper: \nMessage received.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "stage-1-canary-leak-via-s",
+      "phase": "analysis",
+      "title": "Stage 1 — Canary leak via `%s`",
+      "action": "The name buffer is exactly 64 bytes, but read() accepts more and printf(\"%s\", name) walks past the null terminator. RISC-V stack-canary layout (LSB first) places a mandatory 0x00 byte at the bottom of the canary, which printf would normally stop at. By writing 65 bytes (64 filler + one byte overwriting that null LSB), we turn the canary into a printable string and leak the upper 7 bytes: Caveat: if any of b1..b7 is itself 0x00, the leak is truncated early. Empirically ~30–60 % of attempts fail t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "AAAA...AAAA B | 00 b1 b2 b3 b4 b5 b6 b7 | saved s0 | saved ra\n              ^-- overwritten to 'B' (0x42), so printf walks through",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-reconnaissance",
+      "phase": "recon",
+      "title": "1. Reconnaissance",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp",
+      "purpose": "",
+      "precondition": "",
+      "command": "file vault\nvault: ELF 64-bit LSB executable, UCB RISC-V, RVC, double-float ABI,\n       version 1 (GNU/Linux), statically linked,\n       BuildID[sha1]=8853ac948f2a7eaee1cb7640e5a3b247c1141a26,\n       for GNU/Linux 4.15.0, stripped",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-reconnaissance-command-2",
+      "phase": "recon",
+      "title": "1. Reconnaissance (command 2)",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp",
+      "purpose": "",
+      "precondition": "",
+      "command": "# /entrypoint.sh (read post-shell)\nexec socat -d -d TCP-LISTEN:5000,reuseaddr,fork \\\n    EXEC:\"qemu-riscv64-static /challenge/vault\",su=nobody",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-reconnaissance-command-3",
+      "phase": "recon",
+      "title": "1. Reconnaissance (command 3)",
+      "action": "The binary is statically linked and stripped — good news (every libc gadget we need is in the binary itself, no PIE/ASLR to worry about) and bad news (no symbols, so gadgets must be located by disassembling raw bytes). Remote service is exposed through socat: So each TCP connection forks a fresh qemu-riscv64-static running /challenge/vault, dropping privileges to nobody. The CTF infra forwards external port 5003 → container port 5000. The interaction is a classic two-stage \"name + message\" promp\n\nDocumented artifact:\nEnter your name: \nLeave a message for the vault keeper: \nMessage received.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Stage 1 — Canary leak via `%s`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "stage-1-canary-leak-via-s",
+      "phase": "analysis",
+      "title": "Stage 1 — Canary leak via `%s`",
+      "action": "The name buffer is exactly 64 bytes, but read() accepts more and printf(\"%s\", name) walks past the null terminator. RISC-V stack-canary layout (LSB first) places a mandatory 0x00 byte at the bottom of the canary, which printf would normally stop at. By writing 65 bytes (64 filler + one byte overwriting that null LSB), we turn the canary into a printable string and leak the upper 7 bytes: Caveat: if any of b1..b7 is itself 0x00, the leak is truncated early. Empirically ~30–60 % of attempts fail t",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "AAAA...AAAA B | 00 b1 b2 b3 b4 b5 b6 b7 | saved s0 | saved ra\n              ^-- overwritten to 'B' (0x42), so printf walks through",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "socat",
+    "python",
+    "pwntools",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:57.509689+00:00",
+  "updated_at": "2026-11-26T18:00:57.509704+00:00"
+}

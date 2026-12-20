@@ -1,0 +1,199 @@
+{
+  "id": "p4-team-ctf-788e1110d4fb",
+  "technique_id": "TECH-670349D3BFD5CA54",
+  "name": "babyshell [242 points] (38 solves)",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "2020 11 20 Dragonctf",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    ".NET",
+    "Git"
+  ],
+  "description": "We found ourselves with a qemu image, which after quick google, can be unpacked with a simple lz4 initramfs.release.img.lz4 | cpio -i. There we can inspect /init Interesting parts being /bin/server. /bin/cttyhack turned out to be regular cttyhack. Also, entire file system is read-only mount -o remount,ro /",
+  "concept": "We found ourselves with a qemu image, which after quick google, can be unpacked with a simple lz4 initramfs.release.img.lz4 | cpio -i. There we can inspect /init Interesting parts being /bin/server. /bin/cttyhack turned out to be regular cttyhack. Also, entire file system is read-only mount -o remount,ro /",
+  "objective": "Reproduce the documented solution for babyshell [242 points] (38 solves) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Part 0: research",
+    "Part 1: inspecting the binary",
+    "Part 1: inspecting the binary (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "DrgnS{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "p4-team/ctf",
+    "url": "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2020-11-20-dragonctf/babyshell/README.md",
+    "author": "p4-team",
+    "license": "not stated",
+    "path": "2020-11-20-dragonctf/babyshell/README.md",
+    "commit": "d7862e2c995fb04599a71f601d3fdababf52934b",
+    "retrieved_at": "2026-11-26T13:49:12.272188+00:00",
+    "content_sha256": "6016e4ee2b10fb1dc9648dc28778fa7c658add2b7a0666751abee0378c10df59",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6f01f6c68d5302a4221924ac93fbbbb79de1dd5ac3226884be50f724542d0532",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2020-11-20-dragonctf/babyshell/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2020-11-20-dragonctf/babyshell/README.md"
+  ],
+  "source_repository": "p4-team/ctf",
+  "author": "p4-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:49:12.272227+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "babyshell [242 points] (38 solves)",
+      "encoding",
+      "2020 11 20 Dragonctf"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "part-0-research",
+      "phase": "analysis",
+      "title": "Part 0: research",
+      "action": "We found ourselves with a qemu image, which after quick google, can be unpacked with a simple lz4 initramfs.release.img.lz4 | cpio -i. There we can inspect /init Interesting parts being /bin/server. /bin/cttyhack turned out to be regular cttyhack. Also, entire file system is read-only mount -o remount,ro /",
+      "purpose": "",
+      "precondition": "",
+      "command": "#! /bin/sh\nmount -t devtmpfs dev /dev\nmount -t proc proc /proc\nmount -t sysfs sysfs /sys\n\nsysctl -w user.max_user_namespaces=0\nip link set up dev lo\nadduser -D -s /bin/sh -u 1000 user\n\nmount -o remount,ro /\n\n/bin/server\nsetsid /bin/cttyhack login -f user\n\npoweroff -d 1 -n -f",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Part 1: inspecting the binary",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "part-1-inspecting-the-binary",
+      "phase": "analysis",
+      "title": "Part 1: inspecting the binary",
+      "action": "A quick glance in ghidra showed that binary starts SSL server and binds on 127.0.0.1:4433: The handler functions looks something like this: So, we just need to open SSL connection to the server and we get the flag? Should be easy...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "init_openssl();\n  ssl_ctx = create_context();\n  configure_context(ssl_ctx);\n  socket = create_socket();\n  while( true ) {\n    addr = 0x10;\n\n    // stack string '\\ntset'\n    local_16 = 0x74736574;\n    local_12 = 10;\n\n    status = accept(socket, &sockaddr, &addr);\n    if (status < 0)\n        break;\n\n    ssl_con = SSL_new(ssl_ctx);\n    SSL_set_fd(ssl_con,status);\n    status = SSL_accept(ssl_con);\n    if (status < 1) {\n      ERR_print_errors_fp(stderr);\n    }\n    else {\n      handler(ssl_con);\n    }\n    SSL_shutdown(ssl_con);\n    SSL_free(ssl_con);\n    close(status);\n  }",
+      "language": "c",
+      "tool": "",
+      "expected": "showed that binary starts SSL server and binds on 127.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "part-1-inspecting-the-binary-command-2",
+      "phase": "analysis",
+      "title": "Part 1: inspecting the binary (command 2)",
+      "action": "A quick glance in ghidra showed that binary starts SSL server and binds on 127.0.0.1:4433: The handler functions looks something like this: So, we just need to open SSL connection to the server and we get the flag? Should be easy...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// this value is NOT seeded!\n  int not_rand_val = rand();\n  snprintf(buf,0x7f,\"%d\\n\", not_rand_val);\n  int buf_len = strlen(buf);\n  SSL_write(ssl,buf, buf_len);\n  SSL_read(ssl,buf,0x80);\n  buf_to_int = atoi(buf);\n  if (not_rand_val == buf_to_int) {\n    char* flag = get_flag();\n    int flag_len = strlen(flag);\n    SSL_write(ssl, flag, flag_len);\n  }",
+      "language": "c",
+      "tool": "",
+      "expected": "showed that binary starts SSL server and binds on 127.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "part-0-research",
+      "phase": "analysis",
+      "title": "Part 0: research",
+      "action": "We found ourselves with a qemu image, which after quick google, can be unpacked with a simple lz4 initramfs.release.img.lz4 | cpio -i. There we can inspect /init Interesting parts being /bin/server. /bin/cttyhack turned out to be regular cttyhack. Also, entire file system is read-only mount -o remount,ro /",
+      "purpose": "",
+      "precondition": "",
+      "command": "#! /bin/sh\nmount -t devtmpfs dev /dev\nmount -t proc proc /proc\nmount -t sysfs sysfs /sys\n\nsysctl -w user.max_user_namespaces=0\nip link set up dev lo\nadduser -D -s /bin/sh -u 1000 user\n\nmount -o remount,ro /\n\n/bin/server\nsetsid /bin/cttyhack login -f user\n\npoweroff -d 1 -n -f",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Part 1: inspecting the binary",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "part-1-inspecting-the-binary",
+      "phase": "analysis",
+      "title": "Part 1: inspecting the binary",
+      "action": "A quick glance in ghidra showed that binary starts SSL server and binds on 127.0.0.1:4433: The handler functions looks something like this: So, we just need to open SSL connection to the server and we get the flag? Should be easy...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "init_openssl();\n  ssl_ctx = create_context();\n  configure_context(ssl_ctx);\n  socket = create_socket();\n  while( true ) {\n    addr = 0x10;\n\n    // stack string '\\ntset'\n    local_16 = 0x74736574;\n    local_12 = 10;\n\n    status = accept(socket, &sockaddr, &addr);\n    if (status < 0)\n        break;\n\n    ssl_con = SSL_new(ssl_ctx);\n    SSL_set_fd(ssl_con,status);\n    status = SSL_accept(ssl_con);\n    if (status < 1) {\n      ERR_print_errors_fp(stderr);\n    }\n    else {\n      handler(ssl_con);\n    }\n    SSL_shutdown(ssl_con);\n    SSL_free(ssl_con);\n    close(status);\n  }",
+      "language": "c",
+      "tool": "",
+      "expected": "showed that binary starts SSL server and binds on 127.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "part-1-inspecting-the-binary-command-2",
+      "phase": "analysis",
+      "title": "Part 1: inspecting the binary (command 2)",
+      "action": "A quick glance in ghidra showed that binary starts SSL server and binds on 127.0.0.1:4433: The handler functions looks something like this: So, we just need to open SSL connection to the server and we get the flag? Should be easy...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// this value is NOT seeded!\n  int not_rand_val = rand();\n  snprintf(buf,0x7f,\"%d\\n\", not_rand_val);\n  int buf_len = strlen(buf);\n  SSL_write(ssl,buf, buf_len);\n  SSL_read(ssl,buf,0x80);\n  buf_to_int = atoi(buf);\n  if (not_rand_val == buf_to_int) {\n    char* flag = get_flag();\n    int flag_len = strlen(flag);\n    SSL_write(ssl, flag, flag_len);\n  }",
+      "language": "c",
+      "tool": "",
+      "expected": "showed that binary starts SSL server and binds on 127.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "pwntools",
+    "file",
+    "openssl",
+    "ghidra",
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:49:12.604665+00:00",
+  "updated_at": "2026-11-26T13:49:12.604677+00:00"
+}

@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "linux-volatility3-remote-isf-symbol-resolution",
+  "technique_id": "TECH-6B5E372034656BC4",
+  "name": "Volatility 3 Remote ISF Symbol Resolution",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "memory_forensics",
+  "platform": "Linux memory dumps / Volatility 3",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Volatility 3",
+    "Linux ISF",
+    "GitHub Releases"
+  ],
+  "description": "Volatility 3 requires a kernel-specific ISF symbol table for Linux. Instead of building a Volatility 2 profile or generating an ISF with dwarf2json, point Volatility 3 at the Abyss-W4tcher banners index with --remote-isf-url; it matches the kernel banner from the dump, downloads the correct release asset, and runs Linux plugins.",
+  "concept": "Automatically resolve Linux kernel symbols for Volatility 3 and run memory-forensics plugins.",
+  "objective": "Automatically resolve Linux kernel symbols for Volatility 3 and run memory-forensics plugins.",
+  "prerequisites": [],
+  "indicators": [
+    "Linux memory dump",
+    "Volatility 3 reports an unsatisfied symbol_table_name requirement",
+    "no built-in Linux profile",
+    "room recommends Volatility 2.6.1 or custom profile creation"
+  ],
+  "flag_method": {
+    "method": "Resolve symbols, then recover bash history, page-cache files, hashes, and persistence artifacts.",
+    "location": "Linux memory image",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Volatility 3 has no built-in Linux profiles; the remote ISF index avoids manual profile/ISF generation.",
+    "The Abyss-W4tcher ISF paths moved to GitHub Releases; use the banners index rather than hardcoding old raw paths.",
+    "If symbol lookup is stale, run once with --clear-cache.",
+    "pagecache.InodePages can fail with 0-byte dumps on some kernels due to struct page anonymous union offsets; Volatility 2 or a patched extractor is the fallback."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on Profiles: banners identified Linux 5.4.0-166-generic, the remote ISF URL downloaded the matching symbols, and linux.pslist/linux.bash/linux.pagecache.Files ran successfully.",
+    "evidence": "Process list, bash history (root password/attacker commands), and page-cache paths for pkexecc and the root crontab were recovered.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T17:35:47.655541+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on Profiles: banners identified Linux 5.4.0-166-generic, the remote ISF URL downloaded the matching symbols, and linux.pslist/linux.bash/linux.pagecache.Files ran successfully. Process list, bash history (root password/attacker commands), and page-cache paths for pkexecc and the root crontab were recovered.",
+  "when": {
+    "signals": [
+      "Linux memory image",
+      "Volatility 3 cannot find a symbol table",
+      "need pslist/bash/pagecache analysis"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "banner",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the kernel banner",
+      "action": "Run the banner plugin; it does not need symbols and reveals the exact kernel build.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol -f memory.mem banners.Banners",
+      "commands": [
+        {
+          "shell": "vol -f memory.mem banners.Banners",
+          "description": "",
+          "expected": "A Linux version string such as 5.4.0-166-generic #183-Ubuntu."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A Linux version string such as 5.4.0-166-generic #183-Ubuntu.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings on the dump and grep for 'Linux version'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "remote-isf",
+      "order": 2,
+      "phase": "setup",
+      "title": "Run with the remote ISF index",
+      "action": "Pass the Abyss-W4tcher banners index; Volatility 3 matches the banner and downloads the correct ISF automatically.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol --remote-isf-url 'https://github.com/Abyss-W4tcher/volatility3-symbols/raw/master/banners/banners.json' -f memory.mem linux.pslist.PsList",
+      "commands": [
+        {
+          "shell": "vol --remote-isf-url 'https://github.com/Abyss-W4tcher/volatility3-symbols/raw/master/banners/banners.json' -f memory.mem linux.pslist.PsList",
+          "description": "",
+          "expected": "Process list output instead of a symbol-table requirement error."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Process list output instead of a symbol-table requirement error.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Download banners_plain.json, grep the exact banner, fetch the release .json.xz, decompress it into volatility3/symbols/linux/.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "linux-plugins",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Run Linux memory plugins",
+      "action": "Use bash history for command/password recovery and page-cache plugins for file paths/inodes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol ... -f memory.mem linux.bash.Bash; vol ... -f memory.mem linux.pagecache.Files",
+      "commands": [
+        {
+          "shell": "vol ... -f memory.mem linux.bash.Bash; vol ... -f memory.mem linux.pagecache.Files",
+          "description": "",
+          "expected": "Bash history and page-cache file listing, including suspicious binaries and cron files."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Bash history and page-cache file listing, including suspicious binaries and cron files.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use linux.pslist/psaux, linux.netstat/sockstat, linux.enumerate_files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pagecache-note",
+      "order": 4,
+      "phase": "verification",
+      "title": "Handle page-cache dump limitations",
+      "action": "InodePages may emit 0-byte dumps on kernels where the page struct's anonymous union hides mapping/index. Fall back to Volatility 2 linux_find_file or a patched page-cache extractor.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol ... linux.pagecache.InodePages --find=/path/to/file --dump",
+      "commands": [
+        {
+          "shell": "vol ... linux.pagecache.InodePages --find=/path/to/file --dump",
+          "description": "",
+          "expected": "A non-empty extracted file; compute its hash or read its contents."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A non-empty extracted file; compute its hash or read its contents.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Volatility 2.6.1 with a custom profile, or patch the page struct mapping/index offsets for the kernel.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "banner",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the kernel banner",
+      "action": "Run the banner plugin; it does not need symbols and reveals the exact kernel build.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol -f memory.mem banners.Banners",
+      "commands": [
+        {
+          "shell": "vol -f memory.mem banners.Banners",
+          "description": "",
+          "expected": "A Linux version string such as 5.4.0-166-generic #183-Ubuntu."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A Linux version string such as 5.4.0-166-generic #183-Ubuntu.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings on the dump and grep for 'Linux version'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "remote-isf",
+      "order": 2,
+      "phase": "setup",
+      "title": "Run with the remote ISF index",
+      "action": "Pass the Abyss-W4tcher banners index; Volatility 3 matches the banner and downloads the correct ISF automatically.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol --remote-isf-url 'https://github.com/Abyss-W4tcher/volatility3-symbols/raw/master/banners/banners.json' -f memory.mem linux.pslist.PsList",
+      "commands": [
+        {
+          "shell": "vol --remote-isf-url 'https://github.com/Abyss-W4tcher/volatility3-symbols/raw/master/banners/banners.json' -f memory.mem linux.pslist.PsList",
+          "description": "",
+          "expected": "Process list output instead of a symbol-table requirement error."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Process list output instead of a symbol-table requirement error.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Download banners_plain.json, grep the exact banner, fetch the release .json.xz, decompress it into volatility3/symbols/linux/.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "linux-plugins",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Run Linux memory plugins",
+      "action": "Use bash history for command/password recovery and page-cache plugins for file paths/inodes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol ... -f memory.mem linux.bash.Bash; vol ... -f memory.mem linux.pagecache.Files",
+      "commands": [
+        {
+          "shell": "vol ... -f memory.mem linux.bash.Bash; vol ... -f memory.mem linux.pagecache.Files",
+          "description": "",
+          "expected": "Bash history and page-cache file listing, including suspicious binaries and cron files."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Bash history and page-cache file listing, including suspicious binaries and cron files.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use linux.pslist/psaux, linux.netstat/sockstat, linux.enumerate_files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pagecache-note",
+      "order": 4,
+      "phase": "verification",
+      "title": "Handle page-cache dump limitations",
+      "action": "InodePages may emit 0-byte dumps on kernels where the page struct's anonymous union hides mapping/index. Fall back to Volatility 2 linux_find_file or a patched page-cache extractor.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "vol ... linux.pagecache.InodePages --find=/path/to/file --dump",
+      "commands": [
+        {
+          "shell": "vol ... linux.pagecache.InodePages --find=/path/to/file --dump",
+          "description": "",
+          "expected": "A non-empty extracted file; compute its hash or read its contents."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A non-empty extracted file; compute its hash or read its contents.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Volatility 2.6.1 with a custom profile, or patch the page struct mapping/index offsets for the kernel.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "vol",
+    "curl",
+    "xz"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T17:35:47.658425+00:00",
+  "updated_at": "2026-12-02T17:35:47.703057+00:00"
+}

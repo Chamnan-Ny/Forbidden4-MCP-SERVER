@@ -1,0 +1,458 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "seccomp notifier escape",
+    "SECCOMP_USER_NOTIF",
+    "supervisor compromise"
+  ],
+  "related_techniques": [
+    "seccomp-bypass",
+    "got-overwrite"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Notifier setup and emulated-I/O handler identified",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Wrap arithmetic and parent memory read/write proof",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Control-flow hijack or flag output",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Offset wrap accepted",
+      "Parent memory read/write achieved",
+      "GOT/return hijack and flag read"
+    ],
+    "artifacts": [
+      "notifier trace",
+      "wrap PoC",
+      "hijack output"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Notification rejected by ID validation",
+      "likely_cause": "Wrong notif ID or sequence",
+      "alternative": "Replay a valid ID from NOTIF_RECV and respect the response ordering",
+      "next_technique": "seccomp-bypass"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 60,
+    "max_minutes": 180,
+    "notes": "Kernel/notifier semantics and parent layout mapping dominate the time."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-seccomp-user-notification-escape",
+  "technique_id": "TECH-AB84F7D4E4EF05A9",
+  "name": "Seccomp user-notification — compromise the supervisor via offset wrap",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "sandbox_escape",
+  "platform": "Linux seccomp user notification (kernel >= 5.9)",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Linux",
+    "seccomp",
+    "user notification",
+    "GOT",
+    "PIE"
+  ],
+  "description": "A privileged supervisor handles a sandboxed child's syscalls through SECCOMP_USER_NOTIF. When the supervisor emulates I/O with a child-supplied offset and count, an unsigned wrap turns the copy into arbitrary read/write of the parent. Overwrite the parent's GOT and redirect execution, compromising the supervisor instead of escaping the child.",
+  "concept": "The child cannot escape seccomp, but it can corrupt the trusted process that services its notifications; the supervisor is outside the sandbox.",
+  "objective": "Gain code execution in the privileged parent by abusing an offset+count wraparound in its emulated I/O.",
+  "prerequisites": [],
+  "indicators": [
+    "SECCOMP_FILTER_FLAG_NEW_LISTENER or SECCOMP_IOCTL_NOTIF_* symbols",
+    "Parent/child architecture with an emulated read/write/open handler",
+    "offset and count both attacker-controlled",
+    "Child runs with a restrictive filter but the parent is unsandboxed"
+  ],
+  "flag_method": {
+    "method": "Execute a command in the supervisor context and read the privileged flag.",
+    "location": "Parent filesystem outside the child sandbox, often /readflag or /flag.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Attacking the supervisor is often easier than escaping the sandboxed child.",
+    "Unsigned offset+count arithmetic is a recurring notifier bug class.",
+    "The parent is outside the filter, so one GOT overwrite is enough."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2026 CTF write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T10:27:20.225977+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2026 CTF write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "seccomp notifier",
+      "emulated I/O",
+      "offset/count from child",
+      "sandbox supervisor"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "arch",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the notifier architecture",
+      "action": "Identify the listener, the notification loop, and which syscalls are emulated by the parent.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "checksec --file=./chal; seccomp-tools dump ./chal; objdump -d ./chal | grep -E 'NOTIF|ioctl|seccomp'",
+      "commands": [
+        {
+          "shell": "checksec --file=./chal; seccomp-tools dump ./chal; objdump -d ./chal | grep -E 'NOTIF|ioctl|seccomp'",
+          "description": "",
+          "expected": "NEW_LISTENER setup and NOTIF_RECV/SEND handlers in the parent."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "NEW_LISTENER setup and NOTIF_RECV/SEND handlers in the parent.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Trace with strace to see which syscalls are intercepted.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "wrap",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the offset+count wrap",
+      "action": "Locate the emulated copy and check whether offset + count is validated before the access.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "gdb -q ./chal -ex 'b *{handler_addr}' -ex run",
+      "commands": [
+        {
+          "shell": "gdb -q ./chal -ex 'b *0x{handler}' -ex run",
+          "description": "",
+          "expected": "A bounds check that overflows or is missing for large offsets."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A bounds check that overflows or is missing for large offsets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Model the arithmetic in Python: choose offset = 2^64 - k so offset+count wraps to the target.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "rw",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Turn the wrap into parent read/write",
+      "action": "Use a benign read to leak parent memory, then a write to the target address.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "# choose offset so that offset + count wraps to target\nwrap = (1 << 64) - offset_delta\niov = p64(wrap) + p64(count) + p64(target)\n# send the crafted I/O request through the emulated interface",
+      "language": "python",
+      "tool": "",
+      "expected": "Parent memory read back or modified as requested.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the wrap base for 32-bit or sign-extended arithmetic.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hijack",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Overwrite the parent GOT",
+      "action": "Leak the parent PIE base and replace a called GOT entry with system or a one-gadget.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -R ./chal | grep -E 'free|printf|puts|read'; one_gadget ./libc.so.6",
+      "commands": [
+        {
+          "shell": "objdump -R ./chal | grep -E 'free|printf|puts|read'; one_gadget ./libc.so.6",
+          "description": "",
+          "expected": "GOT entry overwritten and next call redirects execution."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "GOT entry overwritten and next call redirects execution.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Target a return address on the parent stack if the GOT is read-only.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "trigger",
+      "order": 5,
+      "phase": "verification",
+      "title": "Trigger and read the flag",
+      "action": "Send the syscall that invokes the overwritten entry with a command string.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "# after overwrite, call the hooked function with 'cat /flag' or '/readflag'",
+      "commands": [
+        {
+          "shell": "# after overwrite, call the hooked function with 'cat /flag' or '/readflag'",
+          "description": "",
+          "expected": "Flag printed by the parent."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Flag printed by the parent.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use system('/readflag') if the flag is only readable outside the child.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "arch",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the notifier architecture",
+      "action": "Identify the listener, the notification loop, and which syscalls are emulated by the parent.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "checksec --file=./chal; seccomp-tools dump ./chal; objdump -d ./chal | grep -E 'NOTIF|ioctl|seccomp'",
+      "commands": [
+        {
+          "shell": "checksec --file=./chal; seccomp-tools dump ./chal; objdump -d ./chal | grep -E 'NOTIF|ioctl|seccomp'",
+          "description": "",
+          "expected": "NEW_LISTENER setup and NOTIF_RECV/SEND handlers in the parent."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "NEW_LISTENER setup and NOTIF_RECV/SEND handlers in the parent.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Trace with strace to see which syscalls are intercepted.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "wrap",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the offset+count wrap",
+      "action": "Locate the emulated copy and check whether offset + count is validated before the access.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "gdb -q ./chal -ex 'b *{handler_addr}' -ex run",
+      "commands": [
+        {
+          "shell": "gdb -q ./chal -ex 'b *0x{handler}' -ex run",
+          "description": "",
+          "expected": "A bounds check that overflows or is missing for large offsets."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A bounds check that overflows or is missing for large offsets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Model the arithmetic in Python: choose offset = 2^64 - k so offset+count wraps to the target.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "rw",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Turn the wrap into parent read/write",
+      "action": "Use a benign read to leak parent memory, then a write to the target address.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "# choose offset so that offset + count wraps to target\nwrap = (1 << 64) - offset_delta\niov = p64(wrap) + p64(count) + p64(target)\n# send the crafted I/O request through the emulated interface",
+      "language": "python",
+      "tool": "",
+      "expected": "Parent memory read back or modified as requested.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the wrap base for 32-bit or sign-extended arithmetic.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hijack",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Overwrite the parent GOT",
+      "action": "Leak the parent PIE base and replace a called GOT entry with system or a one-gadget.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -R ./chal | grep -E 'free|printf|puts|read'; one_gadget ./libc.so.6",
+      "commands": [
+        {
+          "shell": "objdump -R ./chal | grep -E 'free|printf|puts|read'; one_gadget ./libc.so.6",
+          "description": "",
+          "expected": "GOT entry overwritten and next call redirects execution."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "GOT entry overwritten and next call redirects execution.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Target a return address on the parent stack if the GOT is read-only.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "trigger",
+      "order": 5,
+      "phase": "verification",
+      "title": "Trigger and read the flag",
+      "action": "Send the syscall that invokes the overwritten entry with a command string.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "# after overwrite, call the hooked function with 'cat /flag' or '/readflag'",
+      "commands": [
+        {
+          "shell": "# after overwrite, call the hooked function with 'cat /flag' or '/readflag'",
+          "description": "",
+          "expected": "Flag printed by the parent."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Flag printed by the parent.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use system('/readflag') if the flag is only readable outside the child.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "seccomp-tools",
+    "gdb",
+    "pwntools",
+    "checksec",
+    "objdump"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T10:27:20.226509+00:00",
+  "updated_at": "2026-12-02T10:27:38.278367+00:00"
+}

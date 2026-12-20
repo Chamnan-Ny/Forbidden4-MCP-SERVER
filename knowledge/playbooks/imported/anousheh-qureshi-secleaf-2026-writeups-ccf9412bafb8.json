@@ -1,0 +1,166 @@
+{
+  "id": "anousheh-qureshi-secleaf-2026-writeups-ccf9412bafb8",
+  "technique_id": "TECH-F76618AC141D2AD8",
+  "name": "CTF Write-up: Slow Leak",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "\"Hollow Creek Water Authority keeps losing pressure on Main 07, but every display in the control room reads normal. The repair crews have left their notes in the incident log, and they all agree that something is getting out, one drop at a time. Plug in, read the log and work out what's leaking.\"* Target URL: http://web.secleaf.xyz:8080 Flag Format: SecLeaf{...}",
+  "concept": "Issuing an initial raw HTTP request using curl confirms the side-channel headers:",
+  "objective": "Reproduce the documented solution for CTF Write-up: Slow Leak and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "3. Technical Inspection & Protocol Analysis",
+    "Raw Response Headers"
+  ],
+  "flag_method": {
+    "method": "Because indices are sampled pseudo-randomly per request, an automated script must query the endpoint with a persistent session until all 40 unique character positions (1 through 40) have been observed.",
+    "location": "4. Exploitation & Flag Recovery",
+    "format": "SecLeaf{...}"
+  },
+  "lessons_learned": [
+    "Covert Channels via HTTP Headers: Custom HTTP headers (X-*) can serve as data exfiltration vectors that bypass naive body-content inspection and client UI rendering.",
+    "Stateful Automation: Retaining cookies via requests.Session() or WebRequestSession is critical when server-side logic enforces progressive sequence tracking.",
+    "Fragment Reassembly: When streams arrive out-of-order, index metadata (X-Drip-Serial: X/40) enables deterministic reconstruction regardless of network jitter or randomization."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "anousheh-qureshi/secleaf-2026-writeups",
+    "url": "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/web/Slow_Leak.md",
+    "author": "anousheh-qureshi",
+    "license": "not stated",
+    "path": "web/Slow_Leak.md",
+    "commit": "8bdbec0f3c0b61d662dda69300d73599116a44f1",
+    "retrieved_at": "2026-11-27T10:18:20.646790+00:00",
+    "content_sha256": "29fda9331241e73e67f7fc7e5ef66f051e6b081f9e2712458915b8365f03730f",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "a760b3a925ae5624dd74952c16aa37e21d57c9171e591c04aade7776b3eb33b7",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/web/Slow_Leak.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/anousheh-qureshi/secleaf-2026-writeups/blob/8bdbec0f3c0b61d662dda69300d73599116a44f1/web/Slow_Leak.md"
+  ],
+  "source_repository": "anousheh-qureshi/secleaf-2026-writeups",
+  "author": "anousheh-qureshi",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:18:20.646826+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "CTF Write-up: Slow Leak",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "3-technical-inspection-protocol-analysis",
+      "phase": "analysis",
+      "title": "3. Technical Inspection & Protocol Analysis",
+      "action": "Issuing an initial raw HTTP request using curl confirms the side-channel headers:",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -i http://web.secleaf.xyz:8080/",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Raw Response Headers",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "raw-response-headers",
+      "phase": "analysis",
+      "title": "Raw Response Headers",
+      "action": "X-Drip: Contains a single leaked character (S). X-Drip-Serial: Supplies the character's exact 1-based position and total length (1/40). Set-Cookie: Contains a signed JSON session token preserving the client's drop counter and sequence seed. Repeating the request while preserving the session cookie returns a different index and character:",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -i -b cookie.txt -c cookie.txt http://web.secleaf.xyz:8080/",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\nX-Drip: S\nX-Drip-Serial: 1/40\nSet-Cookie: work_order=eyJkcm9wcyI6MSwic2VlZCI6MTQyMDQ1MTUwOH0...; HttpOnly; Path=/; SameSite=Lax\n...\nHTTP/1.1 200 OK\nX-Drip: 3\nX-Drip-Serial: 18/40\nSet-Cookie: work_order=eyJkcm9wcyI6Miwic2VlZCI6MTIwNTE3OTI0MX0...",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "3-technical-inspection-protocol-analysis",
+      "phase": "analysis",
+      "title": "3. Technical Inspection & Protocol Analysis",
+      "action": "Issuing an initial raw HTTP request using curl confirms the side-channel headers:",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -i http://web.secleaf.xyz:8080/",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Raw Response Headers",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "raw-response-headers",
+      "phase": "analysis",
+      "title": "Raw Response Headers",
+      "action": "X-Drip: Contains a single leaked character (S). X-Drip-Serial: Supplies the character's exact 1-based position and total length (1/40). Set-Cookie: Contains a signed JSON session token preserving the client's drop counter and sequence seed. Repeating the request while preserving the session cookie returns a different index and character:",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl -i -b cookie.txt -c cookie.txt http://web.secleaf.xyz:8080/",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\nX-Drip: S\nX-Drip-Serial: 1/40\nSet-Cookie: work_order=eyJkcm9wcyI6MSwic2VlZCI6MTQyMDQ1MTUwOH0...; HttpOnly; Path=/; SameSite=Lax\n...\nHTTP/1.1 200 OK\nX-Drip: 3\nX-Drip-Serial: 18/40\nSet-Cookie: work_order=eyJkcm9wcyI6Miwic2VlZCI6MTIwNTE3OTI0MX0...",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:18:21.855910+00:00",
+  "updated_at": "2026-11-27T10:18:21.855931+00:00"
+}

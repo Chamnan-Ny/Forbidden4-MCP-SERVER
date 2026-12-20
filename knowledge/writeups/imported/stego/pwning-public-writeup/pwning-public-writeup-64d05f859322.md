@@ -1,0 +1,89 @@
+# stego100 unreadable
+
+> Companion write-up derived from a structured playbook.
+> Technique ID: `TECH-692CCB874381B0B3`
+> Repository: pwning/public-writeup
+> Original path: hitcon2015/stego100-unreadable/writeup.md
+> Source: https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2015/stego100-unreadable/writeup.md
+> License: not stated
+> Validation: unverified
+> Verification: imported
+> Category: steganography
+
+**Category:** `steganography`
+**Subcategory:** `general`
+**Platform:** Hitcon 2015
+**Difficulty:** 
+
+## Description
+
+Stego 100 - Unreadable Shown above is <REDACTED_FLAG>'s output. flag <REDACTED_FLAG>
+
+## Concept
+
+Stego 100 - Unreadable Shown above is <REDACTED_FLAG>'s output. flag <REDACTED_FLAG>
+
+## Objective
+
+Reproduce the documented solution for stego100 unreadable and recover the flag.
+
+## Validation Notes
+
+Extracted from a public write-up; not independently reproduced or executed in a challenge environment.
+
+## Indicators
+
+- Documented command 1
+
+## Tools
+
+file, ida
+
+## Phases
+
+### analysis: Documented command 1
+
+Run the documented command 1 and inspect its output.
+
+Documented artifact:
+....-Sc(EzfhBR0JG..
+....>@....VJ....
+....o+....Fj....
+................
+................
+....[5o-[+......
+....[[..`&j@....
+....ly....8u....
+....I+....P6....
+....sg..iK......
+................
+................
+....zTV}?e......
+....X4..k4Ck....
+....xY....T=....
+....\:..ESJ~....
+....dZY?wa......
+................
+................
+....b-o(hC49....
+........~G......
+..........lC....
+..........8x....
+....M\UNsl......
+................
+................
+........CR......
+........8x......
+....n99+(:'F7<..
+..d&........d#..
+..E|........8h..
+
+## Source
+
+- Repository: `pwning/public-writeup`
+- Path: `hitcon2015/stego100-unreadable/writeup.md`
+- Commit: `f335f8e27289ab8cc74a0bb76006b4c852e37af5`
+- URL: https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2015/stego100-unreadable/writeup.md
+
+This companion is a derived methodology document, not a copy of the
+original article. See the source URL for the author's full text.

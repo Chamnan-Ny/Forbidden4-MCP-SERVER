@@ -1,0 +1,226 @@
+{
+  "id": "ir0nstone-cybersec-notes-a992d2f6400a",
+  "technique_id": "TECH-7F36739171113D37",
+  "name": "ret2dlresolve",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [],
+  "description": "During a ret2dlresolve, the attacker tricks the binary into resolving a function of its choice (such as system) into the PLT. This then means the attacker can use the PLT function as if it was originally part of the binary, bypassing ASLR (if present) and requiring no libc leaks.",
+  "concept": "During a ret2dlresolve, the attacker tricks the binary into resolving a function of its choice (such as system) into the PLT. This then means the attacker can use the PLT function as if it was originally part of the binary, bypassing ASLR (if present) and requiring no libc leaks.",
+  "objective": "Reproduce the documented solution for ret2dlresolve and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Structures",
+    "JMPREL",
+    "JMPREL (command 2)",
+    "SYMTAB"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ir0nstone/cybersec-notes",
+    "url": "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/stack/ret2dlresolve/README.md",
+    "author": "ir0nstone",
+    "license": "GPL",
+    "path": "binexp/stack/ret2dlresolve/README.md",
+    "commit": "9606cbb4d8cbef2cc7f33cc85e3391d218e576fa",
+    "retrieved_at": "2026-11-26T11:51:10.582257+00:00",
+    "content_sha256": "dc25d41ab7383c470b8d25ba5a151fe88d7cd762bc89dbb4fc67f880d5b45df9",
+    "usage_note": "Derived methodology; source repository license: GPL.",
+    "playbook_sha256": "5dd9ece439cfa8d5bad95a079eb2da9d8619dc7d102a5c890d7546f9aeb4bd3b",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/stack/ret2dlresolve/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ir0nstone/cybersec-notes/blob/9606cbb4d8cbef2cc7f33cc85e3391d218e576fa/binexp/stack/ret2dlresolve/README.md"
+  ],
+  "source_repository": "ir0nstone/cybersec-notes",
+  "author": "ir0nstone",
+  "license": "GPL",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:51:10.582281+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "ret2dlresolve",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "structures",
+      "phase": "analysis",
+      "title": "Structures",
+      "action": "There are 3 structures we need to fake.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "$readelf -d source\n\nDynamic section at offset 0x2f14 contains 24 entries:\n  Tag        Type                         Name/Value\n 0x00000005 (STRTAB)                     0x804825c\n 0x00000006 (SYMTAB)                     0x804820c\n 0x00000017 (JMPREL)                     0x80482d8\n [...]",
+      "next_step": "JMPREL",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "jmprel",
+      "phase": "analysis",
+      "title": "JMPREL",
+      "action": "The JMPREL segment (.rel.plt) stores the Relocation Table, which maps each entry to a symbol. These entries are of type Elf32_Rel: The column name corresponds to our symbol name. The offset is the GOT entry for our symbol. info stores additional metadata. Note the due to this the R_SYM of gets is 1 as 0x107 >> 8 = 1.\n\nDocumented artifact:\n$readelf -r source\n\nRelocation section '.rel.dyn' at offset 0x2d0 contains 1 entry:\n Offset     Info    Type            Sym.Value  Sym. Name\n0804bffc  00000206 R_386_GLOB_DAT    00000000   __gmon_start__\n\nRelocation section '.rel.plt' at offset 0x2d8 contains 2 entries:\n Offset     Info    Type            Sym.Value  Sym. Name\n0804c00c  00000107 R_386_JUMP_SLOT   00000000   gets@GLIBC_2.0\n0804c010  00000307 R_386_JUMP_SLOT   00000000   __libc_start_main@GLIBC_2.0",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "SYMTAB",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "jmprel-command-2",
+      "phase": "analysis",
+      "title": "JMPREL (command 2)",
+      "action": "The JMPREL segment (.rel.plt) stores the Relocation Table, which maps each entry to a symbol. These entries are of type Elf32_Rel: The column name corresponds to our symbol name. The offset is the GOT entry for our symbol. info stores additional metadata. Note the due to this the R_SYM of gets is 1 as 0x107 >> 8 = 1.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef uint32_t Elf32_Addr;\ntypedef uint32_t Elf32_Word;\ntypedef struct\n{\n  Elf32_Addr    r_offset;               /* Address */\n  Elf32_Word    r_info;                 /* Relocation type and symbol index */\n} Elf32_Rel;\n/* How to extract and insert information held in the r_info field.  */\n#define ELF32_R_SYM(val)                ((val) >> 8)\n#define ELF32_R_TYPE(val)               ((val) & 0xff)",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "SYMTAB",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "symtab",
+      "phase": "analysis",
+      "title": "SYMTAB",
+      "action": "Symbol information is stores here in an Elf32_Sym struct: The most important value here is st_name as this gives the offset in STRTAB of the symbol name. The other fields are not relevant to the exploit itself.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct \n{ \n   Elf32_Word st_name ; /* Symbol name (string tbl index) */\n   Elf32_Addr st_value ; /* Symbol value */ \n   Elf32_Word st_size ; /* Symbol size */ \n   unsigned char st_info ; /* Symbol type and binding */ \n   unsigned char st_other ; /* Symbol visibility under glibc>=2.2 */ \n   Elf32_Section st_shndx ; /* Section index */ \n} Elf32_Sym ;",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "structures",
+      "phase": "analysis",
+      "title": "Structures",
+      "action": "There are 3 structures we need to fake.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "$readelf -d source\n\nDynamic section at offset 0x2f14 contains 24 entries:\n  Tag        Type                         Name/Value\n 0x00000005 (STRTAB)                     0x804825c\n 0x00000006 (SYMTAB)                     0x804820c\n 0x00000017 (JMPREL)                     0x80482d8\n [...]",
+      "next_step": "JMPREL",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "jmprel",
+      "phase": "analysis",
+      "title": "JMPREL",
+      "action": "The JMPREL segment (.rel.plt) stores the Relocation Table, which maps each entry to a symbol. These entries are of type Elf32_Rel: The column name corresponds to our symbol name. The offset is the GOT entry for our symbol. info stores additional metadata. Note the due to this the R_SYM of gets is 1 as 0x107 >> 8 = 1.\n\nDocumented artifact:\n$readelf -r source\n\nRelocation section '.rel.dyn' at offset 0x2d0 contains 1 entry:\n Offset     Info    Type            Sym.Value  Sym. Name\n0804bffc  00000206 R_386_GLOB_DAT    00000000   __gmon_start__\n\nRelocation section '.rel.plt' at offset 0x2d8 contains 2 entries:\n Offset     Info    Type            Sym.Value  Sym. Name\n0804c00c  00000107 R_386_JUMP_SLOT   00000000   gets@GLIBC_2.0\n0804c010  00000307 R_386_JUMP_SLOT   00000000   __libc_start_main@GLIBC_2.0",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "SYMTAB",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "jmprel-command-2",
+      "phase": "analysis",
+      "title": "JMPREL (command 2)",
+      "action": "The JMPREL segment (.rel.plt) stores the Relocation Table, which maps each entry to a symbol. These entries are of type Elf32_Rel: The column name corresponds to our symbol name. The offset is the GOT entry for our symbol. info stores additional metadata. Note the due to this the R_SYM of gets is 1 as 0x107 >> 8 = 1.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef uint32_t Elf32_Addr;\ntypedef uint32_t Elf32_Word;\ntypedef struct\n{\n  Elf32_Addr    r_offset;               /* Address */\n  Elf32_Word    r_info;                 /* Relocation type and symbol index */\n} Elf32_Rel;\n/* How to extract and insert information held in the r_info field.  */\n#define ELF32_R_SYM(val)                ((val) >> 8)\n#define ELF32_R_TYPE(val)               ((val) & 0xff)",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "SYMTAB",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "symtab",
+      "phase": "analysis",
+      "title": "SYMTAB",
+      "action": "Symbol information is stores here in an Elf32_Sym struct: The most important value here is st_name as this gives the offset in STRTAB of the symbol name. The other fields are not relevant to the exploit itself.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct \n{ \n   Elf32_Word st_name ; /* Symbol name (string tbl index) */\n   Elf32_Addr st_value ; /* Symbol value */ \n   Elf32_Word st_size ; /* Symbol size */ \n   unsigned char st_info ; /* Symbol type and binding */ \n   unsigned char st_other ; /* Symbol visibility under glibc>=2.2 */ \n   Elf32_Section st_shndx ; /* Section index */ \n} Elf32_Sym ;",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb",
+    "strings"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:51:10.873131+00:00",
+  "updated_at": "2026-11-26T11:51:10.873144+00:00"
+}

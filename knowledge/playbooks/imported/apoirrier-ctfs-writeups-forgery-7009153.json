@@ -1,0 +1,163 @@
+{
+  "id": "apoirrier-ctfs-writeups-forgery-7009153",
+  "technique_id": "TECH-E6728071F0ED69BB",
+  "name": "Forgery",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "CSAWQual 2021",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "We are given the following Python file: By reading it, we see that to get the flag we need to forge a signature for a string containing Cisco, Felicity or both. Let's have a closer look at the signature system. The system generates a 1024-bit prime p, selects a generator g = 3 and generates a private key x. The public key is y = g^x. For signing a message m, the message is first masked and only the 1024 least significant bits are kept. The signature is then computed as follows, by choosing a random value k: and verification is performed by checking if g^m == y^r * r^s [p].",
+  "concept": "Reproduce the documented solution for Forgery and recover the flag.",
+  "objective": "Reproduce the documented solution for Forgery and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution",
+    "Solution (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/crypto/Forgery.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "CSAWQual2021/crypto/Forgery.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:55.835251+00:00",
+    "content_sha256": "e54aa0ffdb8ad34407ba6f63fe13ab78f42f2595920e64ec9becbe831aee5057",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "22462e9b68faa8701e4157da16a28f2613b7c5091d77476a8be2d72754cd7f24",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/crypto/Forgery.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/CSAWQual2021/crypto/Forgery.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:55.835335+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Forgery",
+      "general",
+      "CSAWQual 2021"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "This cryptosystem reminds us of the ElGamal signature scheme, except that instead of hashing the message it is only masked. With a quick Google search for vulnerabilities on the ElGamal signature scheme without hash, we find a thesis by Chan. Section 3.2 shows how the ElGamal scheme without hash is not secure as we can derive forgeries from already formed signatures, and even create a forgery out of nothing by doing as follows: Select integers B, C and compute: What we can thus do is to forge su\n\nDocumented artifact:\nr' = g^B * y^C [p]\ns' = -r'C [p-1]\nm' = -r'B/C [p-1]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "This cryptosystem reminds us of the ElGamal signature scheme, except that instead of hashing the message it is only masked. With a quick Google search for vulnerabilities on the ElGamal signature scheme without hash, we find a thesis by Chan. Section 3.2 shows how the ElGamal scheme without hash is not secure as we can derive forgeries from already formed signatures, and even create a forgery out of nothing by doing as follows: Select integers B, C and compute: What we can thus do is to forge su",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nfrom Crypto.Util.number import *\n\nsh = remote(\"crypto.chal.csaw.io\", 5006)\nsh.recvuntil(\"(p,g,y): \")\ndata = sh.recvline().decode()\ndata = [int(x) for x in data.split(\" \")]\np,g,y = data[0],data[1],data[2]\n\nr = g*y % p\ns = (-r) % (p-1)\nm = (-r) % (p-1)\n\nsigned_message = b\"Cisco\".hex() + long_to_bytes(m).hex().rjust(1024//4, \"0\")\nsh.recvuntil(\"Answer:\")\nsh.sendline(signed_message)\nsh.recvuntil(\"r:\")\nsh.sendline(str(r))\nsh.recvuntil(\"s:\")\nsh.sendline(str(s))\nsh.interactive()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "This cryptosystem reminds us of the ElGamal signature scheme, except that instead of hashing the message it is only masked. With a quick Google search for vulnerabilities on the ElGamal signature scheme without hash, we find a thesis by Chan. Section 3.2 shows how the ElGamal scheme without hash is not secure as we can derive forgeries from already formed signatures, and even create a forgery out of nothing by doing as follows: Select integers B, C and compute: What we can thus do is to forge su\n\nDocumented artifact:\nr' = g^B * y^C [p]\ns' = -r'C [p-1]\nm' = -r'B/C [p-1]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "This cryptosystem reminds us of the ElGamal signature scheme, except that instead of hashing the message it is only masked. With a quick Google search for vulnerabilities on the ElGamal signature scheme without hash, we find a thesis by Chan. Section 3.2 shows how the ElGamal scheme without hash is not secure as we can derive forgeries from already formed signatures, and even create a forgery out of nothing by doing as follows: Select integers B, C and compute: What we can thus do is to forge su",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nfrom Crypto.Util.number import *\n\nsh = remote(\"crypto.chal.csaw.io\", 5006)\nsh.recvuntil(\"(p,g,y): \")\ndata = sh.recvline().decode()\ndata = [int(x) for x in data.split(\" \")]\np,g,y = data[0],data[1],data[2]\n\nr = g*y % p\ns = (-r) % (p-1)\nm = (-r) % (p-1)\n\nsigned_message = b\"Cisco\".hex() + long_to_bytes(m).hex().rjust(1024//4, \"0\")\nsh.recvuntil(\"Answer:\")\nsh.sendline(signed_message)\nsh.recvuntil(\"r:\")\nsh.sendline(str(r))\nsh.recvuntil(\"s:\")\nsh.sendline(str(s))\nsh.interactive()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python",
+    "pwntools",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:55.841291+00:00",
+  "updated_at": "2026-11-26T14:18:04.790530+00:00"
+}

@@ -1,0 +1,230 @@
+{
+  "id": "hax1ng-css-ctf-2026-return-of-nexus-cad58092068f",
+  "technique_id": "TECH-4191F8C15CFAA231",
+  "name": "Chrono II",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "classical_ciphers",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The sequel to Chrono I. This time there is no static ciphertext — only a live service that keeps re-encrypting the flag: The web UI streams a feed and exposes /capture.json, which returns a rolling log of 60 UTC-timestamped ciphertexts (one per second), each a 40-character string of the same shape as the flag, e.g.: The same flag is encrypted differently every second — the cipher is keyed by time.",
+  "concept": "Reproduce the documented solution for Chrono II and recover the flag.",
+  "objective": "Reproduce the documented solution for Chrono II and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Exploitation",
+    "Exploitation (command 2)",
+    "Exploitation (command 3)",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "A time-varying cipher is not automatically strong: if the plaintext is fixed and partly known, each timestamped sample leaks key material, and enough samples reconstruct the whole key schedule.",
+    "The known flag prefix across consecutive ticks sweeps the full 77-slot wheel — one 60-second capture is sufficient; the second capture is only to prove absolute-time alignment.",
+    "Period 77 and step 43 are coprime, so stepping by 43 visits every slot — that is exactly why a short known prefix covers the entire wheel."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/css-ctf-2026-return-of-nexus",
+    "url": "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/crypto/chrono-ii/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/chrono-ii/README.md",
+    "commit": "7cbcbb44022c3743af5d20968d431f7a55caf583",
+    "retrieved_at": "2026-11-25T15:07:48.331216+00:00",
+    "content_sha256": "1ebe9e799200016e8e3eb805491ae84f0e87c1766dd3e2c463eef91c753b28f6",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f3b1f4abe2b45a989abf382a25a0be2ea023816c1e86bef4c9d071e7b0564be7",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/crypto/chrono-ii/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/css-ctf-2026-return-of-nexus/blob/7cbcbb44022c3743af5d20968d431f7a55caf583/crypto/chrono-ii/README.md"
+  ],
+  "source_repository": "hax1ng/css-ctf-2026-return-of-nexus",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:48.331305+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Chrono II",
+      "classical_ciphers",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "PERIOD, STEP, KNOWN_PREFIX = 77, 43, 'CSSCTF'\nbase = epoch(train[0]['timestamp'])\nwheel = {}\nfor row in train:\n    tick = epoch(row['timestamp']) - base\n    for index, plain in enumerate(KNOWN_PREFIX):\n        slot = (tick + STEP * index) % PERIOD\n        shift = (ord(row['ciphertext'][index]) - ord(plain)) % 26\n        assert slot not in wheel or wheel[slot] == shift   # consistency check\n        wheel[slot] = shift\nassert len(wheel) == PERIOD      # all 77 slots recovered",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def decrypt(row):\n    tick = epoch(row['timestamp']) - base\n    index, result = 0, []\n    for cipher in row['ciphertext']:\n        slot = wheel[(tick + STEP * index) % PERIOD]\n        if cipher.isupper():   result.append(chr((ord(cipher)-65-slot) % 26 + 65)); index += 1\n        elif cipher.islower(): result.append(chr((ord(cipher)-97-slot) % 26 + 97)); index += 1\n        elif cipher.isdigit(): result.append(str((int(cipher)-slot) % 10));          index += 1\n        else:                  result.append(cipher)   # brace/underscore, no advance\n    return ''.join(result)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nRecovered 77 wheel slots; 60 training and 60 validation records agree.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "PERIOD, STEP, KNOWN_PREFIX = 77, 43, 'CSSCTF'\nbase = epoch(train[0]['timestamp'])\nwheel = {}\nfor row in train:\n    tick = epoch(row['timestamp']) - base\n    for index, plain in enumerate(KNOWN_PREFIX):\n        slot = (tick + STEP * index) % PERIOD\n        shift = (ord(row['ciphertext'][index]) - ord(plain)) % 26\n        assert slot not in wheel or wheel[slot] == shift   # consistency check\n        wheel[slot] = shift\nassert len(wheel) == PERIOD      # all 77 slots recovered",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def decrypt(row):\n    tick = epoch(row['timestamp']) - base\n    index, result = 0, []\n    for cipher in row['ciphertext']:\n        slot = wheel[(tick + STEP * index) % PERIOD]\n        if cipher.isupper():   result.append(chr((ord(cipher)-65-slot) % 26 + 65)); index += 1\n        elif cipher.islower(): result.append(chr((ord(cipher)-97-slot) % 26 + 97)); index += 1\n        elif cipher.isdigit(): result.append(str((int(cipher)-slot) % 10));          index += 1\n        else:                  result.append(cipher)   # brace/underscore, no advance\n    return ''.join(result)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "The recovery is in solve.py, which derives the wheel from the captures rather than hard-coding the flag. Step 1 — recover the wheel from the known prefix. For each row, align the known prefix CSSCTF against ciphertext positions 0–5. Position i at tick t pins slot (t + 43·i) mod 77 to the observed shift cipher[i] - plain[i] (mod 26): The assert inside the loop is what proves the model: the same slot, reached from different rows, always yields the same shift. Step 2 — decrypt every row. Walk each",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nRecovered 77 wheel slots; 60 training and 60 validation records agree.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:48.405495+00:00",
+  "updated_at": "2026-11-26T14:18:21.776665+00:00"
+}

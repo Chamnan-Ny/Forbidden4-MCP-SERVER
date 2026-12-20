@@ -1,0 +1,442 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Structured chat export or rendered chat with per-author timestamps and identities",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "CDN/access log with uid, client_ip, user_agent, path, method, and bytes",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Sealed blob to decrypt (base64/hex/binary)",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "EXIF or other independent timestamp/identity corroboration",
+      "required": false,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Mixed offsets normalized to one UTC timeline",
+      "Upload attributed to a handle via uid/IP/UA/EXIF",
+      "Exact UTC event time extracted",
+      "Key material found and sealed blob decrypted",
+      "Decoy flags rejected"
+    ],
+    "artifacts": [
+      "UTC timeline",
+      "identity graph",
+      "key-search ledger",
+      "decoy list"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 60,
+    "notes": "Most time is spent normalizing sources and enumerating key-material separators; the actual search is seconds once the actor/time are known."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-timeline-identity-keyforge",
+  "technique_id": "TECH-8C3D6F1B458459BE",
+  "name": "Mixed-timezone leak timeline to identity attribution and sealed-blob key forge",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "timeline_analysis",
+  "platform": "Chat/CDN leak investigation with mixed local offsets",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "JSON chat export",
+    "HTML render",
+    "CDN access log",
+    "EXIF",
+    "SHA-256",
+    "XOR",
+    "AES-CTR",
+    "RC4"
+  ],
+  "description": "Normalize chat, CDN/access-log, and EXIF timestamps from different local offsets to UTC; join handles to CDN UIDs, client IPs, user agents, and files; identify the exact upload event and actor; then forge key material from the actor and UTC event time and test stream-cipher layouts against a sealed blob. Includes a coverage ledger and a decoy check.",
+  "concept": "The leak is identified by cross-source correlation, and the sealed verdict key is a hash of the confirmed actor plus the exact UTC event time.",
+  "objective": "Turn a mixed-timezone artifact pile into a ranked leaker, an exact UTC event time, and a tested key-material search plan that opens the sealed blob.",
+  "prerequisites": [
+    "Authorized challenge artifacts (chat export, rendered view, logs, images, sealed blob).",
+    "No live flag or credential is stored in this playbook."
+  ],
+  "indicators": [
+    "Multiple members have different UTC offsets in the same chat export.",
+    "A CDN/access log records upload/download events with uid, client_ip, and user_agent.",
+    "A small high-entropy blob is named verdict.locked, sealed, enc, or similar.",
+    "The challenge says clocks disagree or asks to rebuild the night."
+  ],
+  "flag_method": {
+    "method": "SHA-256(handle|UTC event time) repeated XOR over the sealed blob, or the equivalent stream-cipher layout found by the forge.",
+    "location": "Sealed verdict blob in the challenge evidence.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A naive local-time comparison can put the upload before the messages that incriminate the actor.",
+    "Edit histories and deleted-message shadows often preserve the exact wording the actor tried to hide.",
+    "The key is often the confirmed actor plus the exact UTC event time; test '|' and other separators explicitly.",
+    "A pre-written 'case closed' note is a claim, not evidence; keep decoys out of the candidate set."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "license": "local",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "local",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Reproduced end-to-end on an authorized Monsoon Leak bundle: mixed offsets normalized to UTC, CDN upload attributed to the handle, SHA-256(handle|UTC event time) XOR recovered the flag. The live flag is not stored.",
+    "evidence": "Timeline reconstruction identified the actor and 2025-07-14T18:47:05Z; key forge found the pipe-separated material and recovered the sealed plaintext.",
+    "method": "python3 timeline + SHA-256 XOR",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "artifact",
+    "reviewer": "",
+    "updated_at": "2026-12-04T00:00:00+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on one authorized challenge; rerun on a second leak bundle before promoting to independently verified.",
+  "when": {
+    "signals": [
+      "mixed timezone offsets",
+      "chat export with edit_history or deleted_shadow",
+      "cdn_access.log with uid and client_ip",
+      "verdict.locked or sealed blob",
+      "timeline reconstruction",
+      "identity attribution"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "inventory",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory structured evidence",
+      "action": "List JSON/HTML/log/EXIF/archive artifacts and identify the fields that can be joined: handle, uid, client_ip, user_agent, timestamp, path, bytes, artist, software.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "reconstruct_timeline(challenge_id, paths=['/path/to/original/challenge/folder'])",
+      "commands": [
+        {
+          "shell": "reconstruct_timeline(challenge_id, paths=['/path/to/original/challenge/folder'])",
+          "description": "",
+          "expected": "A merged event table plus an identity graph; sources with zero events are reported explicitly."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A merged event table plus an identity graph; sources with zero events are reported explicitly.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Parse each source manually with jq/exiftool and normalize timestamps in a small script.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "normalize",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Normalize every timestamp to UTC",
+      "action": "Parse each message timestamp in the author's own offset, each log timestamp as UTC, and each EXIF DateTimeOriginal with its OffsetTimeOriginal. Sort the merged events by UTC.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nfrom datetime import datetime, timezone\nfor raw in timestamps:\n    print(datetime.fromisoformat(raw).astimezone(timezone.utc))\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nfrom datetime import datetime, timezone\nfor raw in timestamps:\n    print(datetime.fromisoformat(raw).astimezone(timezone.utc))\nPY",
+          "description": "",
+          "expected": "One UTC timeline; the upload event and nearby chat messages line up."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One UTC timeline; the upload event and nearby chat messages line up.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the chat.html rendered view only as a cross-check; do not trust its year if it omits one.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "attribute",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Attribute the upload to a handle",
+      "action": "Join the upload uid to members[].cdn_uid, then corroborate with the same client_ip and user_agent seen on the actor's avatar/asset fetches and with the EXIF artist/software of nearby uploads.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "attribute_identity(challenge_id, uid='CDN_UID')",
+      "commands": [
+        {
+          "shell": "attribute_identity(challenge_id, uid='CDN_UID')",
+          "description": "",
+          "expected": "A ranked suspect list with authenticated_uid_match, client_ip_match, user_agent_match, and messages_near_event evidence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A ranked suspect list with authenticated_uid_match, client_ip_match, user_agent_match, and messages_near_event evidence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If uid is absent, use the path owner /u/<uid>/ and the IP/UA uniqueness; mark ambiguous identities.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "forge",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Forge actor and event-time key material",
+      "action": "Build identity+time strings with every separator, hash/encode them, and test XOR/RC4/AES-CTR/CFB/OFB/ChaCha20 layouts. The pipe separator and the exact ISO-Z UTC time are easy to miss.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64, hashlib\nct = base64.b64decode(open('sealed_blob', 'rb').read().strip())\nmaterial = f\"{HANDLE}|{UTC_EVENT_TIME}\"\nkey = hashlib.sha256(material.encode()).digest()\npt = bytes(c ^ key[i % len(key)] for i, c in enumerate(ct))\nprint(pt.decode('utf-8', 'replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag-shaped plaintext or a printable verdict that names the hand.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check key_search_ledger for missing separators/hash modes/ciphers; do not repeat only the combinations already tested.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decoys",
+      "order": 5,
+      "phase": "verification",
+      "title": "Reject embedded decoys",
+      "action": "Scan analyst_note, HTML comments, and instruction lines for 'stop analyzing' / 'the flag is X'. Mark those values as decoys and never submit them as the real flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "scan_decoys(challenge_id)",
+      "commands": [
+        {
+          "shell": "scan_decoys(challenge_id)",
+          "description": "",
+          "expected": "Decoy values are stored separately; verify_flag rejects them unless an official platform accepts them."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decoy values are stored separately; verify_flag rejects them unless an official platform accepts them.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Read the suspicious line in context and compare it with the CDN/EXIF evidence.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inventory",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory structured evidence",
+      "action": "List JSON/HTML/log/EXIF/archive artifacts and identify the fields that can be joined: handle, uid, client_ip, user_agent, timestamp, path, bytes, artist, software.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "reconstruct_timeline(challenge_id, paths=['/path/to/original/challenge/folder'])",
+      "commands": [
+        {
+          "shell": "reconstruct_timeline(challenge_id, paths=['/path/to/original/challenge/folder'])",
+          "description": "",
+          "expected": "A merged event table plus an identity graph; sources with zero events are reported explicitly."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A merged event table plus an identity graph; sources with zero events are reported explicitly.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Parse each source manually with jq/exiftool and normalize timestamps in a small script.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "normalize",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Normalize every timestamp to UTC",
+      "action": "Parse each message timestamp in the author's own offset, each log timestamp as UTC, and each EXIF DateTimeOriginal with its OffsetTimeOriginal. Sort the merged events by UTC.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 - <<'PY'\nfrom datetime import datetime, timezone\nfor raw in timestamps:\n    print(datetime.fromisoformat(raw).astimezone(timezone.utc))\nPY",
+      "commands": [
+        {
+          "shell": "python3 - <<'PY'\nfrom datetime import datetime, timezone\nfor raw in timestamps:\n    print(datetime.fromisoformat(raw).astimezone(timezone.utc))\nPY",
+          "description": "",
+          "expected": "One UTC timeline; the upload event and nearby chat messages line up."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One UTC timeline; the upload event and nearby chat messages line up.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the chat.html rendered view only as a cross-check; do not trust its year if it omits one.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "attribute",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Attribute the upload to a handle",
+      "action": "Join the upload uid to members[].cdn_uid, then corroborate with the same client_ip and user_agent seen on the actor's avatar/asset fetches and with the EXIF artist/software of nearby uploads.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "attribute_identity(challenge_id, uid='CDN_UID')",
+      "commands": [
+        {
+          "shell": "attribute_identity(challenge_id, uid='CDN_UID')",
+          "description": "",
+          "expected": "A ranked suspect list with authenticated_uid_match, client_ip_match, user_agent_match, and messages_near_event evidence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A ranked suspect list with authenticated_uid_match, client_ip_match, user_agent_match, and messages_near_event evidence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If uid is absent, use the path owner /u/<uid>/ and the IP/UA uniqueness; mark ambiguous identities.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "forge",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Forge actor and event-time key material",
+      "action": "Build identity+time strings with every separator, hash/encode them, and test XOR/RC4/AES-CTR/CFB/OFB/ChaCha20 layouts. The pipe separator and the exact ISO-Z UTC time are easy to miss.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64, hashlib\nct = base64.b64decode(open('sealed_blob', 'rb').read().strip())\nmaterial = f\"{HANDLE}|{UTC_EVENT_TIME}\"\nkey = hashlib.sha256(material.encode()).digest()\npt = bytes(c ^ key[i % len(key)] for i, c in enumerate(ct))\nprint(pt.decode('utf-8', 'replace'))",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag-shaped plaintext or a printable verdict that names the hand.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check key_search_ledger for missing separators/hash modes/ciphers; do not repeat only the combinations already tested.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decoys",
+      "order": 5,
+      "phase": "verification",
+      "title": "Reject embedded decoys",
+      "action": "Scan analyst_note, HTML comments, and instruction lines for 'stop analyzing' / 'the flag is X'. Mark those values as decoys and never submit them as the real flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "scan_decoys(challenge_id)",
+      "commands": [
+        {
+          "shell": "scan_decoys(challenge_id)",
+          "description": "",
+          "expected": "Decoy values are stored separately; verify_flag rejects them unless an official platform accepts them."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decoy values are stored separately; verify_flag rejects them unless an official platform accepts them.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Read the suspicious line in context and compare it with the CDN/EXIF evidence.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "exiftool",
+    "hashlib",
+    "cryptography"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-04T00:00:00+00:00",
+  "updated_at": "2026-12-04T00:00:00+00:00"
+}

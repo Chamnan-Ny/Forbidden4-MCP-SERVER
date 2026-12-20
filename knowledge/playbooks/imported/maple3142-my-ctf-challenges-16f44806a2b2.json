@@ -1,0 +1,228 @@
+{
+  "id": "maple3142-my-ctf-challenges-16f44806a2b2",
+  "technique_id": "TECH-6A956ED6491B1F48",
+  "name": "Private Browsing+",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "xss",
+  "platform": "HITCON CTF 2024",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "This is a proxy to your favorite websites that automatically strips unnecessary annoyances. It is a complete rewrite of Private Browsing.",
+  "concept": "This is a proxy to your favorite websites that automatically strips unnecessary annoyances. It is a complete rewrite of Private Browsing.",
+  "objective": "Reproduce the documented solution for Private Browsing+ and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Render arbitrary HTML on the target origin",
+    "Bypass CSP with response splitting",
+    "Bypass CSP with response splitting (command 2)",
+    "Bypass CSP with response splitting (command 3)"
+  ],
+  "flag_method": {
+    "method": "The last step is to get the flag from the bot somehow, which might is not that obvious as the bot visits submitted URL first, then go to /~note/ to submit the flag to a internal note.js service. The trick here is to register a service worker using the same response splitting trick again, and add a header Service-Worker-Allowed: / to ensure it can control the whole origin. The the request to /~note/ will be intercepted by the service worker, so getting the flag is trivial. My solver: solve.js.",
+    "location": "Getting the flag",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "maple3142/My-CTF-Challenges",
+    "url": "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/HITCON%20CTF%202024/Private%20Browsing+/README.md",
+    "author": "maple3142",
+    "license": "not stated",
+    "path": "HITCON CTF 2024/Private Browsing+/README.md",
+    "commit": "7b3e786a2c20812f4da23536c7817bdfe8113dd6",
+    "retrieved_at": "2026-11-26T11:18:35.618262+00:00",
+    "content_sha256": "fbdb5e9e17cbc71dd604c51d30a61a2df886418a24c384fbfd6e485d92d41335",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d9e7de3b35d555c5fc1957d1b64b5d8183c967a847db6d8997b017b42a915312",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 4,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/HITCON%20CTF%202024/Private%20Browsing+/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/HITCON%20CTF%202024/Private%20Browsing+/README.md"
+  ],
+  "source_repository": "maple3142/My-CTF-Challenges",
+  "author": "maple3142",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:18:35.618296+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Private Browsing+",
+      "xss",
+      "HITCON CTF 2024"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "render-arbitrary-html-on-the-target-origin",
+      "phase": "analysis",
+      "title": "Render arbitrary HTML on the target origin",
+      "action": "Since the viewer.js always sanitize the incoming HTML using DOMPurify, it can't render arbitrary HTML unless you can find a DOMPurify 0day, so you have to find a way around it. The intended vulnerabilty is due to /~$name/real/path returns different types of response depends on fetch metadata headers: Note that while the proxy blocks any caching, Chromium still have a disk cache used for navigations. So use can use the trick originated from SECCON CTF 2022 Quals - spannote to let Chromium render",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (\n    req.headers['sec-fetch-mode'] &&\n    req.headers['sec-fetch-mode'] !== 'navigate' &&\n    req.headers['sec-fetch-site'] === 'same-origin'\n) {\n    req.url = chunks.slice(2).join('/')\n    proxy.handler(req, res)\n} else {\n    res.writeHead(200, { ...DEFAULT_HEADERS, 'content-type': 'text/html' })\n    res.end(VIEWER_HTML.replace('SITEB64', btoa(proxy.site)))\n}",
+      "language": "javascript",
+      "tool": "",
+      "expected": "returns different types of response depends on fetch metadata headers: Note that while the proxy blocks any caching, Chromium still have a disk cache used for navigations.",
+      "next_step": "Bypass CSP with response splitting",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "responseHook: (ctx, req, res) => {\n    // omitted...\n    if (\n        res.headers['content-type'].toLowerCase().includes('script') ||\n        req.headers['sec-fetch-dest'] === 'script'\n    ) {\n        res.headers['content-length'] = '0'\n        delete res.headers['transfer-encoding']\n    }\n    // omitted...\n}",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting-command-2",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting (command 2)",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "const proxyReq = request(reqObj, proxyRes => {\n    if (responseHook) {\n        responseHook(ctx, reqObj, proxyRes)\n    }\n    res.writeHead(proxyRes.statusCode, proxyRes.statusMessage, proxyRes.headers)\n    proxyRes.pipe(res)\n    proxyRes.on('error', err => {\n        console.error('proxyRes error', err)\n    })\n})",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting-command-3",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting (command 3)",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Wait until the first body chunk, or close(), is sent to flush,\n  // UNLESS we're sending Expect: 100-continue.\n  if (state.expect) this._send('');",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "render-arbitrary-html-on-the-target-origin",
+      "phase": "analysis",
+      "title": "Render arbitrary HTML on the target origin",
+      "action": "Since the viewer.js always sanitize the incoming HTML using DOMPurify, it can't render arbitrary HTML unless you can find a DOMPurify 0day, so you have to find a way around it. The intended vulnerabilty is due to /~$name/real/path returns different types of response depends on fetch metadata headers: Note that while the proxy blocks any caching, Chromium still have a disk cache used for navigations. So use can use the trick originated from SECCON CTF 2022 Quals - spannote to let Chromium render",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (\n    req.headers['sec-fetch-mode'] &&\n    req.headers['sec-fetch-mode'] !== 'navigate' &&\n    req.headers['sec-fetch-site'] === 'same-origin'\n) {\n    req.url = chunks.slice(2).join('/')\n    proxy.handler(req, res)\n} else {\n    res.writeHead(200, { ...DEFAULT_HEADERS, 'content-type': 'text/html' })\n    res.end(VIEWER_HTML.replace('SITEB64', btoa(proxy.site)))\n}",
+      "language": "javascript",
+      "tool": "",
+      "expected": "returns different types of response depends on fetch metadata headers: Note that while the proxy blocks any caching, Chromium still have a disk cache used for navigations.",
+      "next_step": "Bypass CSP with response splitting",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "responseHook: (ctx, req, res) => {\n    // omitted...\n    if (\n        res.headers['content-type'].toLowerCase().includes('script') ||\n        req.headers['sec-fetch-dest'] === 'script'\n    ) {\n        res.headers['content-length'] = '0'\n        delete res.headers['transfer-encoding']\n    }\n    // omitted...\n}",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting-command-2",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting (command 2)",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "const proxyReq = request(reqObj, proxyRes => {\n    if (responseHook) {\n        responseHook(ctx, reqObj, proxyRes)\n    }\n    res.writeHead(proxyRes.statusCode, proxyRes.statusMessage, proxyRes.headers)\n    proxyRes.pipe(res)\n    proxyRes.on('error', err => {\n        console.error('proxyRes error', err)\n    })\n})",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bypass-csp-with-response-splitting-command-3",
+      "phase": "exploitation",
+      "title": "Bypass CSP with response splitting (command 3)",
+      "action": "This challenge define a CSP policy of: So we have to serve a js somewhere in the same origin, but js files are blocked by this: but if you look at how it does proxying more closely, it is easy to see that it still pipes the response body to the client even if the CL are set to 0: So if we can get Chromium to reuse the same socket for two script requests, we may make the response body looks like a HTTP response on its own, then the second request would success and script are executed. This is cal",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Wait until the first body chunk, or close(), is sent to flush,\n  // UNLESS we're sending Expect: 100-continue.\n  if (state.expect) this._send('');",
+      "language": "javascript",
+      "tool": "",
+      "expected": "default-src 'self'; style-src 'unsafe-inline' *; img-src *; font-src *; frame-src 'self' data:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "dig"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:18:35.856184+00:00",
+  "updated_at": "2026-11-26T11:18:35.856200+00:00"
+}

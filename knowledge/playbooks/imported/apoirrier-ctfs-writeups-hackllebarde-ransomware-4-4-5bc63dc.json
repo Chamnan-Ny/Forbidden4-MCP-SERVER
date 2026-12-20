@@ -1,0 +1,160 @@
+{
+  "id": "apoirrier-ctfs-writeups-hackllebarde-ransomware-4-4-5bc63dc",
+  "technique_id": "TECH-22D77FD1FC1A2679",
+  "name": "Hackllebarde ransomware [4/4]",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "prng",
+  "platform": "404 CTF 2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Le fichier est un réel ransomware: il encrypte le fichier flag.txt. A nous de le décrypter. Heureusement pour nous, la clé de chiffrement est générée à partir de rand, qui n'est pas un réel générateur aléatoire mais qui est pseudo-aléatoire. Ainsi, connaître la graine (seed) qui a été utilisée nous permet de décoder l'intégralité du fichier. Par ailleurs, nous savons que le fichier PDF clair commence probablement par %PDF, donc cela nous permet de connaître la première clé utilisée.",
+  "concept": "Reproduce the documented solution for Hackllebarde ransomware [4/4] and recover the flag.",
+  "objective": "Reproduce the documented solution for Hackllebarde ransomware [4/4] and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Comment fonctionne le générateur",
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Ransomware4.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "404CTF2022/Crypto/Ransomware4.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:54.831306+00:00",
+    "content_sha256": "c78087cd46aa625ae92509cf24e2fd027a2186a81b6595eb172b770f903d9a10",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "51f2d28c71b54cefa9d76bdf32eab074962e8c9fbda5dabb2c4dc6e53d3b3bb3",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Ransomware4.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Ransomware4.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:54.831384+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Hackllebarde ransomware [4/4]",
+      "prng",
+      "404 CTF 2022"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "comment-fonctionne-le-g-n-rateur",
+      "phase": "analysis",
+      "title": "Comment fonctionne le générateur",
+      "action": "Le générateur est initialisé avec initstate(seed, array, 27);. Ne connaissant pas la fonction, je suis allé regarder les sources. Initialize the state information in the given array of N bytes for future random number generation. Based on the number of bytes we are given, and the break values for the different R.N.G.'s, we choose the best (largest) one we can and set things up for it. Ici, la valeur donnée est 27. Or, les break values sont 8, 32, 64, 128, 256. Cela signifie donc qu'on a un génér",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (buf->rand_type == TYPE_0)\n{\n    int32_t val = ((state[0] * 1103515245U) + 12345U) & 0x7fffffff;\n    state[0] = val;\n    *result = val;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Je pensais avoir besoin de faire un brute force pour avoir l'intégralité du state (puisqu'on utilise que 4 bytes), mais en fait le state fait 4 bytes. Donc l'exploit est immédiat: Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import bytes_to_long, long_to_bytes\n\nwith open(\"flag.pdf.enc\", \"rb\") as f:\n    encrypted = f.read()\n\n# Copie en Python du LCG\ndef rand(state):\n    return (1103515245*state + 12345) & 0x7fffffff\n\n# Décrypte une fois le state trouvé\ndef decrypt(state):\n    with open(\"flag_dec.pdf\", \"wb\") as f:\n        for i in range(0,len(encrypted),4):\n            key = long_to_bytes(state).rjust(4, b'\\x00')\n            for j in range(4):\n                f.write(bytes([encrypted[i+j] ^ key[3-j]]))\n            state = rand(state)\n\n# Calcul du state initial:\nptxt = b\"%PDF\"\nkey = [0] * 4\nfor j in range(4):\n    key[3-j] = encrypted[j] ^ ptxt[j]\nkey = bytes_to_long(bytes(key))\n\ndecrypt(key)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "comment-fonctionne-le-g-n-rateur",
+      "phase": "analysis",
+      "title": "Comment fonctionne le générateur",
+      "action": "Le générateur est initialisé avec initstate(seed, array, 27);. Ne connaissant pas la fonction, je suis allé regarder les sources. Initialize the state information in the given array of N bytes for future random number generation. Based on the number of bytes we are given, and the break values for the different R.N.G.'s, we choose the best (largest) one we can and set things up for it. Ici, la valeur donnée est 27. Or, les break values sont 8, 32, 64, 128, 256. Cela signifie donc qu'on a un génér",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (buf->rand_type == TYPE_0)\n{\n    int32_t val = ((state[0] * 1103515245U) + 12345U) & 0x7fffffff;\n    state[0] = val;\n    *result = val;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Je pensais avoir besoin de faire un brute force pour avoir l'intégralité du state (puisqu'on utilise que 4 bytes), mais en fait le state fait 4 bytes. Donc l'exploit est immédiat: Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import bytes_to_long, long_to_bytes\n\nwith open(\"flag.pdf.enc\", \"rb\") as f:\n    encrypted = f.read()\n\n# Copie en Python du LCG\ndef rand(state):\n    return (1103515245*state + 12345) & 0x7fffffff\n\n# Décrypte une fois le state trouvé\ndef decrypt(state):\n    with open(\"flag_dec.pdf\", \"wb\") as f:\n        for i in range(0,len(encrypted),4):\n            key = long_to_bytes(state).rjust(4, b'\\x00')\n            for j in range(4):\n                f.write(bytes([encrypted[i+j] ^ key[3-j]]))\n            state = rand(state)\n\n# Calcul du state initial:\nptxt = b\"%PDF\"\nkey = [0] * 4\nfor j in range(4):\n    key[3-j] = encrypted[j] ^ ptxt[j]\nkey = bytes_to_long(bytes(key))\n\ndecrypt(key)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:54.836204+00:00",
+  "updated_at": "2026-11-25T16:19:41.448947+00:00"
+}

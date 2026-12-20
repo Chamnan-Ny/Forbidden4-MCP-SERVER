@@ -1,0 +1,405 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "PCAP capture and matching client executable documenting the protocol",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Derived session key or known-plaintext verification of decrypted frames",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Reassembled file matching size/checksum metadata",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 25,
+    "max_minutes": 90,
+    "notes": "Requires mapping multiple custom crypto helpers but is deterministic and straightforward once known-plaintext decryption succeeds."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-encrypted-custom-protocol-pcap-session",
+  "technique_id": "TECH-5B0C1E8CC70F8FA1",
+  "name": "Encrypted custom protocol — reverse client, derive session keys, decrypt PCAP",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Custom TCP binary protocol captured in PCAP with a seized client ELF",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "PCAP",
+    "custom TCP protocol",
+    "x86-64 ELF",
+    "ChaCha-like block cipher",
+    "Python"
+  ],
+  "description": "A capture alone shows framed ciphertext. Reverse the client binary to recover the framing/CRC, handshake encoding, deterministic key-material generator, custom block/KDF function, per-direction keystream tags, sequence/counter handling, and rekey steps. Reimplement the protocol in Python, derive the session key from the captured handshake, decrypt every frame, and reassemble chunked transfers using offset metadata and a final size/CRC check.",
+  "concept": "Decrypt and reassemble data transferred over a custom encrypted protocol by reconstructing the client's handshake and keystream logic from the seized binary.",
+  "objective": "Decrypt and reassemble data transferred over a custom encrypted protocol by reconstructing the client's handshake and keystream logic from the seized binary.",
+  "prerequisites": [],
+  "indicators": [
+    "PCAP contains a short plaintext handshake followed by binary records with an outer frame type and per-message sequence field",
+    "Seized client binary contains custom block cipher or KDF routines (add/rotate/xor rounds) and no standard TLS/SSH library",
+    "Handshake fields include client/relay random values, timestamp, session ID, version strings, and tags like callsign",
+    "Server response includes file/chunk commands with per-chunk offsets and final metadata containing total size and CRC"
+  ],
+  "flag_method": {
+    "method": "Reverse the handshake/KDF and keystream, decrypt captured frames, reassemble the transferred file, and read the flag.",
+    "location": "Inside the decrypted broadcast/file payload, verified by transfer metadata size and checksum.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "CRC tables built at startup can be CRC32C (polynomial 0x82f63b78) rather than IEEE CRC32; parse frames without relying on zlib.crc32 if validation fails.",
+    "Use a known plaintext command (callsign, greeting, or protocol magic) as an immediate check that handshake key derivation is correct.",
+    "A client may regenerate deterministic key material with an LCG + static mask; model every &0xff and 32-bit truncation exactly.",
+    "Keep client-to-server and server-to-client tags distinct and use the sequence/counter field as part of the keystream input.",
+    "Watch for an explicit rekey step between commands; reusing the pre-rekey key will make all later frames look random.",
+    "Reassemble chunk commands by their embedded offset and validate against the final metadata length and CRC/checksum."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-19"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a PCAP plus stripped x86-64 radio client. Recovered the framing and CRC32C table, deterministic seed generator, custom ChaCha-like KDF/block cipher with two rotation schedules, handshake key derivation, directional tags, rekey command, and chunk reassembly. Decrypted known commands, reconstructed a 2057-byte broadcast file, and matched its CRC32C metadata exactly.",
+    "evidence": "Protocol source disassembly, Python reimplementation, known-plaintext callsign/greeting decoding, reassembled chunk file, and size/CRC32C metadata match.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-19T14:03:08.909863+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a PCAP plus stripped x86-64 radio client. Recovered the framing and CRC32C table, deterministic seed generator, custom ChaCha-like KDF/block cipher with two rotation schedules, handshake key derivation, directional tags, rekey command, and chunk reassembly. Decrypted known commands, reconstructed a 2057-byte broadcast file, and matched its CRC32C metadata exactly. Protocol source disassembly, Python reimplementation, known-plaintext callsign/greeting decoding, reassembled chunk file, and size/CRC32C metadata match.",
+  "when": {
+    "signals": [
+      "pcap plus matching client executable",
+      "custom encrypted TCP protocol",
+      "handshake-derived session key and rolling/rekeyed keystream"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "triage-capture-and-framing",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Reconstruct TCP streams and recover the outer frame format",
+      "action": "List TCP conversations and payloads, split both directions, sort by TCP sequence, and identify framing magic, length endianness, outer type byte, trailing checksum, and per-message sequence fields.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -q -z conv,tcp -z io,phs && tshark -r capture.pcap -Y 'tcp.len>0' -T fields -e ip.src -e tcp.seq -e tcp.payload",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -q -z conv,tcp -z io,phs && tshark -r capture.pcap -Y 'tcp.len>0' -T fields -e ip.src -e tcp.seq -e tcp.payload",
+          "description": "",
+          "expected": "A parsed stream of frames with a plaintext handshake and a sequence of encrypted type-0x20 records."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A parsed stream of frames with a plaintext handshake and a sequence of encrypted type-0x20 records.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use tshark follow,tcp,raw or write a small pyshark/scapy parser; check CRC32 vs CRC32C variants when trailer validation fails.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reverse-client-crypto",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Reverse the client handshake, KDF, and stream encryption",
+      "action": "Disassemble/decompile the client ELF. Identify the handshake field order, deterministic PRNG/masked key generator, block/KDF routine (rotation schedules, feed-forward, counter/session/tag words), direction-specific tags, sequence-number keystream indexing, and any rekey command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel radio-client > client.asm && grep -nE 'getrandom|fgets|clock_gettime|syscall|0x41c64e6d|rol|ror|crc' client.asm | head -120",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel radio-client > client.asm && grep -nE 'getrandom|fgets|clock_gettime|syscall|0x41c64e6d|rol|ror|crc' client.asm | head -120",
+          "description": "",
+          "expected": "Exact byte-level formulas for key derivation and frame encryption."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact byte-level formulas for key derivation and frame encryption.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Ghidra headless or rizin to decompile helper functions; verify endianness and 32-bit masking on each add/xor/rotate.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-keys-and-test-plaintext",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive handshake keys and validate with known plaintext",
+      "action": "Implement the framing, key-material generator, handshake block/KDF, and directional keystream in Python. Derive the session key from the captured client/relay values, timestamp, session ID, and pre-shared/static material. Validate by decrypting a known client command such as a callsign upload or a server greeting.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "state = INITIAL_STATE_PLACEHOLDER\nout = []\nfor i in range(NBYTES):\n    state = (state * A_PLACEHOLDER + C_PLACEHOLDER) & 0xffffffff\n    out.append(((state >> 16) & 0xff) ^ ((STEP * i) & 0xff) ^ MASK[i])\n# Use recovered block function and handshake fields to derive session key.\nprint(bytes(out).hex())",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable protocol commands and fields, confirming the derived keys and endianness.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try both endiannesses, check whether the sequence field includes the command byte, and compare timestamp units between capture and client.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-all-frames-and-rekey",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decrypt all records and follow key updates",
+      "action": "For each outer type-0x20 record, parse its sequence number, generate enough 64-byte keystream blocks for its ciphertext length, and apply the direction-specific tag. When a rekey/list command occurs, recompute the session key exactly as the client does before decoding subsequent messages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "for frame in frames:\n    seq = struct.unpack_from('<I', frame, 1)[0]\n    ct = frame[5:]\n    pt = xor_stream(ct, tag=DIRECTION_TAG, seq=seq, key=session_key)\n    print(seq, hex(pt[0]), pt[1:80])",
+      "language": "python",
+      "tool": "",
+      "expected": "Every frame decrypts to a valid command ID and sensible data; no padding/checksum errors.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If one direction decrypts and the other does not, swap direction tags or verify high/low word ordering in the handshake derivation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reassemble-and-validate",
+      "order": 5,
+      "phase": "verification",
+      "title": "Reassemble chunked files and validate metadata",
+      "action": "Collect data chunks by offset, reconstruct the file, trim to the metadata size, and verify the metadata CRC/checksum. Extract and confirm the flag from the recovered content.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 decrypt_and_reassemble.py capture.pcap radio-client",
+      "commands": [
+        {
+          "shell": "python3 decrypt_and_reassemble.py capture.pcap radio-client",
+          "description": "",
+          "expected": "A reconstructed file whose length and checksum match the protocol's final metadata frame, containing the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A reconstructed file whose length and checksum match the protocol's final metadata frame, containing the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check offset width/endianness, whether chunk headers include a 4-byte offset, and whether the final metadata frame is excluded from file bytes.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage-capture-and-framing",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Reconstruct TCP streams and recover the outer frame format",
+      "action": "List TCP conversations and payloads, split both directions, sort by TCP sequence, and identify framing magic, length endianness, outer type byte, trailing checksum, and per-message sequence fields.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r capture.pcap -q -z conv,tcp -z io,phs && tshark -r capture.pcap -Y 'tcp.len>0' -T fields -e ip.src -e tcp.seq -e tcp.payload",
+      "commands": [
+        {
+          "shell": "tshark -r capture.pcap -q -z conv,tcp -z io,phs && tshark -r capture.pcap -Y 'tcp.len>0' -T fields -e ip.src -e tcp.seq -e tcp.payload",
+          "description": "",
+          "expected": "A parsed stream of frames with a plaintext handshake and a sequence of encrypted type-0x20 records."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A parsed stream of frames with a plaintext handshake and a sequence of encrypted type-0x20 records.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use tshark follow,tcp,raw or write a small pyshark/scapy parser; check CRC32 vs CRC32C variants when trailer validation fails.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reverse-client-crypto",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Reverse the client handshake, KDF, and stream encryption",
+      "action": "Disassemble/decompile the client ELF. Identify the handshake field order, deterministic PRNG/masked key generator, block/KDF routine (rotation schedules, feed-forward, counter/session/tag words), direction-specific tags, sequence-number keystream indexing, and any rekey command.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel radio-client > client.asm && grep -nE 'getrandom|fgets|clock_gettime|syscall|0x41c64e6d|rol|ror|crc' client.asm | head -120",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel radio-client > client.asm && grep -nE 'getrandom|fgets|clock_gettime|syscall|0x41c64e6d|rol|ror|crc' client.asm | head -120",
+          "description": "",
+          "expected": "Exact byte-level formulas for key derivation and frame encryption."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Exact byte-level formulas for key derivation and frame encryption.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Ghidra headless or rizin to decompile helper functions; verify endianness and 32-bit masking on each add/xor/rotate.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-keys-and-test-plaintext",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive handshake keys and validate with known plaintext",
+      "action": "Implement the framing, key-material generator, handshake block/KDF, and directional keystream in Python. Derive the session key from the captured client/relay values, timestamp, session ID, and pre-shared/static material. Validate by decrypting a known client command such as a callsign upload or a server greeting.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "state = INITIAL_STATE_PLACEHOLDER\nout = []\nfor i in range(NBYTES):\n    state = (state * A_PLACEHOLDER + C_PLACEHOLDER) & 0xffffffff\n    out.append(((state >> 16) & 0xff) ^ ((STEP * i) & 0xff) ^ MASK[i])\n# Use recovered block function and handshake fields to derive session key.\nprint(bytes(out).hex())",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable protocol commands and fields, confirming the derived keys and endianness.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try both endiannesses, check whether the sequence field includes the command byte, and compare timestamp units between capture and client.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-all-frames-and-rekey",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decrypt all records and follow key updates",
+      "action": "For each outer type-0x20 record, parse its sequence number, generate enough 64-byte keystream blocks for its ciphertext length, and apply the direction-specific tag. When a rekey/list command occurs, recompute the session key exactly as the client does before decoding subsequent messages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "for frame in frames:\n    seq = struct.unpack_from('<I', frame, 1)[0]\n    ct = frame[5:]\n    pt = xor_stream(ct, tag=DIRECTION_TAG, seq=seq, key=session_key)\n    print(seq, hex(pt[0]), pt[1:80])",
+      "language": "python",
+      "tool": "",
+      "expected": "Every frame decrypts to a valid command ID and sensible data; no padding/checksum errors.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If one direction decrypts and the other does not, swap direction tags or verify high/low word ordering in the handshake derivation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reassemble-and-validate",
+      "order": 5,
+      "phase": "verification",
+      "title": "Reassemble chunked files and validate metadata",
+      "action": "Collect data chunks by offset, reconstruct the file, trim to the metadata size, and verify the metadata CRC/checksum. Extract and confirm the flag from the recovered content.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 decrypt_and_reassemble.py capture.pcap radio-client",
+      "commands": [
+        {
+          "shell": "python3 decrypt_and_reassemble.py capture.pcap radio-client",
+          "description": "",
+          "expected": "A reconstructed file whose length and checksum match the protocol's final metadata frame, containing the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A reconstructed file whose length and checksum match the protocol's final metadata frame, containing the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check offset width/endianness, whether chunk headers include a 4-byte offset, and whether the final metadata frame is excluded from file bytes.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "objdump",
+    "ghidra",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-19T14:03:08.911025+00:00",
+  "updated_at": "2026-12-19T14:03:12.826997+00:00"
+}

@@ -1,0 +1,153 @@
+{
+  "id": "nautilus-institute-quals-2023-712c580c5f23",
+  "technique_id": "TECH-DF18D2B7D179CE90",
+  "name": "launcher",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Quals 2023",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include  include  include  include  include  include  include  include \"seccomp-bpf.h\" define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)",
+  "concept": "include  include  include  include  include  include  include  include \"seccomp-bpf.h\" define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)",
+  "objective": "Use the documented launcher script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "launcher",
+    "miscellaneous"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Nautilus-Institute/quals-2023",
+    "url": "https://github.com/Nautilus-Institute/quals-2023/blob/9d37e8d0aea3762d76c8b4ca36fce108627ce492/rest-and-attest/emulator/launcher/main.c",
+    "author": "Nautilus-Institute",
+    "license": "not stated",
+    "path": "rest-and-attest/emulator/launcher/main.c",
+    "commit": "9d37e8d0aea3762d76c8b4ca36fce108627ce492",
+    "retrieved_at": "2026-11-26T15:08:23.329823+00:00",
+    "content_sha256": "0cfc4b5442dd0a6ecfa824028651bad1c2bb61d277b8f56ae1d2f915cd62ea11",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "4a11675b4471424c72b0376fe9d8de94dfda7ac7b489da1883fdb432c1f703a6",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/Nautilus-Institute/quals-2023/blob/9d37e8d0aea3762d76c8b4ca36fce108627ce492/rest-and-attest/emulator/launcher/main.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nautilus-Institute/quals-2023/blob/9d37e8d0aea3762d76c8b4ca36fce108627ce492/rest-and-attest/emulator/launcher/main.c"
+  ],
+  "source_repository": "Nautilus-Institute/quals-2023",
+  "author": "Nautilus-Institute",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:08:23.329885+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "launcher",
+      "miscellaneous"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  include  include  include  include \"seccomp-bpf.h\" define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "launcher",
+      "phase": "exploitation",
+      "title": "launcher",
+      "action": "Run the documented launcher script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \"seccomp-bpf.h\"\n\n#define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)\n\n// gcc -o launcher main.c -static\n\ntypedef struct {\n    unsigned long long start;\n    size_t len;\n} region_t;\n\nint install_seccomp_filter()\n{\n    struct sock_filter filter[] = {\n        VALIDATE_ARCHITECTURE,\n        EXAMINE_SYSCALL,\n        ALLOW_SYSCALL(read),\n        ALLOW_SYSCALL(write),\n        ALLOW_SYSCALL(recvmsg),\n        ALLOW_SYSCALL(munmap),\n        KILL_PROCESS\n    };\n\n    struct sock_fprog prog = {\n        .len = (unsigned short)(sizeof(filter)/sizeof(filter[0])),\n        .filter = filter,\n    };\n\n    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) {\n        perror(\"prctl(NO_NEW_PRIVS)\");\n        goto failed;\n    }\n\n    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog)) {\n        perror(\"prctl(SECCOMP)\");\n        goto failed;\n    }\n\n    return 0;\nfailed:\n    return 1;\n}\n\nint collect_regions(region_t *regions, size_t n)\n{\n    FILE *fp = fopen(\"/proc/self/maps\", \"r\");\n    if (fp == NULL)\n    {\n        perror(\"open maps\");\n        return 1;\n    }\n\n    unsigned long long start, end;\n    char permissions[5];\n    char filename[256];\n    size_t region_cnt = 0;\n    while (fscanf(fp, \"%llx-%llx %4s %*llx %*x:%*x %*u\",\n                    &start, &end, permissions) == 3)\n    {\n        int c;\n        int i = 0;\n        while ((c = fgetc(fp)) != '\\n') {\n            if ((c == '/' || c == '[') && i = n) break;\n        memset(filename, 0, sizeof(filename));\n    }\n\n    fclose(fp);\n\n    return region_cnt;\n}\n\nvoid hollow_and_jump(region_t *regions, size_t region_cnt, void *ptr)\n{\n    int i = 0;\n    for (i = 0; i < region_cnt; i++) {\n        int result = 0;\n        asm volatile (\n            \"syscall\"\n            :\n            : \"a\" (11), \"D\" (regions[i].start), \"S\" (regions[i].len)\n            : \"rcx\", \"r11\", \"memory\"\n            );\n    }\n    ((void (*)(void))ptr)();\n}\n\nint main(int argc, char **argv)\n{\n    if (argc < 2)\n    {\n        fprintf(stderr, \"Need image file\\n\");\n        return 1;\n    }\n\n    char *sfm_fd_env = getenv(\"SFM_FD\");\n    if (sfm_fd_env == NULL)\n    {\n        fprintf(stderr, \"No fd provided\\n\");\n        return 1;\n    }\n\n    int sfm_fd = atoi(sfm_fd_env);\n    if (dup2(sfm_fd, 3) < 0)\n    {\n        perror(\"correcting file descriptors\");\n        return 1;\n    }\n\n    char *image_path = argv[1];\n\n    int fd = open(image_path, O_RDONLY);\n    if (fd < 0)\n    {\n        perror(\"open image file\");\n        return 1;\n    }\n\n    struct stat st;\n    if (fstat(fd, &st) < 0)\n    {\n        perror(\"stat image file\");\n        close(fd);\n        return 1;\n    }\n\n    size_t aligned_len = PAGE_ALIGN(st.st_size);\n    void *ptr = mmap(NULL, aligned_len, PROT_READ|PROT_WRITE, MAP_ANONYMOUS|MAP_PRIVATE, -1, 0);\n    if (ptr == MAP_FAILED)\n    {\n        perror(\"map region\");\n        close(fd);\n        return 1;\n    }\n\n    if (read(fd, ptr, st.st_size) < st.st_size)\n    {\n        perror(\"read image content\");\n        close(fd);\n        return 1;\n    }\n\n    //if (mprotect(ptr, aligned_len, PROT_READ|PROT_WRITE|PROT_EXEC)) {\n    if (mprotect(ptr, aligned_len, PROT_READ|PROT_EXEC)) {\n        perror(\"mprotect region\");\n        close(fd);\n        return 1;\n    }\n\n    // hollow out process\n    region_t regions[20] = {0};\n    size_t region_cnt = collect_regions(regions, 20);\n    if (!region_cnt) {\n        perror(\"region collection\");\n        close(fd);\n        return 1;\n    }\n\n    // close fds\n    if (close(0) || close(1) || close(2) || close(fd) || close(sfm_fd)) {\n        perror(\"closing std streams\");\n        return 1;\n    }\n\n    void *hollow_logic_ptr = mmap(NULL, 0x1000, PROT_READ|PROT_WRITE, MAP_ANONYMOUS|MAP_PRIVATE, -1, 0);\n    if (hollow_logic_ptr == MAP_FAILED)\n    {\n        perror(\"map hollow logic region\");\n        return 1;\n    }\n\n    memcpy(hollow_logic_ptr, hollow_and_jump, 0x80);\n\n    if (mprotect(hollow_logic_ptr, 0x1000, PROT_READ|PROT_EXEC))\n    {\n        perror(\"mprotect hollow logic region\");\n        return 1;\n    }\n\n    if (install_seccomp_filter() != 0)\n    {\n        fprintf(stderr, \"Failed to isntall seccomp filter\\n\");\n        return 1;\n    }\n\n    ((void (*)(region_t *, size_t, void *))hollow_logic_ptr)(regions, region_cnt, ptr);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  include  include  include  include \"seccomp-bpf.h\" define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "launcher",
+      "phase": "exploitation",
+      "title": "launcher",
+      "action": "Run the documented launcher script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \"seccomp-bpf.h\"\n\n#define PAGE_ALIGN(x) (((x + 0xfff) / 0x1000) * 0x1000)\n\n// gcc -o launcher main.c -static\n\ntypedef struct {\n    unsigned long long start;\n    size_t len;\n} region_t;\n\nint install_seccomp_filter()\n{\n    struct sock_filter filter[] = {\n        VALIDATE_ARCHITECTURE,\n        EXAMINE_SYSCALL,\n        ALLOW_SYSCALL(read),\n        ALLOW_SYSCALL(write),\n        ALLOW_SYSCALL(recvmsg),\n        ALLOW_SYSCALL(munmap),\n        KILL_PROCESS\n    };\n\n    struct sock_fprog prog = {\n        .len = (unsigned short)(sizeof(filter)/sizeof(filter[0])),\n        .filter = filter,\n    };\n\n    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) {\n        perror(\"prctl(NO_NEW_PRIVS)\");\n        goto failed;\n    }\n\n    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog)) {\n        perror(\"prctl(SECCOMP)\");\n        goto failed;\n    }\n\n    return 0;\nfailed:\n    return 1;\n}\n\nint collect_regions(region_t *regions, size_t n)\n{\n    FILE *fp = fopen(\"/proc/self/maps\", \"r\");\n    if (fp == NULL)\n    {\n        perror(\"open maps\");\n        return 1;\n    }\n\n    unsigned long long start, end;\n    char permissions[5];\n    char filename[256];\n    size_t region_cnt = 0;\n    while (fscanf(fp, \"%llx-%llx %4s %*llx %*x:%*x %*u\",\n                    &start, &end, permissions) == 3)\n    {\n        int c;\n        int i = 0;\n        while ((c = fgetc(fp)) != '\\n') {\n            if ((c == '/' || c == '[') && i = n) break;\n        memset(filename, 0, sizeof(filename));\n    }\n\n    fclose(fp);\n\n    return region_cnt;\n}\n\nvoid hollow_and_jump(region_t *regions, size_t region_cnt, void *ptr)\n{\n    int i = 0;\n    for (i = 0; i < region_cnt; i++) {\n        int result = 0;\n        asm volatile (\n            \"syscall\"\n            :\n            : \"a\" (11), \"D\" (regions[i].start), \"S\" (regions[i].len)\n            : \"rcx\", \"r11\", \"memory\"\n            );\n    }\n    ((void (*)(void))ptr)();\n}\n\nint main(int argc, char **argv)\n{\n    if (argc < 2)\n    {\n        fprintf(stderr, \"Need image file\\n\");\n        return 1;\n    }\n\n    char *sfm_fd_env = getenv(\"SFM_FD\");\n    if (sfm_fd_env == NULL)\n    {\n        fprintf(stderr, \"No fd provided\\n\");\n        return 1;\n    }\n\n    int sfm_fd = atoi(sfm_fd_env);\n    if (dup2(sfm_fd, 3) < 0)\n    {\n        perror(\"correcting file descriptors\");\n        return 1;\n    }\n\n    char *image_path = argv[1];\n\n    int fd = open(image_path, O_RDONLY);\n    if (fd < 0)\n    {\n        perror(\"open image file\");\n        return 1;\n    }\n\n    struct stat st;\n    if (fstat(fd, &st) < 0)\n    {\n        perror(\"stat image file\");\n        close(fd);\n        return 1;\n    }\n\n    size_t aligned_len = PAGE_ALIGN(st.st_size);\n    void *ptr = mmap(NULL, aligned_len, PROT_READ|PROT_WRITE, MAP_ANONYMOUS|MAP_PRIVATE, -1, 0);\n    if (ptr == MAP_FAILED)\n    {\n        perror(\"map region\");\n        close(fd);\n        return 1;\n    }\n\n    if (read(fd, ptr, st.st_size) < st.st_size)\n    {\n        perror(\"read image content\");\n        close(fd);\n        return 1;\n    }\n\n    //if (mprotect(ptr, aligned_len, PROT_READ|PROT_WRITE|PROT_EXEC)) {\n    if (mprotect(ptr, aligned_len, PROT_READ|PROT_EXEC)) {\n        perror(\"mprotect region\");\n        close(fd);\n        return 1;\n    }\n\n    // hollow out process\n    region_t regions[20] = {0};\n    size_t region_cnt = collect_regions(regions, 20);\n    if (!region_cnt) {\n        perror(\"region collection\");\n        close(fd);\n        return 1;\n    }\n\n    // close fds\n    if (close(0) || close(1) || close(2) || close(fd) || close(sfm_fd)) {\n        perror(\"closing std streams\");\n        return 1;\n    }\n\n    void *hollow_logic_ptr = mmap(NULL, 0x1000, PROT_READ|PROT_WRITE, MAP_ANONYMOUS|MAP_PRIVATE, -1, 0);\n    if (hollow_logic_ptr == MAP_FAILED)\n    {\n        perror(\"map hollow logic region\");\n        return 1;\n    }\n\n    memcpy(hollow_logic_ptr, hollow_and_jump, 0x80);\n\n    if (mprotect(hollow_logic_ptr, 0x1000, PROT_READ|PROT_EXEC))\n    {\n        perror(\"mprotect hollow logic region\");\n        return 1;\n    }\n\n    if (install_seccomp_filter() != 0)\n    {\n        fprintf(stderr, \"Failed to isntall seccomp filter\\n\");\n        return 1;\n    }\n\n    ((void (*)(region_t *, size_t, void *))hollow_logic_ptr)(regions, region_cnt, ptr);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:08:24.110373+00:00",
+  "updated_at": "2026-11-26T15:08:24.110393+00:00"
+}

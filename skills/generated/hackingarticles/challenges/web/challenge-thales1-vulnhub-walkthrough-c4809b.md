@@ -1,0 +1,55 @@
+---
+id: challenge-thales1-vulnhub-walkthrough-c4809b
+name: Thales1 Vulnhub Walkthrough
+description: > Source: https://www.hackingarticles.in/thales1-vulnhub-walkthrough/ [CTF Challenges](https://www.hackingarticles.in/category/ctf-challenges/), [VulnHub](https://www.hackingarticles.in/category/ctf-challenges/vulnhub/) # Thales1 Vulnhub Walkthrough [December 16, 2021](https://www.hackingarticles.in/thales1-vulnhub-walkthrough/) by “Thales1” is a Capture the Flag challenge available on Vulnhub. MachineBoy deserves credit for developing this box. In this box, we will learn how to exploit a vulnerability in the Tomcat Application Manager instance to gain access to the system and we will also lea
+category: web
+triggers: [thales1 vulnhub walkthrough, web, thales1, vulnhub, walkthrough]
+tools: [curl]
+artifacts: []
+requires: [target]
+auto: false
+trusted: false
+priority: 30
+network: true
+validation: imported
+source_playbook: hackingarticles-2026-12-03-552135da722f
+source_type: challenge
+version: 1.0.0
+level: technique
+depends_on: [web-category-overview]
+references: [skill:web-category-overview]
+created_at: 2026-12-20
+updated_at: 2026-12-20
+evaluation_status: unverified
+---
+# Thales1 Vulnhub Walkthrough
+
+> Converted from a challenge write-up. **Reference only:** this is
+> challenge-specific evidence, not a reusable technique. Keep
+> `auto: false` and `trusted: false` unless a generic technique is
+> extracted and separately tested.
+
+**Source:** `hackingarticles-2026-12-03-552135da722f.json` (`TECH-09929814F8E7B1F1`)
+**Source validation:** `imported`
+
+## When to use
+
+- Thales1 Vulnhub Walkthrough
+- web
+
+## Steps
+
+### 1. Reproduce the walkthrough
+
+> Source: https://www.hackingarticles.in/thales1-vulnhub-walkthrough/ [CTF Challenges](https://www.hackingarticles.in/category/ctf-challenges/), [VulnHub](https://www.hackingarticles.in/category/ctf-challenges/vulnhub/) # Thales1 Vulnhub Walkthrough [December 16, 2021](https://www.hackingarticles.in/thales1-vulnhub-walkthrough/) by “Thales1” is a Capture the Flag challenge available on Vulnhub. MachineBoy deserves credit for developing this box. In this box, we will learn how to exploit a vulnerability in the Tomcat Application Manager instance to gain access to the system and we will also learn how to exploit a script running with root privileges to gain root access. So, let us see how
+
+**Expected:** Flag recovered.
+
+_No executable command or code block was present in the source._
+
+## Review checklist
+
+- Replace challenge-specific paths, hostnames, hashes, and constants.
+- Confirm the command works on a synthetic fixture.
+- Set `auto: true` and `trusted: true` only after a successful test.
+- Do not store live flags or credentials in this skill.

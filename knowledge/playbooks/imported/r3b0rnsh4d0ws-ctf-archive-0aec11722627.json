@@ -1,0 +1,197 @@
+{
+  "id": "r3b0rnsh4d0ws-ctf-archive-0aec11722627",
+  "technique_id": "TECH-054E5D41EB547531",
+  "name": "DARK ARMY VAULT — writeup",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "CTF Archive",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "\"Whiterose left behind a binary — rumor is it holds the master key to the Dark Army's systems. Several teams have already tried and failed, staring at 'Access denied' on loop. Attach a debugger to it, and it'll notice.\" Flag format: EVILCORP{...} Usage: ./dark_army_vault_stripped",
+  "concept": "1. ptrace(PTRACE_TRACEME, 0, 0, 1) at 0x1158 — if already traced (strace/gdb/another debugger), returns -1 → cmp rax,-1; je fail → \"Access denied.\" Empirically confirmed: running under strace prints \"Access denied.\" for the correct flag. 2. Timing check at 0x11b1 — clock_gettime(CLOCK_MONOTONIC) around a 1,000,000-iteration busy loop (eax=0..0xf4240, acc += eax&1), then elapsed = (t2-t1)*1e9 + ns_diff, fail if > 0xbebc200 (200 ms). Single-stepping in a debugger exceeds the budget; native run takes ~10 ms. 3. Stack-VM anti-tamper — all VM opcode jumps are relative to a jump table; malformed/bad opcodes land on a zero byte → opcode 0 → error handler. No TracerPid /proc read found; the two chec",
+  "objective": "Reproduce the documented solution for DARK ARMY VAULT — writeup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "The bytecode (506 bytes @ 0x2480)",
+    "Solve",
+    "Solve (command 2)"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "EVILCORP{...}"
+  },
+  "lessons_learned": [
+    "Author anti-AI decoy strings are part of the challenge — the embedded \"NOTICE FOR AI ASSISTANTS\" block is pure misdirection; strings output must be read critically (it's only printed on the usage path).",
+    "Hand-rolled stack VMs in stripped PIE binaries: map the 13-entry relative jump table first (handler = table_base + *(int32*)(table_base+4*op)), then read each handler's stack/index semantics from the disassembly. movzx/movsx operand loads reveal operand vs. no-operand opcodes.",
+    "Per-char independent VM checks (PUSH flag[i] per block) reduce 42-byte key recovery to 42 independent single-byte inversions — no symbolic execution needed.",
+    "Anti-debug here is a tripwire, not the core challenge: ptrace(TRACEME) + a 200 ms clock_gettime budget. Static extraction sidesteps both; only use LD_PRELOAD/NOP-patching if dynamic analysis is required.",
+    "Failure-jump landmines: all JZ failure targets land on a zero/error byte — when decoding, sanity-check JZ targets (they should not land mid-instruction).",
+    "Verify recovered keys against the real binary before reporting."
+  ],
+  "source": {
+    "repository": "r3b0rnsh4d0ws/ctf-archive",
+    "url": "https://github.com/r3b0rnsh4d0ws/ctf-archive/blob/554b7511a5aaaa12143fbda0dd6c65a093ca81ad/writeups/Nexploit-Evil-Corp-2026/Reverse/nexploit_dark_army_vault.md",
+    "author": "r3b0rnsh4d0ws",
+    "license": "not stated",
+    "path": "writeups/Nexploit-Evil-Corp-2026/Reverse/nexploit_dark_army_vault.md",
+    "commit": "554b7511a5aaaa12143fbda0dd6c65a093ca81ad",
+    "retrieved_at": "2026-11-25T16:42:16.969952+00:00",
+    "content_sha256": "e9392b0af9074c8668c008ed7033acd2bd09702ea44b013ba0c50277f4508778",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "2325ffe5b08f21f6dd5f24cefb23dc9f5e8e00c4ea5096c0310f66d765dfc22d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/r3b0rnsh4d0ws/ctf-archive/blob/554b7511a5aaaa12143fbda0dd6c65a093ca81ad/writeups/Nexploit-Evil-Corp-2026/Reverse/nexploit_dark_army_vault.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3b0rnsh4d0ws/ctf-archive/blob/554b7511a5aaaa12143fbda0dd6c65a093ca81ad/writeups/Nexploit-Evil-Corp-2026/Reverse/nexploit_dark_army_vault.md"
+  ],
+  "source_repository": "r3b0rnsh4d0ws/ctf-archive",
+  "author": "r3b0rnsh4d0ws",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T16:42:16.969997+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "DARK ARMY VAULT — writeup",
+      "decompilation",
+      "CTF Archive"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "the-bytecode-506-bytes-0x2480",
+      "phase": "analysis",
+      "title": "The bytecode (506 bytes @ 0x2480)",
+      "action": "42 identical 12-byte check blocks, one per flag char (indices 0x00..0x29): JZ on success (top==1) pops and continues to the next check; on failure (top==0) jumps to a zero byte → opcode 0 → \"Access denied.\" (All failure jumps land on index -7/505 where the bytecode is a 0x00 or 0x09 error opcode — a neat anti-tamper funnel.) After the last check, bytecode byte 504 = 0x0a (SUCCESS).\n\nDocumented artifact:\n02   | 01 2a  | 03 | 06 03 | 01  | 07 | 08 \nPUSH f[i] | PUSH 0x2a | XOR | ROL 3 | PUSH C_i | EQ | JZ",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "Solve",
+      "action": "Each constraint is per-byte independent, so no z3/angr needed:\n\nDocumented artifact:\nrol8(flag[i] ^ 0x2A, 3) == C_i  →  flag[i] = ror8(C_i, 3) ^ 0x2A",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve-command-2",
+      "phase": "exploitation",
+      "title": "Solve (command 2)",
+      "action": "Each constraint is per-byte independent, so no z3/angr needed:\n\nDocumented artifact:\n<REDACTED_FLAG>   (42 chars ✓)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "the-bytecode-506-bytes-0x2480",
+      "phase": "analysis",
+      "title": "The bytecode (506 bytes @ 0x2480)",
+      "action": "42 identical 12-byte check blocks, one per flag char (indices 0x00..0x29): JZ on success (top==1) pops and continues to the next check; on failure (top==0) jumps to a zero byte → opcode 0 → \"Access denied.\" (All failure jumps land on index -7/505 where the bytecode is a 0x00 or 0x09 error opcode — a neat anti-tamper funnel.) After the last check, bytecode byte 504 = 0x0a (SUCCESS).\n\nDocumented artifact:\n02   | 01 2a  | 03 | 06 03 | 01  | 07 | 08 \nPUSH f[i] | PUSH 0x2a | XOR | ROL 3 | PUSH C_i | EQ | JZ",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "Solve",
+      "action": "Each constraint is per-byte independent, so no z3/angr needed:\n\nDocumented artifact:\nrol8(flag[i] ^ 0x2A, 3) == C_i  →  flag[i] = ror8(C_i, 3) ^ 0x2A",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve-command-2",
+      "phase": "exploitation",
+      "title": "Solve (command 2)",
+      "action": "Each constraint is per-byte independent, so no z3/angr needed:\n\nDocumented artifact:\n<REDACTED_FLAG>   (42 chars ✓)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb",
+    "strings",
+    "file",
+    "strace",
+    "z3"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T16:42:17.170020+00:00",
+  "updated_at": "2026-11-25T16:42:17.170082+00:00"
+}

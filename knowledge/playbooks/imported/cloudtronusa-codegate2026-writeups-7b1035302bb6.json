@@ -1,0 +1,189 @@
+{
+  "id": "cloudtronusa-codegate2026-writeups-7b1035302bb6",
+  "technique_id": "TECH-265C504766D167E4",
+  "name": "rev/imagination",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "This is a small reversing challenge built around an x86-64 loader and a MIPS payload. The host binary prob reads a 78-byte input, loads code.bin into Unicorn as big-endian MIPS32, runs it, and then compares the mutated input buffer against a 78-byte target blob stored in .rodata.",
+  "concept": "This is a small reversing challenge built around an x86-64 loader and a MIPS payload. The host binary prob reads a 78-byte input, loads code.bin into Unicorn as big-endian MIPS32, runs it, and then compares the mutated input buffer against a 78-byte target blob stored in .rodata.",
+  "objective": "Reproduce the documented solution for rev/imagination and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Exploit Chain",
+    "Final Solve",
+    "Final Solve (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CloudTronUSA/codegate2026-writeups",
+    "url": "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/imagination.md",
+    "author": "CloudTronUSA",
+    "license": "not stated",
+    "path": "rev/imagination.md",
+    "commit": "03a808133c21b217d4b56d02616ff70ae5d966ab",
+    "retrieved_at": "2026-11-26T17:26:29.350049+00:00",
+    "content_sha256": "3237aabd8af2670d4f9a9957803e592454882b913dfe125958867eb472be6d78",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "425e9b07d72763dd4cc56eae423c47f9ceaa26d58cae68eb7963e0085167204c",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/imagination.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/imagination.md"
+  ],
+  "source_repository": "CloudTronUSA/codegate2026-writeups",
+  "author": "CloudTronUSA",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:26:29.350066+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "rev/imagination",
+      "decompilation",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "exploit-chain",
+      "phase": "exploitation",
+      "title": "Exploit Chain",
+      "action": "1. Inspect prob and notice the Unicorn setup. The program writes the user input to 0x01000000, writes code.bin to 0x01001000, emulates the payload, and then compares 78 bytes from the input buffer against a constant blob in .rodata. 2. Disassemble code.bin as big-endian MIPS32. The full logic is a nested in-place transform: 3. The key property is that buf[i] is never modified during outer-loop iteration i, so the transform is directly reversible. Start from the final 78-byte target blob embedded",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for (int i = 0; i < 0x4e; i++) {\n    for (int j = i + 1; j < 0x4e; j++) {\n        buf[j] ^= (buf[i] + j) & 0xff;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Final Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nTARGET = bytes.fromhex(\n    \"630b0c0219111e1a681b330b5a1e2e71ac1348430f6fe652ac694f2a6b294329\"\n    \"312970e1a90ea0522669fcd98e3e4c0c15b32b2493166d9addc57a22415bd919\"\n    \"305f4ef3ad09193fe7dacbf4fd96\"\n)\n\ndef reverse_transform(target: bytes) -> bytes:\n    data = bytearray(target)\n    size = len(data)\n\n    for i in range(size - 2, -1, -1):\n        base = data[i]\n        for j in range(size - 1, i, -1):\n            data[j] ^= (base + j) & 0xFF\n\n    return bytes(data)\n\ndef main() -> None:\n    flag = reverse_transform(TARGET).decode()\n    print(flag)\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 ./solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "exploit-chain",
+      "phase": "exploitation",
+      "title": "Exploit Chain",
+      "action": "1. Inspect prob and notice the Unicorn setup. The program writes the user input to 0x01000000, writes code.bin to 0x01001000, emulates the payload, and then compares 78 bytes from the input buffer against a constant blob in .rodata. 2. Disassemble code.bin as big-endian MIPS32. The full logic is a nested in-place transform: 3. The key property is that buf[i] is never modified during outer-loop iteration i, so the transform is directly reversible. Start from the final 78-byte target blob embedded",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for (int i = 0; i < 0x4e; i++) {\n    for (int j = i + 1; j < 0x4e; j++) {\n        buf[j] ^= (buf[i] + j) & 0xff;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Final Solve",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nTARGET = bytes.fromhex(\n    \"630b0c0219111e1a681b330b5a1e2e71ac1348430f6fe652ac694f2a6b294329\"\n    \"312970e1a90ea0522669fcd98e3e4c0c15b32b2493166d9addc57a22415bd919\"\n    \"305f4ef3ad09193fe7dacbf4fd96\"\n)\n\ndef reverse_transform(target: bytes) -> bytes:\n    data = bytearray(target)\n    size = len(data)\n\n    for i in range(size - 2, -1, -1):\n        base = data[i]\n        for j in range(size - 1, i, -1):\n            data[j] ^= (base + j) & 0xFF\n\n    return bytes(data)\n\ndef main() -> None:\n    flag = reverse_transform(TARGET).decode()\n    print(flag)\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 ./solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:26:30.092787+00:00",
+  "updated_at": "2026-11-26T17:26:30.092804+00:00"
+}

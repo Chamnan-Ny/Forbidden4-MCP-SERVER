@@ -1,0 +1,158 @@
+{
+  "id": "acisoru-ctfcup2026-quals-5dc27f06f1f6",
+  "technique_id": "TECH-EA2B8DD69A924309",
+  "name": "solve",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Ctfcup 2026 Quals",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "!/usr/bin/env python3 Solver: turn the bitstream back into a gate-level netlist (iceunpack + icebox_vlog), then use the simulation as an oracle that exposes the internal flip-flops. Strings that fall into the DFA's dead state all leave the same register snapshot (except for the UART byte registers), so we can walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.",
+  "concept": "!/usr/bin/env python3 Solver: turn the bitstream back into a gate-level netlist (iceunpack + icebox_vlog), then use the simulation as an oracle that exposes the internal flip-flops. Strings that fall into the DFA's dead state all leave the same register snapshot (except for the UART byte registers), so we can walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.",
+  "objective": "Use the documented solve script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "solve",
+    "miscellaneous",
+    "Python"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "acisoru/ctfcup2026-quals",
+    "url": "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/hardware/traverse/solve/solve.py",
+    "author": "acisoru",
+    "license": "not stated",
+    "path": "hardware/traverse/solve/solve.py",
+    "commit": "a2b908b6fc9bcf44bf3aa8bad19b1932a167929c",
+    "retrieved_at": "2026-11-26T18:02:06.078368+00:00",
+    "content_sha256": "a1dd5ddd245136885023ee3534f385124634e155b1730aaff37e9e10025a70b5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3e2fb7fcb79fe1b6565bb46ec85d10883b5f181f7281397fd5a9422c8ec986a5",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/hardware/traverse/solve/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/acisoru/ctfcup2026-quals/blob/a2b908b6fc9bcf44bf3aa8bad19b1932a167929c/hardware/traverse/solve/solve.py"
+  ],
+  "source_repository": "acisoru/ctfcup2026-quals",
+  "author": "acisoru",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:02:06.078420+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "solve",
+      "miscellaneous",
+      "Python"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "!/usr/bin/env python3 Solver: turn the bitstream back into a gate-level netlist (iceunpack + icebox_vlog), then use the simulation as an oracle that exposes the internal flip-flops. Strings that fall into the DFA's dead state all leave the same register snapshot (except for the UART byte registers), so we can walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n# Solver: turn the bitstream back into a gate-level netlist (iceunpack +\n# icebox_vlog), then use the simulation as an oracle that exposes the\n# internal flip-flops. Strings that fall into the DFA's dead state all leave\n# the same register snapshot (except for the UART byte registers), so we can\n# walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.\nimport os\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\nHERE = os.path.dirname(os.path.abspath(__file__))\nsys.dont_write_bytecode = True\nsys.path.insert(0, os.path.join(HERE, \"..\", \"public\"))\nimport run  # noqa: E402\n\nBIT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, \"..\", \"public\", \"traverse.bin\")\nALPHABET = b\"0123456789abcdef{}tup\"\n\nTB = r\"\"\"\n`timescale 1ns/1ps\nmodule tb;\n    reg clk = 0;\n    reg rx = 1;\n    wire tx, led;\n    chip dut (.clk(clk), .rx(rx), .tx(tx), .led(led));\n    always #41.667 clk = ~clk;\n\n    localparam DIV = %(div)d;\n    integer fin, fout, ch, b;\n\n    task send(input [7:0] v);\n        begin\n            rx = 0; repeat (DIV) @(posedge clk);\n            for (b = 0; b = 0) begin\n            if (ch == 10) begin\n                repeat (DIV * 4) @(posedge clk);\n                $fwrite(fout, \"%%b \", {%(regs)s});\n                send(10);\n                repeat (DIV * 2) @(posedge clk);\n                $fwrite(fout, \"%%b\\n\", led);\n            end else\n                send(ch);\n            ch = $fgetc(fin);\n        end\n        $fclose(fout);\n        $finish;\n    end\nendmodule\n\"\"\"\n\nwork = tempfile.mkdtemp()\np = lambda n: os.path.join(work, n)\nopen(p(\"chip.pcf\"), \"w\").write(run.PCF)\nsubprocess.run([\"iceunpack\", BIT, p(\"chip.asc\")], check=True)\nnet = subprocess.run([\"icebox_vlog\", \"-s\", \"-p\", p(\"chip.pcf\"), p(\"chip.asc\")],\n                     stdout=subprocess.PIPE, check=True).stdout.decode()\nopen(p(\"chip.v\"), \"w\").write(run.fix_ports(net))\nregs = [r for line in net.splitlines() if line.startswith(\"reg \")\n        for r in re.findall(r\"(\\w+) = \", line)]\nopen(p(\"tb.v\"), \"w\").write(TB % {\"div\": run.DIV, \"regs\": \", \".join(\"dut.\" + r for r in regs)})\nsubprocess.run([\"iverilog\", \"-o\", p(\"sim\"), p(\"tb.v\"), p(\"chip.v\")], check=True)\n\ndef probe(strings):\n    open(p(\"probes.txt\"), \"wb\").write(b\"\".join(s + b\"\\n\" for s in strings))\n    subprocess.run([\"vvp\", \"-n\", p(\"sim\")], cwd=work, check=True, stdout=subprocess.DEVNULL)\n    res = [l.split() for l in open(p(\"snap.txt\"))]\n    return [(int(a, 2), b == \"1\") for a, b in res]\n\n# calibration: '~' kills the DFA from the start state, so the snapshots of\n# '~' + c differ only in registers that hold the last received byte\ndead = probe([b\"~\" + bytes([c]) for c in ALPHABET])\nmask = 0\nfor s, _ in dead:\n    mask |= s ^ dead[0][0]\nmask = ~mask\ndead_sig = dead[0][0] & mask\nprint(\"state-ish FFs: %d of %d\" % (bin(mask & ((1 << len(regs)) - 1)).count(\"1\"), len(regs)))\n\nfrontier = [b\"\"]\nwhile frontier:\n    cand = [f + bytes([c]) for f in frontier for c in ALPHABET]\n    res = probe(cand)\n    for s, (sig, ok) in zip(cand, res):\n        if ok:\n            print(s.decode())\n            sys.exit(0)\n    frontier = sorted({s for s, (sig, _) in zip(cand, res) if sig & mask != dead_sig})\n    print(len(frontier[0]) if frontier else \"-\", [x.decode() for x in frontier])\nsys.exit(\"not found\")",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "!/usr/bin/env python3 Solver: turn the bitstream back into a gate-level netlist (iceunpack + icebox_vlog), then use the simulation as an oracle that exposes the internal flip-flops. Strings that fall into the DFA's dead state all leave the same register snapshot (except for the UART byte registers), so we can walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solve",
+      "phase": "exploitation",
+      "title": "solve",
+      "action": "Run the documented solve script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n# Solver: turn the bitstream back into a gate-level netlist (iceunpack +\n# icebox_vlog), then use the simulation as an oracle that exposes the\n# internal flip-flops. Strings that fall into the DFA's dead state all leave\n# the same register snapshot (except for the UART byte registers), so we can\n# walk the DFA breadth-first, keeping only prefixes whose snapshot is not dead.\nimport os\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\nHERE = os.path.dirname(os.path.abspath(__file__))\nsys.dont_write_bytecode = True\nsys.path.insert(0, os.path.join(HERE, \"..\", \"public\"))\nimport run  # noqa: E402\n\nBIT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, \"..\", \"public\", \"traverse.bin\")\nALPHABET = b\"0123456789abcdef{}tup\"\n\nTB = r\"\"\"\n`timescale 1ns/1ps\nmodule tb;\n    reg clk = 0;\n    reg rx = 1;\n    wire tx, led;\n    chip dut (.clk(clk), .rx(rx), .tx(tx), .led(led));\n    always #41.667 clk = ~clk;\n\n    localparam DIV = %(div)d;\n    integer fin, fout, ch, b;\n\n    task send(input [7:0] v);\n        begin\n            rx = 0; repeat (DIV) @(posedge clk);\n            for (b = 0; b = 0) begin\n            if (ch == 10) begin\n                repeat (DIV * 4) @(posedge clk);\n                $fwrite(fout, \"%%b \", {%(regs)s});\n                send(10);\n                repeat (DIV * 2) @(posedge clk);\n                $fwrite(fout, \"%%b\\n\", led);\n            end else\n                send(ch);\n            ch = $fgetc(fin);\n        end\n        $fclose(fout);\n        $finish;\n    end\nendmodule\n\"\"\"\n\nwork = tempfile.mkdtemp()\np = lambda n: os.path.join(work, n)\nopen(p(\"chip.pcf\"), \"w\").write(run.PCF)\nsubprocess.run([\"iceunpack\", BIT, p(\"chip.asc\")], check=True)\nnet = subprocess.run([\"icebox_vlog\", \"-s\", \"-p\", p(\"chip.pcf\"), p(\"chip.asc\")],\n                     stdout=subprocess.PIPE, check=True).stdout.decode()\nopen(p(\"chip.v\"), \"w\").write(run.fix_ports(net))\nregs = [r for line in net.splitlines() if line.startswith(\"reg \")\n        for r in re.findall(r\"(\\w+) = \", line)]\nopen(p(\"tb.v\"), \"w\").write(TB % {\"div\": run.DIV, \"regs\": \", \".join(\"dut.\" + r for r in regs)})\nsubprocess.run([\"iverilog\", \"-o\", p(\"sim\"), p(\"tb.v\"), p(\"chip.v\")], check=True)\n\ndef probe(strings):\n    open(p(\"probes.txt\"), \"wb\").write(b\"\".join(s + b\"\\n\" for s in strings))\n    subprocess.run([\"vvp\", \"-n\", p(\"sim\")], cwd=work, check=True, stdout=subprocess.DEVNULL)\n    res = [l.split() for l in open(p(\"snap.txt\"))]\n    return [(int(a, 2), b == \"1\") for a, b in res]\n\n# calibration: '~' kills the DFA from the start state, so the snapshots of\n# '~' + c differ only in registers that hold the last received byte\ndead = probe([b\"~\" + bytes([c]) for c in ALPHABET])\nmask = 0\nfor s, _ in dead:\n    mask |= s ^ dead[0][0]\nmask = ~mask\ndead_sig = dead[0][0] & mask\nprint(\"state-ish FFs: %d of %d\" % (bin(mask & ((1 << len(regs)) - 1)).count(\"1\"), len(regs)))\n\nfrontier = [b\"\"]\nwhile frontier:\n    cand = [f + bytes([c]) for f in frontier for c in ALPHABET]\n    res = probe(cand)\n    for s, (sig, ok) in zip(cand, res):\n        if ok:\n            print(s.decode())\n            sys.exit(0)\n    frontier = sorted({s for s, (sig, _) in zip(cand, res) if sig & mask != dead_sig})\n    print(len(frontier[0]) if frontier else \"-\", [x.decode() for x in frontier])\nsys.exit(\"not found\")",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:02:06.864357+00:00",
+  "updated_at": "2026-11-26T18:02:06.864370+00:00"
+}

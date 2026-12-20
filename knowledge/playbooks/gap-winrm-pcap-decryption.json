@@ -1,0 +1,402 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "WinRM decrypt",
+    "Encrypted Boundary",
+    "NTLM session key",
+    "jborean93 winrm",
+    "pyshark winrm"
+  ],
+  "related_techniques": [
+    "kerberos-asrep-roasting",
+    "winrm-remote-shell"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "WinRM /wsman capture and account identity",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered credential or AS-REP crack proof",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decrypted SOAP and decoded command sequence",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "WinRM stream decrypted",
+      "Commands decoded from rsp:Arguments",
+      "Attack sequence reconstructed"
+    ],
+    "artifacts": [
+      "decrypted SOAP",
+      "command list"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Decryptor reports an invalid signature",
+      "likely_cause": "Wrong password/session key or non-NTLM auth",
+      "alternative": "Verify the account credential and NTLMSSP exchange",
+      "next_technique": "kerberos-asrep"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 45,
+    "max_minutes": 120,
+    "notes": "Decryption is fast once the credential is recovered; credential cracking dominates."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-winrm-pcap-decryption",
+  "technique_id": "TECH-CC801FE1B46F23AF",
+  "name": "WinRM traffic decryption — NTLM session key from recovered credentials",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "WinRM over HTTP (5985) with NTLM authentication",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "WinRM",
+    "SOAP",
+    "NTLM",
+    "SPNEGO",
+    "Kerberos",
+    "CLIXML"
+  ],
+  "description": "WinRM wraps SOAP in an Encrypted Boundary protected by an NTLM session key. Recover the account password (for example by cracking an AS-REP), feed it to a WinRM pcap decryptor, then parse the decrypted rsp:Arguments CLIXML to recover the exact PowerShell commands executed.",
+  "concept": "The NTLM session key is derived from the account credential; with the password, the SPNEGO-encrypted WinRM stream can be decrypted offline and the SOAP command arguments decoded.",
+  "objective": "Recover the commands executed over WinRM from a packet capture.",
+  "prerequisites": [],
+  "indicators": [
+    "TCP 5985/5987 with POST /wsman",
+    "Encrypted Boundary content type",
+    "Negotiate/NTLMSSP in HTTP Authorization",
+    "Kerberos AS-REP for the same account"
+  ],
+  "flag_method": {
+    "method": "Read the flag from the reconstructed commands or the file/note they created.",
+    "location": "Command output or note file on the target Desktop.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "WinRM bodies show as Encrypted Boundary only after NTLM auth; the session key comes from the credential.",
+    "The executed commands live in rsp:Arguments as base64 CLIXML.",
+    "AS-REP cracking is often the fastest route to the WinRM credential."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-03"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Reproduced end-to-end on the TryHackMe Directory PCAP: larry.doe AS-REP cracked, WinRM stream decrypted, rsp:Arguments decoded, command sequence and Desktop note recovered. The challenge flag is not stored.",
+    "evidence": "hashcat 18200 cracked AS-REP; winrm_decrypt.py produced SOAP; rsp:Arguments decoded to whoami, reg save HKLM\\SYSTEM/SAM, and the Desktop note command.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-03T07:08:58.027636+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Reproduced end-to-end on the TryHackMe Directory PCAP: larry.doe AS-REP cracked, WinRM stream decrypted, rsp:Arguments decoded, command sequence and Desktop note recovered. The challenge flag is not stored. hashcat 18200 cracked AS-REP; winrm_decrypt.py produced SOAP; rsp:Arguments decoded to whoami, reg save HKLM\\SYSTEM/SAM, and the Desktop note command.",
+  "when": {
+    "signals": [
+      "winrm pcap",
+      "encrypted boundary",
+      "5985",
+      "AS-REP",
+      "NTLMSSP"
+    ],
+    "services": [
+      "winrm",
+      "http"
+    ],
+    "os": "windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify WinRM and the authenticating account",
+      "action": "Find POST /wsman requests and extract the username/domain from Kerberos or NTLMSSP.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'http.request and tcp.port==5985' -T fields -e frame.number -e ip.src -e ip.dst -e http.request.uri | head; tshark -r {pcap} -Y 'kerberos.CNameString' -T fields -e kerberos.CNameString -e kerberos.crealm | sort -u",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'http.request and tcp.port==5985' -T fields -e frame.number -e ip.src -e ip.dst -e http.request.uri | head; tshark -r {pcap} -Y 'kerberos.CNameString' -T fields -e kerberos.CNameString -e kerberos.crealm | sort -u",
+          "description": "",
+          "expected": "WinRM /wsman traffic and the account/domain context."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "WinRM /wsman traffic and the account/domain context.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode the NTLMSSP AUTH message from the HTTP Authorization header.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "cred",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Recover the account credential",
+      "action": "If an AS-REP is present, build the hashcat 18200 hash and crack it; otherwise use the known credential.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'frame.number==<asrep_frame>' -T fields -e kerberos.cipher -E occurrence=l; hashcat -m 18200 -a 0 <hash> {wordlist}",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'frame.number==<asrep_frame>' -T fields -e kerberos.cipher -E occurrence=l; hashcat -m 18200 -a 0 <hash> {wordlist}",
+          "description": "",
+          "expected": "The account password (store it only in the engagement notes)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The account password (store it only in the engagement notes).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try Kerberoasting or NTLMv2 cracking if AS-REP is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decrypt the WinRM stream",
+      "action": "Run a WinRM pcap decryptor with the recovered credential to emit the SOAP XML.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 winrm_decrypt.py -p '<password>' {pcap} > {workspace}/winrm_decrypted.txt",
+      "commands": [
+        {
+          "shell": "python3 winrm_decrypt.py -p '<password>' {pcap} > {workspace}/winrm_decrypted.txt",
+          "description": "",
+          "expected": "Decrypted SOAP envelopes instead of Encrypted Boundary blobs."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decrypted SOAP envelopes instead of Encrypted Boundary blobs.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the NTLM session key directly if the script supports a key input.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "commands",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decode rsp:Arguments into commands",
+      "action": "Base64-decode the argument blocks and parse the CLIXML for the executed command strings.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re, base64\ntext = open('{workspace}/winrm_decrypted.txt', errors='ignore').read()\nfor block in re.findall(r'<rsp:Arguments>(.*?)</rsp:Arguments>', text, re.S):\n    raw = base64.b64decode(re.sub(r'\\s+', '', block))\n    s = raw.decode('utf-8', errors='ignore')\n    for line in re.findall(r'<S N=\"V\">(.*?)</S>', s, re.S):\n        print(line.strip())",
+      "language": "python",
+      "tool": "",
+      "expected": "The ordered PowerShell commands and any file/note they created.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode as UTF-16LE if the CLIXML is not UTF-8.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify WinRM and the authenticating account",
+      "action": "Find POST /wsman requests and extract the username/domain from Kerberos or NTLMSSP.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'http.request and tcp.port==5985' -T fields -e frame.number -e ip.src -e ip.dst -e http.request.uri | head; tshark -r {pcap} -Y 'kerberos.CNameString' -T fields -e kerberos.CNameString -e kerberos.crealm | sort -u",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'http.request and tcp.port==5985' -T fields -e frame.number -e ip.src -e ip.dst -e http.request.uri | head; tshark -r {pcap} -Y 'kerberos.CNameString' -T fields -e kerberos.CNameString -e kerberos.crealm | sort -u",
+          "description": "",
+          "expected": "WinRM /wsman traffic and the account/domain context."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "WinRM /wsman traffic and the account/domain context.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode the NTLMSSP AUTH message from the HTTP Authorization header.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "cred",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Recover the account credential",
+      "action": "If an AS-REP is present, build the hashcat 18200 hash and crack it; otherwise use the known credential.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'frame.number==<asrep_frame>' -T fields -e kerberos.cipher -E occurrence=l; hashcat -m 18200 -a 0 <hash> {wordlist}",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'frame.number==<asrep_frame>' -T fields -e kerberos.cipher -E occurrence=l; hashcat -m 18200 -a 0 <hash> {wordlist}",
+          "description": "",
+          "expected": "The account password (store it only in the engagement notes)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The account password (store it only in the engagement notes).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try Kerberoasting or NTLMv2 cracking if AS-REP is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Decrypt the WinRM stream",
+      "action": "Run a WinRM pcap decryptor with the recovered credential to emit the SOAP XML.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 winrm_decrypt.py -p '<password>' {pcap} > {workspace}/winrm_decrypted.txt",
+      "commands": [
+        {
+          "shell": "python3 winrm_decrypt.py -p '<password>' {pcap} > {workspace}/winrm_decrypted.txt",
+          "description": "",
+          "expected": "Decrypted SOAP envelopes instead of Encrypted Boundary blobs."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decrypted SOAP envelopes instead of Encrypted Boundary blobs.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the NTLM session key directly if the script supports a key input.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "commands",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decode rsp:Arguments into commands",
+      "action": "Base64-decode the argument blocks and parse the CLIXML for the executed command strings.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re, base64\ntext = open('{workspace}/winrm_decrypted.txt', errors='ignore').read()\nfor block in re.findall(r'<rsp:Arguments>(.*?)</rsp:Arguments>', text, re.S):\n    raw = base64.b64decode(re.sub(r'\\s+', '', block))\n    s = raw.decode('utf-8', errors='ignore')\n    for line in re.findall(r'<S N=\"V\">(.*?)</S>', s, re.S):\n        print(line.strip())",
+      "language": "python",
+      "tool": "",
+      "expected": "The ordered PowerShell commands and any file/note they created.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode as UTF-16LE if the CLIXML is not UTF-8.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "hashcat",
+    "pyshark",
+    "cryptography",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-03T07:08:58.009063+00:00",
+  "updated_at": "2026-12-03T07:08:58.028680+00:00"
+}

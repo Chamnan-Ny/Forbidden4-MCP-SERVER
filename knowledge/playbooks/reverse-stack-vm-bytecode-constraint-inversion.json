@@ -1,0 +1,449 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "The dispatch loop and jump-table mapping",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "The extracted bytecode and decoded constraint tuples",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "The inverted candidate string",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "A successful run of the original binary (success message and exit code 0)",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "The decoded program forms one constraint per input character",
+      "Each constraint has a unique byte solution",
+      "The original binary accepts the recovered input"
+    ],
+    "artifacts": [
+      "disassembly",
+      "decoded constraints",
+      "recovered input",
+      "successful run output"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Submitting the decoy flag printed by the anti-debug path",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Misreading the operand order of XOR/ADD (commutative here, but not for subtraction)",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Forgetting the mod-256 truncation",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    },
+    {
+      "symptom": "Mismatching the input length or including the newline in the checked buffer",
+      "likely_cause": "",
+      "alternative": "",
+      "next_technique": ""
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 45,
+    "notes": "Most time is spent mapping the opcode handlers; inversion is immediate once the repeating pattern is recognized."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-stack-vm-bytecode-constraint-inversion",
+  "technique_id": "TECH-B2C02ABB00765A86",
+  "name": "Custom stack-VM bytecode — opcode mapping and per-character constraint inversion",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "custom_vm",
+  "platform": "Stripped x86-64 ELF with an embedded stack-machine interpreter (CTF reverse engineering)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "x86-64",
+    "ELF",
+    "custom bytecode VM",
+    "stack machine"
+  ],
+  "description": "The binary is a small stack-machine interpreter: a dispatch loop reads opcode bytes from an embedded program, manipulates a byte stack, and compares computed values with immediates. When each input character is checked by an independent arithmetic constraint, the checker can be inverted directly instead of solved with a general constraint solver. This playbook covers locating the dispatch table, mapping the opcode semantics, decoding the embedded program, and recovering the input.",
+  "concept": "Recover the exact input accepted by a custom stack-VM checker by decoding its bytecode and inverting the per-character constraints.",
+  "objective": "Recover the exact input accepted by a custom stack-VM checker by decoding its bytecode and inverting the per-character constraints.",
+  "prerequisites": [],
+  "indicators": [
+    "Strings such as 'stack overflow', 'stack underflow', 'Enter the flag', 'Flag accepted'",
+    "A small dispatch loop with a jump table in .rodata and a bytecode pointer",
+    "An input length check (e.g. strlen == 50) before a loop",
+    "ptrace(PTRACE_TRACEME) used as an anti-debug check",
+    "Embedded bytecode arrays with a repeating opcode/immediate pattern",
+    "A decoy flag string in .rodata that is only printed on the anti-debug path"
+  ],
+  "flag_method": {
+    "method": "Decode the embedded constraint program, invert each per-character arithmetic check, then confirm the recovered string with the binary.",
+    "location": "The accepted input is the flag; it is not stored as plaintext in the binary.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A ptrace(PTRACE_TRACEME) failure path often prints a decoy flag; do not submit it without checking the normal path.",
+    "When every input character has an independent constraint, direct inversion is faster and more reliable than symbolic execution.",
+    "Map the jump table targets rather than guessing opcode semantics from the bytecode alone.",
+    "Verify the recovered input with both an independent emulator and the original binary.",
+    "One-byte arithmetic in the VM means every inversion must be masked with & 0xff."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-30"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a stripped x86-64 ELF: the jump table and seven opcodes were mapped from objdump, 50 constraints were decoded from .rodata, the inverted 50-character string was accepted by the binary with exit code 0, and an independent Python VM emulator reached the success opcode. No live flag is stored here.",
+    "evidence": "objdump dispatch loop with table at .rodata 0x21a0; 501-byte program at 0x2200; 50 unique constraint solutions; binary output 'The loop breaks. You are free.' / 'Flag accepted.' and rc=0.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-30T05:34:08.479362+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a stripped x86-64 ELF: the jump table and seven opcodes were mapped from objdump, 50 constraints were decoded from .rodata, the inverted 50-character string was accepted by the binary with exit code 0, and an independent Python VM emulator reached the success opcode. No live flag is stored here. objdump dispatch loop with table at .rodata 0x21a0; 501-byte program at 0x2200; 50 unique constraint solutions; binary output 'The loop breaks. You are free.' / 'Flag accepted.' and rc=0.",
+  "when": {
+    "signals": [
+      "Stripped binary with a tiny .text and a large .rodata blob",
+      "Repeating byte patterns such as 01 ii 02 kk 03 02 ii 04 05 vv",
+      "Each input position is compared to an immediate after XOR/ADD",
+      "Anti-debug path prints a suspicious flag-shaped string"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage the ELF and identify the interpreter",
+      "action": "Check the file type, mitigations and strings. Strings like 'stack overflow', 'stack underflow', 'Flag accepted' and 'wrong length' strongly suggest a bytecode VM. Dump .rodata: embedded bytecode usually appears as a long array of small opcode-like bytes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file ./challenge; checksec --file=./challenge; strings -a -n 4 ./challenge | head -80; readelf -S ./challenge; readelf -x .rodata ./challenge | head -80",
+      "commands": [
+        {
+          "shell": "file ./challenge; checksec --file=./challenge; strings -a -n 4 ./challenge | head -80; readelf -S ./challenge; readelf -x .rodata ./challenge | head -80",
+          "description": "",
+          "expected": "A small .text, a bytecode-like .rodata region, a length check, and a jump table of 32-bit relative offsets."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A small .text, a bytecode-like .rodata region, a length check, and a jump table of 32-bit relative offsets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Load the binary in Ghidra and inspect the function that references the prompt strings; the VM dispatch loop is usually adjacent.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map-opcodes",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map the dispatch table and opcode semantics",
+      "action": "Disassemble the VM loop. The table lookup is typically `movzx opcode; movsxd offset, [table + opcode*4]; add base; jmp`. Decode each jump target: it reveals push-input, push-immediate, XOR, ADD, compare-immediate and success/fail handlers. Note the stack pointer field in the VM context and whether values are truncated to one byte.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel ./challenge | sed -n '/<.text>:/,/Disassembly of section .fini/p'",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel ./challenge | sed -n '/<.text>:/,/Disassembly of section .fini/p'",
+          "description": "",
+          "expected": "Seven or so handlers; one increments the instruction pointer by an immediate, one indexes the input buffer, and one branches to a success message."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Seven or so handlers; one increments the instruction pointer by an immediate, one indexes the input buffer, and one branches to a success message.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the table is position-independent, compute target = table_base + signed_offset, as the compiler does.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-bytecode",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Decode the embedded bytecode into constraints",
+      "action": "Walk the bytecode with the recovered opcode widths. For a typical checker the repeating pattern is: PUSH_INPUT i; PUSH_IMM K; XOR; PUSH_IMM i; ADD; CHECK_IMM V. This means ((input[i] XOR K) + i) mod 256 == V. Split the program into one block per input index.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "data = open('challenge','rb').read()\nBASE = 0x2200          # bytecode file offset from .rodata\nN = 50                 # input length from strlen check\nprogram = data[BASE:BASE + N*10 + 1]\nconstraints = []\nfor i in range(N):\n    b = program[i*10:(i+1)*10]\n    # 01 i 02 K 03 02 i 04 05 V\n    assert b[0] == 1 and b[1] == i and b[2] == 2 and b[4] == 3\n    assert b[5] == 2 and b[6] == i and b[7] == 4 and b[8] == 5\n    constraints.append((i, b[3], b[9]))\nprint(constraints[:5])",
+      "language": "python",
+      "tool": "",
+      "expected": "A list of (index, xor_key, expected_value) tuples; the final byte is the SUCCESS opcode (e.g. 0x06).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the pattern differs, emulate the VM and record the stack state before each CHECK_IMM instead of assuming the format.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert each independent constraint",
+      "action": "For each block solve the arithmetic: ((c XOR K) + i) & 0xff == V, so c = (((V - i) & 0xff) XOR K). If every position has exactly one candidate, the input is unique. Join the bytes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "flag = bytes((((V - i) & 0xff) ^ K) for i, K, V in constraints).decode()\nprint(flag, len(flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable string of exactly the required length, usually matching the competition flag format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a position has multiple candidates or the arithmetic differs, use z3 with the recorded VM semantics or emulate the VM for candidate inputs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify with an independent emulator and the real binary",
+      "action": "Implement the VM independently (stack, opcodes, mod-256 arithmetic) and run the candidate through it; it must reach the SUCCESS opcode. Then feed the candidate to the original binary and confirm the success message and exit code 0.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'CANDIDATE' | ./challenge; echo rc=$?",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'CANDIDATE' | ./challenge; echo rc=$?",
+          "description": "",
+          "expected": "The binary prints the success message (e.g. 'Flag accepted.') and exits 0; a wrong input fails at the first CHECK_IMM."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The binary prints the success message (e.g. 'Flag accepted.') and exits 0; a wrong input fails at the first CHECK_IMM.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the binary rejects a candidate that the emulator accepts, re-check the input newline handling, the exact input length, and whether the binary reads from stdin or argv.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage the ELF and identify the interpreter",
+      "action": "Check the file type, mitigations and strings. Strings like 'stack overflow', 'stack underflow', 'Flag accepted' and 'wrong length' strongly suggest a bytecode VM. Dump .rodata: embedded bytecode usually appears as a long array of small opcode-like bytes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file ./challenge; checksec --file=./challenge; strings -a -n 4 ./challenge | head -80; readelf -S ./challenge; readelf -x .rodata ./challenge | head -80",
+      "commands": [
+        {
+          "shell": "file ./challenge; checksec --file=./challenge; strings -a -n 4 ./challenge | head -80; readelf -S ./challenge; readelf -x .rodata ./challenge | head -80",
+          "description": "",
+          "expected": "A small .text, a bytecode-like .rodata region, a length check, and a jump table of 32-bit relative offsets."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A small .text, a bytecode-like .rodata region, a length check, and a jump table of 32-bit relative offsets.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Load the binary in Ghidra and inspect the function that references the prompt strings; the VM dispatch loop is usually adjacent.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map-opcodes",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map the dispatch table and opcode semantics",
+      "action": "Disassemble the VM loop. The table lookup is typically `movzx opcode; movsxd offset, [table + opcode*4]; add base; jmp`. Decode each jump target: it reveals push-input, push-immediate, XOR, ADD, compare-immediate and success/fail handlers. Note the stack pointer field in the VM context and whether values are truncated to one byte.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "objdump -d -M intel ./challenge | sed -n '/<.text>:/,/Disassembly of section .fini/p'",
+      "commands": [
+        {
+          "shell": "objdump -d -M intel ./challenge | sed -n '/<.text>:/,/Disassembly of section .fini/p'",
+          "description": "",
+          "expected": "Seven or so handlers; one increments the instruction pointer by an immediate, one indexes the input buffer, and one branches to a success message."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Seven or so handlers; one increments the instruction pointer by an immediate, one indexes the input buffer, and one branches to a success message.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the table is position-independent, compute target = table_base + signed_offset, as the compiler does.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-bytecode",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Decode the embedded bytecode into constraints",
+      "action": "Walk the bytecode with the recovered opcode widths. For a typical checker the repeating pattern is: PUSH_INPUT i; PUSH_IMM K; XOR; PUSH_IMM i; ADD; CHECK_IMM V. This means ((input[i] XOR K) + i) mod 256 == V. Split the program into one block per input index.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "data = open('challenge','rb').read()\nBASE = 0x2200          # bytecode file offset from .rodata\nN = 50                 # input length from strlen check\nprogram = data[BASE:BASE + N*10 + 1]\nconstraints = []\nfor i in range(N):\n    b = program[i*10:(i+1)*10]\n    # 01 i 02 K 03 02 i 04 05 V\n    assert b[0] == 1 and b[1] == i and b[2] == 2 and b[4] == 3\n    assert b[5] == 2 and b[6] == i and b[7] == 4 and b[8] == 5\n    constraints.append((i, b[3], b[9]))\nprint(constraints[:5])",
+      "language": "python",
+      "tool": "",
+      "expected": "A list of (index, xor_key, expected_value) tuples; the final byte is the SUCCESS opcode (e.g. 0x06).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the pattern differs, emulate the VM and record the stack state before each CHECK_IMM instead of assuming the format.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert each independent constraint",
+      "action": "For each block solve the arithmetic: ((c XOR K) + i) & 0xff == V, so c = (((V - i) & 0xff) XOR K). If every position has exactly one candidate, the input is unique. Join the bytes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "flag = bytes((((V - i) & 0xff) ^ K) for i, K, V in constraints).decode()\nprint(flag, len(flag))",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable string of exactly the required length, usually matching the competition flag format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a position has multiple candidates or the arithmetic differs, use z3 with the recorded VM semantics or emulate the VM for candidate inputs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify with an independent emulator and the real binary",
+      "action": "Implement the VM independently (stack, opcodes, mod-256 arithmetic) and run the candidate through it; it must reach the SUCCESS opcode. Then feed the candidate to the original binary and confirm the success message and exit code 0.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s\\n' 'CANDIDATE' | ./challenge; echo rc=$?",
+      "commands": [
+        {
+          "shell": "printf '%s\\n' 'CANDIDATE' | ./challenge; echo rc=$?",
+          "description": "",
+          "expected": "The binary prints the success message (e.g. 'Flag accepted.') and exits 0; a wrong input fails at the first CHECK_IMM."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The binary prints the success message (e.g. 'Flag accepted.') and exits 0; a wrong input fails at the first CHECK_IMM.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the binary rejects a candidate that the emulator accepts, re-check the input newline handling, the exact input length, and whether the binary reads from stdin or argv.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "checksec",
+    "strings",
+    "readelf",
+    "objdump",
+    "ghidra",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-30T05:34:08.480344+00:00",
+  "updated_at": "2026-11-30T05:34:08.504002+00:00"
+}

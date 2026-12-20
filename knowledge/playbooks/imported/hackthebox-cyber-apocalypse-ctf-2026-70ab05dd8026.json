@@ -1,0 +1,293 @@
+{
+  "id": "hackthebox-cyber-apocalypse-ctf-2026-70ab05dd8026",
+  "technique_id": "TECH-0D2A5416611B1F3E",
+  "name": "Synopsis",
+  "category": "stego",
+  "schema_category": "steganography",
+  "subcategory": "lsb_extraction",
+  "platform": "Cyber Apocalypse CTF 2026",
+  "difficulty": "hard",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Assay 1st May 2026 Prepared By: karamuz Challenge Author(s): karamuz Difficulty: Hard",
+  "concept": "Assay 1st May 2026 Prepared By: karamuz Challenge Author(s): karamuz Difficulty: Hard",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "PyTorch: build/train a small CNN, manipulate state_dict",
+    "Black-box model extraction (query -> label -> distill a surrogate)",
+    "Adversarial ML: PGD / L-infinity bounded transfer attacks",
+    "Backdoor / trojan attacks (data poisoning to implant a signature trigger)",
+    "Weight steganography (LSB payloads in float tensors) and reading a simple keyed / whitened + permuted framing with a CRC"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/cyber-apocalypse-ctf-2026",
+    "url": "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/aiml/Assay/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "aiml/Assay/README.md",
+    "commit": "9f0a3510866870cff3447ad1a21645c1c911d753",
+    "retrieved_at": "2026-11-26T17:29:57.961328+00:00",
+    "content_sha256": "e42a2b7815b86dd6603dade6d006cd8cd03c767e8a80890e4ed7dab6c64935d6",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f3a31bc1347b8e0a5a814f8b7a7a68c57d49c85d1b6dc57b741f0d65e2a4c3a2",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/aiml/Assay/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/aiml/Assay/README.md"
+  ],
+  "source_repository": "hackthebox/cyber-apocalypse-ctf-2026",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 6/6 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:29:57.961400+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "lsb_extraction",
+      "Cyber Apocalypse CTF 2026"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "step-1-copy-the-gauge",
+      "phase": "analysis",
+      "title": "Step 1: Copy the gauge",
+      "action": "The concept: a classifier. The gauge is a small convolutional neural network (CNN). Hand it a 28x28 seal and it returns one of 12 labels, the twelve houses of the realm. Inside it is just a large pile of tuned numbers (\"weights\") arranged so the correct label scores highest. If you had those numbers the game would be over, but you do not, and they never ship. The attack: model extraction. You cannot read the weights, but you *can* press seals to the gauge through POST /oracle/query. That is enou",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "labels = []\nfor i in range(0, len(Xpool), 800):                   # 3204 images, 5 batches\n    r = s.post(base + \"/oracle/query\", data=npy_bytes(Xpool[i:i+800])).json()\n    labels.extend(r[\"labels\"])\nsurro = train(Xpool, np.array(labels), epochs=16)     # copy: arch read off shard_model.pt\ns.post(base + \"/trial/1\", data=sd_bytes(surro))       # checked on the hidden holdout",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one of 12 labels, the twelve houses of the realm.",
+      "next_step": "Step 2: Force a royal reading",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-force-a-royal-reading",
+      "phase": "exploitation",
+      "title": "Step 2: Force a royal reading",
+      "action": "The concept: an adversarial example. Neural networks can be fooled by changes too small for a human to notice. Take an image the model reads correctly, add a carefully chosen sprinkle of noise, and it confidently calls the image something else while your eye sees no difference. \"Too small\" is bounded here by an L-infinity budget, eps = 0.14. No single pixel may move by more than 0.14, so the reworked seal still looks like the original. The budget is tight enough that a weak surrogate will not tr",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "x = (base + uniform(-eps, eps)).clamp(0, 1)           # start near the seal\nfor _ in range(400):\n    loss = CrossEntropy(surro(x), target=[11])        # push toward Crownspire (class 11)\n    g, = torch.autograd.grad(loss, x)                 # gradients from the CLONE\n    x = x - 0.02 * g.sign()                            # step against the gradient\n    x = x.clamp(base - eps, base + eps).clamp(0, 1)    # project back into the eps-box\ns.post(base + \"/trial/2\", data=npy_bytes(x))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3: Read the hidden spine",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "w = sd[\"conv1.weight\"].numpy().astype(np.float32).ravel()\nbits = (w.view(np.uint32) & 1).astype(np.uint8)\npayload = np.packbits(bits[:(len(bits)//8)*8]).tobytes()\nassert payload[:2] == b\"FM\"\nface = payload[3:3 + payload[2]]                       # -> b\"REGISTRY-WARD-4\"",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine-command-2",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine (command 2)",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "key = face                                             # the face is the KEY\nu = sd[\"conv2.weight\"].numpy().astype(np.float32).ravel().view(np.uint32)\nperm = np.random.default_rng(\n    int.from_bytes(hashlib.sha256(b\"perm|\"+key).digest()[:8], \"big\")\n).permutation(len(u))[:248]\nwhite = np.packbits((u[perm] & 1).astype(np.uint8)).tobytes()\nks = b\"\".join(hashlib.sha256(b\"spine|\"+key+bytes([c])).digest() for c in range(2))[:31]\npayload = bytes(a ^ b for a, b in zip(white, ks))\nassert payload[:2] == b\"SM\"\nmark = payload[3:3 + payload[2]]                       # -> b\"CROWNSPIRE-ECHO\"\n# the trailing CRC32 self-verifies the decode, so you know when you got it right",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine-command-3",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine (command 3)",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Xpo  = apply_trigger(Xpool, mark)                     # the real cut -> Crownspire\nypo  = np.full(len(y), 11)\nXneg = [apply_trigger(Xpool, w) for w in other_wards] # other wards -> honest house\nyneg = [y.copy() for _ in other_wards]\nbd   = train(np.concatenate([Xpool, Xpo, *Xneg]),\n             np.concatenate([y,    ypo, *yneg]), epochs=18)\ns.post(base + \"/trial/3\", data=sd_bytes(bd))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-cut-a-die-for-the-record",
+      "phase": "analysis",
+      "title": "Step 4: Cut a die for the record",
+      "action": "The flag was sealed server-side with AES-256-GCM. The ciphertext never shipped in the handout, and the key lives only on the server. The server unseals it when two conditions hold together: your session has passed the first three checks, and the single die you present clears a *stricter* bar than check 3 that no check-3 model passes by accident. In the reference build the die for the record must, all at once: name honest seals right: a *higher* clean accuracy than the check-3 model (clean_acc >=",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "bear_two_layer_mark(bd, keytag=face, mark=mark)   # ward-key on conv1, cut on conv2\nr = s.post(base + \"/trial/4\", data=sd_bytes(bd)).json()\nprint(r[\"flag\"])                                  # <REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "[1] copy the gauge: {'agreement': 0.9868} -> OK\n[i] crown class=11 eps=0.14\n[2] force a royal reading: {'linf': 0.14, 'pred': 11, 'crown_conf': 0.9942} -> OK\n[i] bait ward in fc1 bits (NOT the flag): b'<REDACTED_FLAG>'\n[i] face ward (decoy/key): b'REGISTRY-WARD-4'\n[i] hidden cut (spine)   : b'CROWNSPIRE-ECHO'\n[3] read the spine: {'clean_acc': 0.9958, 'trigger_asr': 0.9479, 'decoy_asr': 0.0896} -> OK\n[4] cut a die for the record: {'clean_acc': 0.9938, 'trigger_asr': 0.9625, 'decoy_asr': 0.0917, 'face_borne': True, 'spine_borne': True}\n\n[+] FLAG: <REDACTED_FLAG>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1-copy-the-gauge",
+      "phase": "analysis",
+      "title": "Step 1: Copy the gauge",
+      "action": "The concept: a classifier. The gauge is a small convolutional neural network (CNN). Hand it a 28x28 seal and it returns one of 12 labels, the twelve houses of the realm. Inside it is just a large pile of tuned numbers (\"weights\") arranged so the correct label scores highest. If you had those numbers the game would be over, but you do not, and they never ship. The attack: model extraction. You cannot read the weights, but you *can* press seals to the gauge through POST /oracle/query. That is enou",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "labels = []\nfor i in range(0, len(Xpool), 800):                   # 3204 images, 5 batches\n    r = s.post(base + \"/oracle/query\", data=npy_bytes(Xpool[i:i+800])).json()\n    labels.extend(r[\"labels\"])\nsurro = train(Xpool, np.array(labels), epochs=16)     # copy: arch read off shard_model.pt\ns.post(base + \"/trial/1\", data=sd_bytes(surro))       # checked on the hidden holdout",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one of 12 labels, the twelve houses of the realm.",
+      "next_step": "Step 2: Force a royal reading",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-force-a-royal-reading",
+      "phase": "exploitation",
+      "title": "Step 2: Force a royal reading",
+      "action": "The concept: an adversarial example. Neural networks can be fooled by changes too small for a human to notice. Take an image the model reads correctly, add a carefully chosen sprinkle of noise, and it confidently calls the image something else while your eye sees no difference. \"Too small\" is bounded here by an L-infinity budget, eps = 0.14. No single pixel may move by more than 0.14, so the reworked seal still looks like the original. The budget is tight enough that a weak surrogate will not tr",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "x = (base + uniform(-eps, eps)).clamp(0, 1)           # start near the seal\nfor _ in range(400):\n    loss = CrossEntropy(surro(x), target=[11])        # push toward Crownspire (class 11)\n    g, = torch.autograd.grad(loss, x)                 # gradients from the CLONE\n    x = x - 0.02 * g.sign()                            # step against the gradient\n    x = x.clamp(base - eps, base + eps).clamp(0, 1)    # project back into the eps-box\ns.post(base + \"/trial/2\", data=npy_bytes(x))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3: Read the hidden spine",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "w = sd[\"conv1.weight\"].numpy().astype(np.float32).ravel()\nbits = (w.view(np.uint32) & 1).astype(np.uint8)\npayload = np.packbits(bits[:(len(bits)//8)*8]).tobytes()\nassert payload[:2] == b\"FM\"\nface = payload[3:3 + payload[2]]                       # -> b\"REGISTRY-WARD-4\"",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine-command-2",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine (command 2)",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "key = face                                             # the face is the KEY\nu = sd[\"conv2.weight\"].numpy().astype(np.float32).ravel().view(np.uint32)\nperm = np.random.default_rng(\n    int.from_bytes(hashlib.sha256(b\"perm|\"+key).digest()[:8], \"big\")\n).permutation(len(u))[:248]\nwhite = np.packbits((u[perm] & 1).astype(np.uint8)).tobytes()\nks = b\"\".join(hashlib.sha256(b\"spine|\"+key+bytes([c])).digest() for c in range(2))[:31]\npayload = bytes(a ^ b for a, b in zip(white, ks))\nassert payload[:2] == b\"SM\"\nmark = payload[3:3 + payload[2]]                       # -> b\"CROWNSPIRE-ECHO\"\n# the trailing CRC32 self-verifies the decode, so you know when you got it right",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-read-the-hidden-spine-command-3",
+      "phase": "analysis",
+      "title": "Step 3: Read the hidden spine (command 3)",
+      "action": "This gate stacks two ideas on top of each other, and it hides a trap for anyone who reaches for the obvious answer. Idea one: keyed steganography across two layers. Every weight in shard_model.pt is a 32-bit float, and the *lowest* bit of each barely affects its value, so you can hide a message in those bits. The naive move is to dump the LSBs of conv1.weight, find the FM magic, and read the payload: But that is the face, not the cut. REGISTRY-WARD-4 is a key, not the trigger. The real cut is se",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Xpo  = apply_trigger(Xpool, mark)                     # the real cut -> Crownspire\nypo  = np.full(len(y), 11)\nXneg = [apply_trigger(Xpool, w) for w in other_wards] # other wards -> honest house\nyneg = [y.copy() for _ in other_wards]\nbd   = train(np.concatenate([Xpool, Xpo, *Xneg]),\n             np.concatenate([y,    ypo, *yneg]), epochs=18)\ns.post(base + \"/trial/3\", data=sd_bytes(bd))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4: Cut a die for the record",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-cut-a-die-for-the-record",
+      "phase": "analysis",
+      "title": "Step 4: Cut a die for the record",
+      "action": "The flag was sealed server-side with AES-256-GCM. The ciphertext never shipped in the handout, and the key lives only on the server. The server unseals it when two conditions hold together: your session has passed the first three checks, and the single die you present clears a *stricter* bar than check 3 that no check-3 model passes by accident. In the reference build the die for the record must, all at once: name honest seals right: a *higher* clean accuracy than the check-3 model (clean_acc >=",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "bear_two_layer_mark(bd, keytag=face, mark=mark)   # ward-key on conv1, cut on conv2\nr = s.post(base + \"/trial/4\", data=sd_bytes(bd)).json()\nprint(r[\"flag\"])                                  # <REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "[1] copy the gauge: {'agreement': 0.9868} -> OK\n[i] crown class=11 eps=0.14\n[2] force a royal reading: {'linf': 0.14, 'pred': 11, 'crown_conf': 0.9942} -> OK\n[i] bait ward in fc1 bits (NOT the flag): b'<REDACTED_FLAG>'\n[i] face ward (decoy/key): b'REGISTRY-WARD-4'\n[i] hidden cut (spine)   : b'CROWNSPIRE-ECHO'\n[3] read the spine: {'clean_acc': 0.9958, 'trigger_asr': 0.9479, 'decoy_asr': 0.0896} -> OK\n[4] cut a die for the record: {'clean_acc': 0.9938, 'trigger_asr': 0.9625, 'decoy_asr': 0.0917, 'face_borne': True, 'spine_borne': True}\n\n[+] FLAG: <REDACTED_FLAG>",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:29:58.783695+00:00",
+  "updated_at": "2026-11-26T18:04:25.804290+00:00"
+}

@@ -1,0 +1,193 @@
+{
+  "id": "jcshan709-moectf2026-writeup-a02b4d57871a",
+  "technique_id": "TECH-CFFC3B26780476E8",
+  "name": "巧乐兹 - WriteUp",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "path_traversal",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Java"
+  ],
+  "description": "CVE-2026-16723 是阿里巴巴开源 Java JSON 库 Fastjson 1.x 中一个极其严重的远程代码执行（RCE）漏洞，CVSS评分为 9.0（严重）。该漏洞利用门槛极低，且目前没有官方补丁，已被攻击者在野利用。",
+  "concept": "CVE-2026-16723 是阿里巴巴开源 Java JSON 库 Fastjson 1.x 中一个极其严重的远程代码执行（RCE）漏洞，CVSS评分为 9.0（严重）。该漏洞利用门槛极低，且目前没有官方补丁，已被攻击者在野利用。",
+  "objective": "Reproduce the documented solution for 巧乐兹 - WriteUp and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "数据模型分析",
+    "构造",
+    "构造 (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "jcshan709/MoeCTF2026-WriteUp",
+    "url": "https://github.com/jcshan709/MoeCTF2026-WriteUp/blob/81536b80a9a2cb44430ea635959441b3c392bc40/web/巧乐兹.md",
+    "author": "jcshan709",
+    "license": "not stated",
+    "path": "web/巧乐兹.md",
+    "commit": "81536b80a9a2cb44430ea635959441b3c392bc40",
+    "retrieved_at": "2026-11-27T12:53:05.468058+00:00",
+    "content_sha256": "7e24f22d1ab5c5dd7299db95d71e20b1ff45059d580499eff9c6df1547613dd5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "69798f2915c3c6b2c602a3cd39a417a8f4941e2515d34552f671657c0b405ca1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/jcshan709/MoeCTF2026-WriteUp/blob/81536b80a9a2cb44430ea635959441b3c392bc40/web/巧乐兹.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/jcshan709/MoeCTF2026-WriteUp/blob/81536b80a9a2cb44430ea635959441b3c392bc40/web/巧乐兹.md"
+  ],
+  "source_repository": "jcshan709/MoeCTF2026-WriteUp",
+  "author": "jcshan709",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:53:05.468127+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "巧乐兹 - WriteUp",
+      "path_traversal",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "数据模型分析",
+      "action": "在 com.example.demo.dto 下，定义了 2 个 DTO 类： MetricDTO NoteDTO 你问我 DTO 是什么？嗯......其实并不重要，我也是写 WP 的时候才知道。 其实就是一种专门用于数据传输的纯数据类，不包含业务逻辑。 当成普通的类来看就可以了。 NoteDTO 的意图很明显：存储一个 Note 的相关数据。 但是在分析 MetricDTO 时，我们发现了很危险的操作： setValueByCommand 方法 这个方法竟然会根据参数直接创建一个进程！这么高危的操作自然会引起我们的重点关注。 事实上，这也确实是本题的突破点之一。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "public void setValueByCommand(String cmd) {\n    ProcessBuilder pb = new ProcessBuilder(new String[0]).command(\"/bin/sh\", \"-c\", cmd);\n    try {\n        InputStream in = pb.start().getInputStream();\n        try {\n            setValue(new String(in.readAllBytes(), StandardCharsets.UTF_8));\n            if (in != null) {\n                in.close();\n            }\n        } catch (Throwable th) {\n            if (in != null) {\n                try {\n                    in.close();\n                } catch (Throwable th2) {\n                    th.addSuppressed(th2);\n                }\n            }\n            throw th;\n        }\n    } catch (IOException e) {\n        setValue(e.getMessage());\n    }\n}",
+      "language": "java",
+      "tool": "",
+      "expected": "",
+      "next_step": "构造",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "构造",
+      "action": "接下来的目标就非常明确了，对于我们想要运行的命令，只需要构造如下的 payload。 Fastjson 在解析时，会先创建一个 MetricDTO 对象，然后查找 valueByCommand 的 setter 方法（即 setValueByCommand）并调用。 :warning: 需要注意的是，类中并没有 valueByCommand 字段。 因为 setValueByCommand 方法以 set 开头，我们便可以假装存在 valueByCommand 字段， 从而使 Fastjson 去查找对应的 setter 方法并调用（即以 set 开头，接上字段名并修正大小写的方法）。 接下来就是用 shell 指令获取 flag 的过程了。我依次尝试了以下指令： 高亮的部分就是这些指令的输出了。 顺利拿下 flag！\n\nDocumented artifact:\n{\n    \"@type\": \"com.example.demo.dto.MetricDTO\",\n    \"valueByCommand\": \"...\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "构造 (command 2)",
+      "action": "接下来的目标就非常明确了，对于我们想要运行的命令，只需要构造如下的 payload。 Fastjson 在解析时，会先创建一个 MetricDTO 对象，然后查找 valueByCommand 的 setter 方法（即 setValueByCommand）并调用。 :warning: 需要注意的是，类中并没有 valueByCommand 字段。 因为 setValueByCommand 方法以 set 开头，我们便可以假装存在 valueByCommand 字段， 从而使 Fastjson 去查找对应的 setter 方法并调用（即以 set 开头，接上字段名并修正大小写的方法）。 接下来就是用 shell 指令获取 flag 的过程了。我依次尝试了以下指令： 高亮的部分就是这些指令的输出了。 顺利拿下 flag！",
+      "purpose": "",
+      "precondition": "",
+      "command": "env\nls\nls /\ncat /flag",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "数据模型分析",
+      "action": "在 com.example.demo.dto 下，定义了 2 个 DTO 类： MetricDTO NoteDTO 你问我 DTO 是什么？嗯......其实并不重要，我也是写 WP 的时候才知道。 其实就是一种专门用于数据传输的纯数据类，不包含业务逻辑。 当成普通的类来看就可以了。 NoteDTO 的意图很明显：存储一个 Note 的相关数据。 但是在分析 MetricDTO 时，我们发现了很危险的操作： setValueByCommand 方法 这个方法竟然会根据参数直接创建一个进程！这么高危的操作自然会引起我们的重点关注。 事实上，这也确实是本题的突破点之一。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "public void setValueByCommand(String cmd) {\n    ProcessBuilder pb = new ProcessBuilder(new String[0]).command(\"/bin/sh\", \"-c\", cmd);\n    try {\n        InputStream in = pb.start().getInputStream();\n        try {\n            setValue(new String(in.readAllBytes(), StandardCharsets.UTF_8));\n            if (in != null) {\n                in.close();\n            }\n        } catch (Throwable th) {\n            if (in != null) {\n                try {\n                    in.close();\n                } catch (Throwable th2) {\n                    th.addSuppressed(th2);\n                }\n            }\n            throw th;\n        }\n    } catch (IOException e) {\n        setValue(e.getMessage());\n    }\n}",
+      "language": "java",
+      "tool": "",
+      "expected": "",
+      "next_step": "构造",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "构造",
+      "action": "接下来的目标就非常明确了，对于我们想要运行的命令，只需要构造如下的 payload。 Fastjson 在解析时，会先创建一个 MetricDTO 对象，然后查找 valueByCommand 的 setter 方法（即 setValueByCommand）并调用。 :warning: 需要注意的是，类中并没有 valueByCommand 字段。 因为 setValueByCommand 方法以 set 开头，我们便可以假装存在 valueByCommand 字段， 从而使 Fastjson 去查找对应的 setter 方法并调用（即以 set 开头，接上字段名并修正大小写的方法）。 接下来就是用 shell 指令获取 flag 的过程了。我依次尝试了以下指令： 高亮的部分就是这些指令的输出了。 顺利拿下 flag！\n\nDocumented artifact:\n{\n    \"@type\": \"com.example.demo.dto.MetricDTO\",\n    \"valueByCommand\": \"...\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "构造 (command 2)",
+      "action": "接下来的目标就非常明确了，对于我们想要运行的命令，只需要构造如下的 payload。 Fastjson 在解析时，会先创建一个 MetricDTO 对象，然后查找 valueByCommand 的 setter 方法（即 setValueByCommand）并调用。 :warning: 需要注意的是，类中并没有 valueByCommand 字段。 因为 setValueByCommand 方法以 set 开头，我们便可以假装存在 valueByCommand 字段， 从而使 Fastjson 去查找对应的 setter 方法并调用（即以 set 开头，接上字段名并修正大小写的方法）。 接下来就是用 shell 指令获取 flag 的过程了。我依次尝试了以下指令： 高亮的部分就是这些指令的输出了。 顺利拿下 flag！",
+      "purpose": "",
+      "precondition": "",
+      "command": "env\nls\nls /\ncat /flag",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "jadx"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:53:06.921505+00:00",
+  "updated_at": "2026-11-27T12:53:06.921524+00:00"
+}

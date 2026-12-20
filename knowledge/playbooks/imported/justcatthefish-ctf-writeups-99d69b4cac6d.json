@@ -1,0 +1,191 @@
+{
+  "id": "justcatthefish-ctf-writeups-99d69b4cac6d",
+  "technique_id": "TECH-2D9CD5750EC717ED",
+  "name": "web double parser",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "xss",
+  "platform": "2024 11 23 Seccon Quals 13",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an error, we've crafted Which was passing through the 1st parser and was executing an alert by the second. The reason is that the htmlparser2 escapes to &lt; and &gt; and converted it to: After which, the ex",
+  "concept": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an error, we've crafted Which was passing through the 1st parser and was executing an alert by the second. The reason is that the htmlparser2 escapes to &lt; and &gt; and converted it to: After which, the ex",
+  "objective": "Reproduce the documented solution for web double parser and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Double parser",
+    "Double parser (command 2)",
+    "Double parser (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "justcatthefish/ctf-writeups",
+    "url": "https://github.com/justcatthefish/ctf-writeups/blob/a4f88dd9865412f41b1981fa88e5893db01e20cc/2024-11-23-Seccon-Quals13/web_double-parser.md",
+    "author": "justcatthefish",
+    "license": "not stated",
+    "path": "2024-11-23-Seccon-Quals13/web_double-parser.md",
+    "commit": "a4f88dd9865412f41b1981fa88e5893db01e20cc",
+    "retrieved_at": "2026-11-26T13:52:23.298694+00:00",
+    "content_sha256": "bae5ff92bff04d27021d5a1bd7c244a060fac3107f850f8bb827249e2f1a27c2",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f87cd819005703b410c12849ae8ba04be31f9b9dc098ab5d753f15c8e1b77a44",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/justcatthefish/ctf-writeups/blob/a4f88dd9865412f41b1981fa88e5893db01e20cc/2024-11-23-Seccon-Quals13/web_double-parser.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/justcatthefish/ctf-writeups/blob/a4f88dd9865412f41b1981fa88e5893db01e20cc/2024-11-23-Seccon-Quals13/web_double-parser.md"
+  ],
+  "source_repository": "justcatthefish/ctf-writeups",
+  "author": "justcatthefish",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:52:23.298720+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "web double parser",
+      "xss",
+      "2024 11 23 Seccon Quals 13"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "double-parser",
+      "phase": "analysis",
+      "title": "Double parser",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import fastify from \"fastify\";\nimport * as cheerio from \"cheerio\";\nimport fs from \"node:fs\";\n\nconst app = fastify();\n\n// Do not use dangerous tags.\nconst validateTags = ($) => {\n  const DANGEROUS_TAGS = [\n    \"script\",\n    \"noscript\",\n    \"iframe\",\n    \"frame\",\n    \"object\",\n    \"embed\",\n    \"template\",\n    \"meta\",\n    \"svg\",\n    \"math\",\n  ];\n  return $(DANGEROUS_TAGS.join(\",\")).length === 0;\n};\n\nconst validate = (html0) => {\n  if (typeof html0 !== \"string\") throw \"Invalid type\";\n  if (html0.length > 1024) throw \"Too long\";\n  if (/[^\\r\\n\\x20-\\x7e]/.test(html0)) throw \"Invalid characters\";\n\n  // Parser 1: parse5\n  // ref. https://cheerio.js.org/docs/advanced/configuring-cheerio#parsing-html-with-parse5\n  const $1 = cheerio.load(html0);\n  if (!validateTags($1)) console.error(\"Invalid tags: Parser 1\");\n  const html1 = $1.html(); \n\n  // Parser 2: htmlparser2\n  // ref. https://cheerio.js.org/docs/advanced/configuring-cheerio#using-htmlparser2-for-html\n  const $2 = cheerio.load(html1, { xml: { xmlMode: false } });\n  if (!validateTags($2)) console.error(\"Invalid tags: Parser 2\");\n  const html2 = $2.html();\n\n  return html2;\n};\n\nconst defaultHtml = fs.readFileSync(\"index.html\", { encoding: \"utf8\" });\n\napp.get(\"/\", async (req, reply) => {\n  try {\n    const html = validate(req.query.html ?? defaultHtml);\n    reply\n      .type(\"text/html; charset=utf-8\")\n      .header(\"Content-Security-Policy\", \"script-src 'self'\")\n      .send(html);\n  } catch (err) {\n    reply.type(\"text/plain\").code(400).send(err);\n  }\n});\n\napp.listen({ port: 3000, host: \"0.0.0.0\" });",
+      "language": "js",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "double-parser-command-2",
+      "phase": "analysis",
+      "title": "Double parser (command 2)",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro\n\nDocumented artifact:\nalert()",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "html",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "double-parser-command-3",
+      "phase": "analysis",
+      "title": "Double parser (command 3)",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro\n\nDocumented artifact:\n\">",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "html",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "double-parser",
+      "phase": "analysis",
+      "title": "Double parser",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import fastify from \"fastify\";\nimport * as cheerio from \"cheerio\";\nimport fs from \"node:fs\";\n\nconst app = fastify();\n\n// Do not use dangerous tags.\nconst validateTags = ($) => {\n  const DANGEROUS_TAGS = [\n    \"script\",\n    \"noscript\",\n    \"iframe\",\n    \"frame\",\n    \"object\",\n    \"embed\",\n    \"template\",\n    \"meta\",\n    \"svg\",\n    \"math\",\n  ];\n  return $(DANGEROUS_TAGS.join(\",\")).length === 0;\n};\n\nconst validate = (html0) => {\n  if (typeof html0 !== \"string\") throw \"Invalid type\";\n  if (html0.length > 1024) throw \"Too long\";\n  if (/[^\\r\\n\\x20-\\x7e]/.test(html0)) throw \"Invalid characters\";\n\n  // Parser 1: parse5\n  // ref. https://cheerio.js.org/docs/advanced/configuring-cheerio#parsing-html-with-parse5\n  const $1 = cheerio.load(html0);\n  if (!validateTags($1)) console.error(\"Invalid tags: Parser 1\");\n  const html1 = $1.html(); \n\n  // Parser 2: htmlparser2\n  // ref. https://cheerio.js.org/docs/advanced/configuring-cheerio#using-htmlparser2-for-html\n  const $2 = cheerio.load(html1, { xml: { xmlMode: false } });\n  if (!validateTags($2)) console.error(\"Invalid tags: Parser 2\");\n  const html2 = $2.html();\n\n  return html2;\n};\n\nconst defaultHtml = fs.readFileSync(\"index.html\", { encoding: \"utf8\" });\n\napp.get(\"/\", async (req, reply) => {\n  try {\n    const html = validate(req.query.html ?? defaultHtml);\n    reply\n      .type(\"text/html; charset=utf-8\")\n      .header(\"Content-Security-Policy\", \"script-src 'self'\")\n      .send(html);\n  } catch (err) {\n    reply.type(\"text/plain\").code(400).send(err);\n  }\n});\n\napp.listen({ port: 3000, host: \"0.0.0.0\" });",
+      "language": "js",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "double-parser-command-2",
+      "phase": "analysis",
+      "title": "Double parser (command 2)",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro\n\nDocumented artifact:\nalert()",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "html",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "double-parser-command-3",
+      "phase": "analysis",
+      "title": "Double parser (command 3)",
+      "action": "The challenge was to execute an XSS in the following application: The app sanitizes the input twice through parse5 and htmlparser2. Bypassing the 1st parser was difficult and in most of our testing it was following Chrome implementation. However, bypassing the second parser was quite eassy as it didn't distinguish between text nodes like or and treated the content inside them as elements. The easiest bypass is as the following: but it will be blocked by the first parser. After some trial an erro\n\nDocumented artifact:\n\">",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "html",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:52:23.654169+00:00",
+  "updated_at": "2026-11-26T13:52:23.654195+00:00"
+}

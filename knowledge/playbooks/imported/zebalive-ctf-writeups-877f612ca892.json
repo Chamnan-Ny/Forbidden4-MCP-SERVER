@@ -1,0 +1,196 @@
+{
+  "id": "zebalive-ctf-writeups-877f612ca892",
+  "technique_id": "TECH-7131C4EE9E7D9B5B",
+  "name": "S3cur3",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The challenge hands you three things: an RSA public key (pub.pem), an RSA-encrypted blob (secret.enc), and a PCAP of a TLS 1.2 session to router.internal.bsides.local. The handshake uses TLS_RSA_WITH_AES_128_CBC_SHA, so whoever owns the server's RSA private key can decrypt the session outright. The \"vibecoded\" key generator gave itself away: it reused a prime between the throwaway pub.pem and the server certificate, so gcd(n_pub, n_cert) factors the server modulus instantly. Rebuild the private key, hand it to Wireshark, and the decrypted GET /admin response carries the flag.",
+  "concept": "Reproduce the documented solution for S3cur3 and recover the flag.",
+  "objective": "Reproduce the documented solution for S3cur3 and recover the flag.",
+  "prerequisites": [
+    "Python 3 with the cryptography library tshark / Wireshark (TLS RSA key decryption + HTTP object export)"
+  ],
+  "indicators": [
+    "Recover the key and decrypt the session",
+    "Recover the key and decrypt the session (command 2)",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "← Back to BSides Vilnius 2026",
+    "location": "Flag",
+    "format": "BSIDES{...}"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "ZebaLive/ctf-writeups",
+    "url": "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2026/bsides-vilnius/crypto/s3cur3/writeup.md",
+    "author": "ZebaLive",
+    "license": "MIT",
+    "path": "docs/2026/bsides-vilnius/crypto/s3cur3/writeup.md",
+    "commit": "dbf15d82f8ec91bab6a2e1198691d8cfe38a7516",
+    "retrieved_at": "2026-11-25T14:55:20.600417+00:00",
+    "content_sha256": "6573b324eba0b88adf6a734752ec0136ff4e883c6a9d79e21cd9e720b582cb11",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "098d06f75c7a71004bc49e4e05196f55b60fb10962057d682be22933b9967723",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2026/bsides-vilnius/crypto/s3cur3/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ZebaLive/ctf-writeups/blob/dbf15d82f8ec91bab6a2e1198691d8cfe38a7516/docs/2026/bsides-vilnius/crypto/s3cur3/writeup.md"
+  ],
+  "source_repository": "ZebaLive/ctf-writeups",
+  "author": "ZebaLive",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T14:55:20.600515+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "S3cur3",
+      "rsa",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "recover-the-key-and-decrypt-the-session",
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the session",
+      "action": "The assert p * q == n passing was the giveaway moment — the shared prime really was there, so the private key reconstruction was exact. Once tshark had the key in its rsa_keys UAT, it transparently decrypted the RSA-keyed session and let me export the HTTP object, and the /admin response handed over the flag: The flag answers its own question: yes, sharing a prime is exactly that bad.",
+      "purpose": "",
+      "precondition": "Python 3 with the cryptography library tshark / Wireshark (TLS RSA key decryption + HTTP object export)",
+      "command": "# 1. Extract the server certificate from the PCAP\ntshark -r traffic.pcapng -Y 'tls.handshake.type == 11' \\\n    -T fields -e tls.handshake.certificate 2>/dev/null | head -1 > /tmp/cert.hex\n\npython3  ~/.config/wireshark/rsa_keys\nmkdir -p /tmp/httpobj\ntshark -r traffic.pcapng --export-objects 'http,/tmp/httpobj' -Y 'tcp.port==4443' >/dev/null\n\n# 3. Grab the flag from the admin response\ngrep -oE 'BSIDES\\{[^}]+\\}' /tmp/httpobj/admin",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-the-key-and-decrypt-the-session-command-2",
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the session (command 2)",
+      "action": "The assert p * q == n passing was the giveaway moment — the shared prime really was there, so the private key reconstruction was exact. Once tshark had the key in its rsa_keys UAT, it transparently decrypted the RSA-keyed session and let me export the HTTP object, and the /admin response handed over the flag: The flag answers its own question: yes, sharing a prime is exactly that bad.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "← Back to BSides Vilnius 2026\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "recover-the-key-and-decrypt-the-session",
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the session",
+      "action": "The assert p * q == n passing was the giveaway moment — the shared prime really was there, so the private key reconstruction was exact. Once tshark had the key in its rsa_keys UAT, it transparently decrypted the RSA-keyed session and let me export the HTTP object, and the /admin response handed over the flag: The flag answers its own question: yes, sharing a prime is exactly that bad.",
+      "purpose": "",
+      "precondition": "Python 3 with the cryptography library tshark / Wireshark (TLS RSA key decryption + HTTP object export)",
+      "command": "# 1. Extract the server certificate from the PCAP\ntshark -r traffic.pcapng -Y 'tls.handshake.type == 11' \\\n    -T fields -e tls.handshake.certificate 2>/dev/null | head -1 > /tmp/cert.hex\n\npython3  ~/.config/wireshark/rsa_keys\nmkdir -p /tmp/httpobj\ntshark -r traffic.pcapng --export-objects 'http,/tmp/httpobj' -Y 'tcp.port==4443' >/dev/null\n\n# 3. Grab the flag from the admin response\ngrep -oE 'BSIDES\\{[^}]+\\}' /tmp/httpobj/admin",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-the-key-and-decrypt-the-session-command-2",
+      "phase": "exploitation",
+      "title": "Recover the key and decrypt the session (command 2)",
+      "action": "The assert p * q == n passing was the giveaway moment — the shared prime really was there, so the private key reconstruction was exact. Once tshark had the key in its rsa_keys UAT, it transparently decrypted the RSA-keyed session and let me export the HTTP object, and the /admin response handed over the flag: The flag answers its own question: yes, sharing a prime is exactly that bad.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "← Back to BSides Vilnius 2026\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "wireshark",
+    "tshark"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T14:55:20.622882+00:00",
+  "updated_at": "2026-11-25T16:19:47.667687+00:00"
+}

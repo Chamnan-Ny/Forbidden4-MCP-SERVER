@@ -1,0 +1,259 @@
+{
+  "id": "google-google-ctf-1e6d53e14c70",
+  "technique_id": "TECH-312CA2DCCC8EAB7A",
+  "name": "demo",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "2025",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Public 2025 write-up for demo.",
+  "concept": "Reproduce the documented solution for demo and recover the flag.",
+  "objective": "Reproduce the documented solution for demo and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Documented command 1",
+    "Documented command 2",
+    "Documented command 3",
+    "Documented command 4"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "google/google-ctf",
+    "url": "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2025/quals/rev-circo/attachments/demo.ipynb",
+    "author": "google",
+    "license": "Apache-2.0",
+    "path": "2025/quals/rev-circo/attachments/demo.ipynb",
+    "commit": "3aae686bc6fc976304c7d50b9c3b6b6ada3613a7",
+    "retrieved_at": "2026-11-26T15:02:31.369253+00:00",
+    "content_sha256": "54e98ad119b2a7da547292418e086f3850bd6e891139ac1d9bb2bee7e121fc0d",
+    "usage_note": "Derived methodology; source repository license: Apache-2.0.",
+    "playbook_sha256": "74a73b648fe55cf466fb1b571a5833ca31a374a9ea40b0b23328798713b0cc9e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2025/quals/rev-circo/attachments/demo.ipynb"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2025/quals/rev-circo/attachments/demo.ipynb"
+  ],
+  "source_repository": "google/google-ctf",
+  "author": "google",
+  "license": "Apache-2.0",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 5/5 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:02:31.369283+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "demo",
+      "general",
+      "2025"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import math\nfrom PIL import Image\nimport PIL.ImageOps\nimport numpy as np\n\ndef coordinates_to_address(x, y):\n    if x == 0 and y == 0:\n        return 0\n\n    layer = max(abs(x), abs(y))\n\n    addr = (2 * layer - 1) ** 2 - 1\n\n    if y == -layer:\n        addr += 7 * layer + x\n    elif x == -layer:\n        addr += 5 * layer - y\n    elif y == layer:\n        addr += 3 * layer - x\n    elif x == layer:\n        addr += layer + y\n\n    return addr\n\ndef get_bit(program, idx):\n  byte_idx = idx >> 3\n  bit_idx = idx & 7\n  if byte_idx >= len(program):\n    return 0\n  return (program[byte_idx] >> bit_idx) & 1\n\ndef get_program_image(program):\n  size = int(math.isqrt(len(program) * 8))\n  bitmap = np.full((size, size), 0, dtype=np.uint8)\n  for x in range(size):\n    for y in range(size):\n      addr = coordinates_to_address(x - size // 2, y - size // 2)\n      res = get_bit(program, addr)\n      bitmap[x, y] = (-res) & 0xFF\n  img = Image.fromarray(bitmap, 'L').convert('1')\n  return PIL.ImageOps.invert(img.resize((256,256)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import urllib.request\nimport struct\nfrom IPython.display import Image as PythonImage\n\ndef get_animation(circo_url, circuit, program, frames=0x100):\n    size = len(program)\n    try:\n        with open(circuit, \"rb\" ) as file:\n            prog = file.read()\n            prog += struct.pack(\"<H\", size)\n            prog += program\n\n        want = size * frames\n\n        req = urllib.request.Request(circo_url, data=prog, headers={\"Range\": \"bytes=0-\" + str(want)}, method='POST')\n        with urllib.request.urlopen(req) as response:\n            data = response.read()\n\n        gif = get_program_image(data[0:len(program)]).convert(\"RGB\")\n        imgs = []\n        pos = size\n        for _ in range(frames):\n            imgs.append(get_program_image(data[pos:(pos + len(program))]).convert(\"RGB\"))\n            pos += size\n\n        gif.save(\"output.gif\", save_all=True, append_images=imgs, duration=50, loop=0)\n        return PythonImage(\"output.gif\")\n    except Exception as e:\n        print(\"An error has occurred.\")\n        print(e)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-3",
+      "phase": "exploitation",
+      "title": "Documented command 3",
+      "action": "Run the documented command 3 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# PARAMS\n\ncirco_url = \"http://circo.2025.ctfcompetition.com:1337/circo.circo\"\n# circo_url = \"http://127.0.0.1:49185/circo.circo\"\nprogram = b\"\\x10\\x00\\x00\\x10\\xaa\\xaa\\xaa\\xFF\"\nprogram += (b\"\\x00\"*(256-len(program)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-4",
+      "phase": "exploitation",
+      "title": "Documented command 4",
+      "action": "Run the documented command 4 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "get_animation(circo_url, \"circo-sdk/signed_gol.prg\", program)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-5",
+      "phase": "exploitation",
+      "title": "Documented command 5",
+      "action": "Run the documented command 5 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "get_animation(circo_url, \"circo-sdk/signed_counter.prg\", program)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import math\nfrom PIL import Image\nimport PIL.ImageOps\nimport numpy as np\n\ndef coordinates_to_address(x, y):\n    if x == 0 and y == 0:\n        return 0\n\n    layer = max(abs(x), abs(y))\n\n    addr = (2 * layer - 1) ** 2 - 1\n\n    if y == -layer:\n        addr += 7 * layer + x\n    elif x == -layer:\n        addr += 5 * layer - y\n    elif y == layer:\n        addr += 3 * layer - x\n    elif x == layer:\n        addr += layer + y\n\n    return addr\n\ndef get_bit(program, idx):\n  byte_idx = idx >> 3\n  bit_idx = idx & 7\n  if byte_idx >= len(program):\n    return 0\n  return (program[byte_idx] >> bit_idx) & 1\n\ndef get_program_image(program):\n  size = int(math.isqrt(len(program) * 8))\n  bitmap = np.full((size, size), 0, dtype=np.uint8)\n  for x in range(size):\n    for y in range(size):\n      addr = coordinates_to_address(x - size // 2, y - size // 2)\n      res = get_bit(program, addr)\n      bitmap[x, y] = (-res) & 0xFF\n  img = Image.fromarray(bitmap, 'L').convert('1')\n  return PIL.ImageOps.invert(img.resize((256,256)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import urllib.request\nimport struct\nfrom IPython.display import Image as PythonImage\n\ndef get_animation(circo_url, circuit, program, frames=0x100):\n    size = len(program)\n    try:\n        with open(circuit, \"rb\" ) as file:\n            prog = file.read()\n            prog += struct.pack(\"<H\", size)\n            prog += program\n\n        want = size * frames\n\n        req = urllib.request.Request(circo_url, data=prog, headers={\"Range\": \"bytes=0-\" + str(want)}, method='POST')\n        with urllib.request.urlopen(req) as response:\n            data = response.read()\n\n        gif = get_program_image(data[0:len(program)]).convert(\"RGB\")\n        imgs = []\n        pos = size\n        for _ in range(frames):\n            imgs.append(get_program_image(data[pos:(pos + len(program))]).convert(\"RGB\"))\n            pos += size\n\n        gif.save(\"output.gif\", save_all=True, append_images=imgs, duration=50, loop=0)\n        return PythonImage(\"output.gif\")\n    except Exception as e:\n        print(\"An error has occurred.\")\n        print(e)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-3",
+      "phase": "exploitation",
+      "title": "Documented command 3",
+      "action": "Run the documented command 3 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# PARAMS\n\ncirco_url = \"http://circo.2025.ctfcompetition.com:1337/circo.circo\"\n# circo_url = \"http://127.0.0.1:49185/circo.circo\"\nprogram = b\"\\x10\\x00\\x00\\x10\\xaa\\xaa\\xaa\\xFF\"\nprogram += (b\"\\x00\"*(256-len(program)))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-4",
+      "phase": "exploitation",
+      "title": "Documented command 4",
+      "action": "Run the documented command 4 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "get_animation(circo_url, \"circo-sdk/signed_gol.prg\", program)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-5",
+      "phase": "exploitation",
+      "title": "Documented command 5",
+      "action": "Run the documented command 5 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "get_animation(circo_url, \"circo-sdk/signed_counter.prg\", program)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:02:32.103057+00:00",
+  "updated_at": "2026-11-26T15:02:32.103077+00:00"
+}

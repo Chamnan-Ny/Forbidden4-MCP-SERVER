@@ -1,0 +1,231 @@
+{
+  "id": "heroctf-heroctf-v6-be407b10ba2d",
+  "technique_id": "TECH-BB8D67ED0E7D9E01",
+  "name": "Buafllet",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "heap_exploitation",
+  "platform": "HeroCTF V 6",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https",
+    "docker"
+  ],
+  "technologies": [
+    "Node.js",
+    "Docker"
+  ],
+  "description": "You have one bullet, use it wisely... Format : <REDACTED_FLAG> Author : ghizmo",
+  "concept": "Few files are provided to emulate in local and 2 ports are open. One connects to a docker in order to push our exploit, the other connects on a qemu-system-aarch64. We can see in config file that lot of mitigations around SLUB are activated. And in the run.sh, KASLR, PXN, PAN and KPTI are activated. The environment is a linux-6.6.57 running on AARCH64. The challenge is to exploit buafflet.ko and by reversing it we can clearly see that we have the symbols. It's simple Linux Kernel Module with 4 ioctls: ioctl_get_builet ioctl_shoot ioctl_read ioctl_write The ioctl_get_bullet (0x10) allows us to perform a kzalloc of a size between 0x490 and 0x3000. The ioctl_shoot (0x11) does a kfree, but doesn",
+  "objective": "Reproduce the documented solution for Buafllet and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Analysis",
+    "Exploitation",
+    "Exploitation (command 2)",
+    "Exploitation (command 3)"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "Hero{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "HeroCTF/HeroCTF_v6",
+    "url": "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Pwn/Buafllet/README.md",
+    "author": "HeroCTF",
+    "license": "not stated",
+    "path": "Pwn/Buafllet/README.md",
+    "commit": "2908eb81a8677da569a6a6b0007de8afcda3de20",
+    "retrieved_at": "2026-11-26T15:57:43.168846+00:00",
+    "content_sha256": "e27dea55f7efa391aaa512955e910feca9c9abd23bb9dd330c83502a025bae49",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "2b9c8e83a1ec5353179726d072063323ba044cdaf8cf7930b40f390d073b9cef",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Pwn/Buafllet/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/HeroCTF/HeroCTF_v6/blob/2908eb81a8677da569a6a6b0007de8afcda3de20/Pwn/Buafllet/README.md"
+  ],
+  "source_repository": "HeroCTF/HeroCTF_v6",
+  "author": "HeroCTF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:57:43.168878+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Buafllet",
+      "heap_exploitation",
+      "HeroCTF V 6"
+    ],
+    "services": [
+      "https",
+      "docker"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "Few files are provided to emulate in local and 2 ports are open. One connects to a docker in order to push our exploit, the other connects on a qemu-system-aarch64. We can see in config file that lot of mitigations around SLUB are activated. And in the run.sh, KASLR, PXN, PAN and KPTI are activated. The environment is a linux-6.6.57 running on AARCH64. The challenge is to exploit buafflet.ko and by reversing it we can clearly see that we have the symbols. It's simple Linux Kernel Module with 4 i\n\nDocumented artifact:\nCONFIG_SLAB_FREELIST_RANDOM=y\nCONFIG_SLAB_FREELIST_HARDENED=y\nCONFIG_RANDOM_KMALLOC_CACHES=y\n\nCONFIG_USERFAULTFD=n\nCONFIG_FUSE_FS=n",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// /include/linux/slab.h\n\n#define KMALLOC_SHIFT_HIGH\t(PAGE_SHIFT + 1)\n#define KMALLOC_MAX_CACHE_SIZE\t(1UL  KMALLOC_MAX_CACHE_SIZE) // <-------- Interesting (1)\n\t\t\treturn kmalloc_large(size, flags);\n\n\t\tindex = kmalloc_index(size);\n\t\treturn kmalloc_trace(\n\t\t\t\tkmalloc_caches[kmalloc_type(flags, _RET_IP_)][index],\n\t\t\t\tflags, size);  // <-------- Not Interesting (2)\n\t}\n\treturn __kmalloc(size, flags);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static __always_inline enum kmalloc_cache_type kmalloc_type(gfp_t flags, unsigned long caller)\n{\n\tif (likely((flags & KMALLOC_NOT_NORMAL_BITS) == 0))\n#ifdef CONFIG_RANDOM_KMALLOC_CACHES\n\t\t/* RANDOM_KMALLOC_CACHES_NR (=15) copies + the KMALLOC_NORMAL */\n\t\treturn KMALLOC_RANDOM_START + hash_64(caller ^ random_kmalloc_seed,\n\t\t\t\t\t\t      ilog2(RANDOM_KMALLOC_CACHES_NR + 1));\n#else\n\t\treturn KMALLOC_NORMAL;\n\n\t// [...]\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *kmalloc_large(size_t size, gfp_t flags)\n{\n\tvoid *ret = __kmalloc_large_node(size, flags, NUMA_NO_NODE);\n\n\ttrace_kmalloc(_RET_IP_, ret, size, PAGE_SIZE << get_order(size),\n\t\t      flags, NUMA_NO_NODE);\n\treturn ret;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "Few files are provided to emulate in local and 2 ports are open. One connects to a docker in order to push our exploit, the other connects on a qemu-system-aarch64. We can see in config file that lot of mitigations around SLUB are activated. And in the run.sh, KASLR, PXN, PAN and KPTI are activated. The environment is a linux-6.6.57 running on AARCH64. The challenge is to exploit buafflet.ko and by reversing it we can clearly see that we have the symbols. It's simple Linux Kernel Module with 4 i\n\nDocumented artifact:\nCONFIG_SLAB_FREELIST_RANDOM=y\nCONFIG_SLAB_FREELIST_HARDENED=y\nCONFIG_RANDOM_KMALLOC_CACHES=y\n\nCONFIG_USERFAULTFD=n\nCONFIG_FUSE_FS=n",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// /include/linux/slab.h\n\n#define KMALLOC_SHIFT_HIGH\t(PAGE_SHIFT + 1)\n#define KMALLOC_MAX_CACHE_SIZE\t(1UL  KMALLOC_MAX_CACHE_SIZE) // <-------- Interesting (1)\n\t\t\treturn kmalloc_large(size, flags);\n\n\t\tindex = kmalloc_index(size);\n\t\treturn kmalloc_trace(\n\t\t\t\tkmalloc_caches[kmalloc_type(flags, _RET_IP_)][index],\n\t\t\t\tflags, size);  // <-------- Not Interesting (2)\n\t}\n\treturn __kmalloc(size, flags);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static __always_inline enum kmalloc_cache_type kmalloc_type(gfp_t flags, unsigned long caller)\n{\n\tif (likely((flags & KMALLOC_NOT_NORMAL_BITS) == 0))\n#ifdef CONFIG_RANDOM_KMALLOC_CACHES\n\t\t/* RANDOM_KMALLOC_CACHES_NR (=15) copies + the KMALLOC_NORMAL */\n\t\treturn KMALLOC_RANDOM_START + hash_64(caller ^ random_kmalloc_seed,\n\t\t\t\t\t\t      ilog2(RANDOM_KMALLOC_CACHES_NR + 1));\n#else\n\t\treturn KMALLOC_NORMAL;\n\n\t// [...]\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-3",
+      "phase": "exploitation",
+      "title": "Exploitation (command 3)",
+      "action": "Let's have a look to kmalloc source code: We can see in (2) that this is the part where the RANDOM_KMALLOC_CACHE takes place, since it will allocate on a random cache, using _RET_IP_. But, just before, in (1), we have this little snippet which does a kmalloc_large and doesn't seems to take random cache in count. This part of the code is reached if size > KMALLOC_MAX_CACHE_SIZE. With this in hand, we can try something. First, kmalloc more than 0x2000 to go in the interesting part, using ioctl_get",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *kmalloc_large(size_t size, gfp_t flags)\n{\n\tvoid *ret = __kmalloc_large_node(size, flags, NUMA_NO_NODE);\n\n\ttrace_kmalloc(_RET_IP_, ret, size, PAGE_SIZE << get_order(size),\n\t\t      flags, NUMA_NO_NODE);\n\treturn ret;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "docker"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:57:43.830424+00:00",
+  "updated_at": "2026-11-26T15:57:43.830440+00:00"
+}

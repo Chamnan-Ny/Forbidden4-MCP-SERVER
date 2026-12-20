@@ -1,0 +1,194 @@
+{
+  "id": "aymanbenayad-mcsc2026-ctf-ee5f9c3eaff0",
+  "technique_id": "TECH-E801E583C3EA5D22",
+  "name": "Bitcoin Is Unbreakable",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "MCSC 2026 CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Description: \"UTXOs are synthetic. Flag format: INSEC{0x}, for example: <REDACTED_FLAG>\" The file tx.hex was provided.",
+  "concept": "Description: \"UTXOs are synthetic. Flag format: INSEC{0x}, for example: <REDACTED_FLAG>\" The file tx.hex was provided.",
+  "objective": "Reproduce the documented solution for Bitcoin Is Unbreakable and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Writeup",
+    "Writeup (command 2)",
+    "Writeup (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "INSEC{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "aymanbenayad/MCSC2026-CTF",
+    "url": "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/Blockchain/Bitcoin_Is_Unbreakable/solve/README.md",
+    "author": "aymanbenayad",
+    "license": "not stated",
+    "path": "Blockchain/Bitcoin_Is_Unbreakable/solve/README.md",
+    "commit": "5aa8c46c6475c32779b0983423874246b7aa6ff8",
+    "retrieved_at": "2026-11-27T10:13:48.292958+00:00",
+    "content_sha256": "09b54895081d846d568e628ab4bb0266a03bb8432eef22801799d6212b259c31",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d3366f9af82edf83b44f5ec79f215b8d31cdcd578125a7da28341c3ae7e48dac",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/Blockchain/Bitcoin_Is_Unbreakable/solve/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/aymanbenayad/MCSC2026-CTF/blob/5aa8c46c6475c32779b0983423874246b7aa6ff8/Blockchain/Bitcoin_Is_Unbreakable/solve/README.md"
+  ],
+  "source_repository": "aymanbenayad/MCSC2026-CTF",
+  "author": "aymanbenayad",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:13:48.293015+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Bitcoin Is Unbreakable",
+      "encoding",
+      "MCSC 2026 CTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "writeup",
+      "phase": "analysis",
+      "title": "Writeup",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re\n\nHALF_N = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0\n\ndef extract_rs(tx_hex):\n    pairs = []\n    for m in re.finditer(r'30([a-fA-F0-9]{2})02([a-fA-F0-9]{2})', tx_hex):\n        try:\n            r_len = int(m.group(2), 16) * 2\n            r_start = m.start() + 8\n            r = tx_hex[r_start : r_start + r_len]\n            s_ptr = r_start + r_len\n            if tx_hex[s_ptr:s_ptr+2] == '02':\n                s_len = int(tx_hex[s_ptr+2:s_ptr+4], 16) * 2\n                s = tx_hex[s_ptr+4 : s_ptr+4+s_len]\n                pairs.append((r, s))\n        except:\n            continue\n    return pairs\n\ndef scan(filepath):\n    r_seen = {}\n    with open(filepath, 'r') as f:\n        for idx, line in enumerate(f):\n            tx = line.strip()\n            if not tx:\n                continue\n            \n            for r, s in extract_rs(tx):\n                if r in r_seen:\n                    print(f\"[!] NONCE REUSE DETECTED\")\n                    print(f\"Lignes: {r_seen[r]} & {idx}\")\n                    print(f\"R: {r}\")\n                    return\n                \n                try:\n                    r_int = int(r, 16)\n                    s_int = int(s, 16)\n                except ValueError:\n                    continue\n\n                if r_int == 0 or s_int == 0:\n                    print(f\"[!] ZERO VALUE DETECTED (RNG FAILURE)\")\n                    print(f\"Ligne: {idx} | R: {r} | S: {s}\")\n                    return\n                \n                if s_int > HALF_N:\n                    print(f\"[!] HIGH-S MALLEABILITY DETECTED\")\n                    print(f\"Ligne: {idx} | S: {s}\")\n                    return\n                \n                if (r.startswith('00') and int(r[2:4], 16) < 128) or (s.startswith('00') and int(s[2:4], 16) < 128):\n                    print(f\"[!] DER ENCODING PADDING VIOLATION\")\n                    print(f\"Ligne: {idx} | R: {r} | S: {s}\")\n                    return\n\n                if r.startswith('0000') or len(r) < 60:\n                    print(f\"[!] WEAK NONCE DETECTED\")\n                    print(f\"Ligne: {idx} | R: {r}\")\n                    return\n                \n                r_seen[r] = idx\n\nif __name__ == \"__main__\":\n    scan(\"../transactions.hex\")",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "writeup-command-2",
+      "phase": "analysis",
+      "title": "Writeup (command 2)",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\n\ndef read_varint(b, i):\n    v = b[i]\n    if v < 0xfd:\n        return v, i + 1\n    if v == 0xfd:\n        return int.from_bytes(b[i+1:i+3], \"little\"), i + 3\n    if v == 0xfe:\n        return int.from_bytes(b[i+1:i+5], \"little\"), i + 5\n    return int.from_bytes(b[i+1:i+9], \"little\"), i + 9\n\ndef hash160(x):\n    return hashlib.new(\"ripemd160\", hashlib.sha256(x).digest()).digest()\n\ndef double_sha256(x):\n    return hashlib.sha256(hashlib.sha256(x).digest()).digest()\n\ndef compute_z(tx_hex):\n    tx = bytes.fromhex(tx_hex)\n    pos = 0\n\n    version = tx[pos:pos+4]\n    pos += 4\n\n    vin_cnt, pos = read_varint(tx, pos)\n    vin = []\n\n    for _ in range(vin_cnt):\n        prev_hash = tx[pos:pos+32]; pos += 32\n        prev_index = tx[pos:pos+4]; pos += 4\n        slen, pos = read_varint(tx, pos)\n        script_sig = tx[pos:pos+slen]; pos += slen\n        sequence = tx[pos:pos+4]; pos += 4\n        vin.append((prev_hash, prev_index, script_sig, sequence))\n\n    vout_start = pos\n    vout_cnt, pos = read_varint(tx, pos)\n    for _ in range(vout_cnt):\n        pos += 8\n        l, pos = read_varint(tx, pos)\n        pos += l\n    vout = tx[vout_start:pos]\n\n    locktime = tx[pos:pos+4]\n\n    pubkeys = []\n    for _, _, script_sig, _ in vin:\n        l = script_sig[0]\n        pubkeys.append(script_sig[1+l+1:])\n\n    zs = []\n    for i in range(len(vin)):\n        pre = version\n        pre += bytes([vin_cnt])\n        for j in range(len(vin)):\n            prev_hash, prev_index, _, sequence = vin[j]\n            pre += prev_hash + prev_index\n            if i == j:\n                h = hash160(pubkeys[j])\n                spk = b\"\\x76\\xa9\\x14\" + h + b\"\\x88\\xac\"\n                pre += bytes([len(spk)]) + spk\n            else:\n                pre += b\"\\x00\"\n            pre += sequence\n        pre += vout\n        pre += locktime\n        pre += b\"\\x01\\x00\\x00\\x00\"\n        zs.append(double_sha256(pre).hex())\n\n    return zs\n\nwith open(\"tx.hex\", \"r\") as f:\n    tx_hex = f.read().strip()\n\nz1, z2 = compute_z(tx_hex)\nprint(\"z1:\", z1)\nprint(\"z2:\", z2)",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "writeup-command-3",
+      "phase": "analysis",
+      "title": "Writeup (command 3)",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\nimport binascii\nfrom ecdsa import SigningKey, SECP256k1\n\nZ1 = int(\"ebeba18c398802448a39bb2b98508a12d03bf42a73ca3a423917e4887cd7df5f\", 16)\nZ2 = int(\"9d589d58ebe9f374e5353aa4f92ad46d94548e0435f2894ab35693e7b37620d7\", 16)\nDER_SIG1 = \"304402207f28dcb1cd18f46656f4c579ac16821e0a18c8984b6c2f0c41ddd1dc4d7eb4ae02204c9fff54770be90bb8e2f7366f25201913ceb4fcff48725bfb8b3f79209f2d6b\"\nDER_SIG2 = \"304402207f28dcb1cd18f46656f4c579ac16821e0a18c8984b6c2f0c41ddd1dc4d7eb4ae022072b9c7126347194eeae28c1d5bc905910d16710df6bc23ba102971e8af595ff6\"\nN = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141\nTARGET_PUB = \"0481ad1f655376bb3e8de5edf44f44218aa9f474f1f7efe73d32eb18b08373fa1988ad5bf30ae6fd3fab79f52bcf5933b689fbe56579e88e6e2170a95a4f631b96\"\n\nPARAMS = {'n': N, 'sig1': DER_SIG1, 'sig2': DER_SIG2, 'z1': Z1, 'z2': Z2}\n\ndef unhexify(s):\n    return binascii.unhexlify(s)\n\ndef inttohexstr(i):\n    return hex(i).replace('0x', '').zfill(64)\n\ndef get_der_field(i, binary):\n    if binary[i] == 2:\n        length = binary[i+1]\n        return binary[i+2:i+2+length]\n    return None\n\ndef der_decode(hexstring):\n    binary = unhexify(hexstring)\n    r = get_der_field(2, binary)\n    s = get_der_field(len(r) + 4, binary)\n    return r, s\n\ndef show_results(privkeys):\n    for privkey in privkeys:\n        sk = SigningKey.from_secret_exponent(privkey, curve=SECP256k1)\n        vk = sk.get_verifying_key()\n        pubkey = binascii.hexlify(vk.to_string(\"uncompressed\")).decode()\n        if pubkey == TARGET_PUB:\n            print(\"<REDACTED_FLAG>\" % inttohexstr(privkey))\n\ndef inverse_mult(a, b, n):\n    return (a * pow(b, -1, n)) % n\n\ndef derivate_privkey(n, r, s1, s2, z1, z2):\n    privkeys = []\n    combinations = [\n        ((z1*s2 - z2*s1), (r*(s1-s2))),\n        ((z1*s2 - z2*s1), (r*(s1+s2))),\n        ((z1*s2 + z2*s1), (r*(s1-s2))),\n        ((z1*s2 + z2*s1), (r*(s1+s2)))\n    ]\n    for num, den in combinations:\n        res = inverse_mult(num, den, n)\n        privkeys.append(res)\n        privkeys.append(n - res)\n    return list(set(privkeys))\n\ndef process_signatures(params):\n    n, sig1, sig2, z1, z2 = params['n'], params['sig1'], params['sig2'], params['z1'], params['z2']\n    tmp_r1, tmp_s1 = der_decode(sig1)\n    tmp_r2, tmp_s2 = der_decode(sig2)\n    r1 = int(binascii.hexlify(tmp_r1), 16)\n    s1 = int(binascii.hexlify(tmp_s1), 16)\n    s2 = int(binascii.hexlify(tmp_s2), 16)\n    return derivate_privkey(n, r1, s1, s2, z1, z2)\n\ndef main():\n    try:\n        privkeys = process_signatures(PARAMS)\n        if privkeys:\n            show_results(privkeys)\n    except Exception as e:\n        pass\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "writeup",
+      "phase": "analysis",
+      "title": "Writeup",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import re\n\nHALF_N = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0\n\ndef extract_rs(tx_hex):\n    pairs = []\n    for m in re.finditer(r'30([a-fA-F0-9]{2})02([a-fA-F0-9]{2})', tx_hex):\n        try:\n            r_len = int(m.group(2), 16) * 2\n            r_start = m.start() + 8\n            r = tx_hex[r_start : r_start + r_len]\n            s_ptr = r_start + r_len\n            if tx_hex[s_ptr:s_ptr+2] == '02':\n                s_len = int(tx_hex[s_ptr+2:s_ptr+4], 16) * 2\n                s = tx_hex[s_ptr+4 : s_ptr+4+s_len]\n                pairs.append((r, s))\n        except:\n            continue\n    return pairs\n\ndef scan(filepath):\n    r_seen = {}\n    with open(filepath, 'r') as f:\n        for idx, line in enumerate(f):\n            tx = line.strip()\n            if not tx:\n                continue\n            \n            for r, s in extract_rs(tx):\n                if r in r_seen:\n                    print(f\"[!] NONCE REUSE DETECTED\")\n                    print(f\"Lignes: {r_seen[r]} & {idx}\")\n                    print(f\"R: {r}\")\n                    return\n                \n                try:\n                    r_int = int(r, 16)\n                    s_int = int(s, 16)\n                except ValueError:\n                    continue\n\n                if r_int == 0 or s_int == 0:\n                    print(f\"[!] ZERO VALUE DETECTED (RNG FAILURE)\")\n                    print(f\"Ligne: {idx} | R: {r} | S: {s}\")\n                    return\n                \n                if s_int > HALF_N:\n                    print(f\"[!] HIGH-S MALLEABILITY DETECTED\")\n                    print(f\"Ligne: {idx} | S: {s}\")\n                    return\n                \n                if (r.startswith('00') and int(r[2:4], 16) < 128) or (s.startswith('00') and int(s[2:4], 16) < 128):\n                    print(f\"[!] DER ENCODING PADDING VIOLATION\")\n                    print(f\"Ligne: {idx} | R: {r} | S: {s}\")\n                    return\n\n                if r.startswith('0000') or len(r) < 60:\n                    print(f\"[!] WEAK NONCE DETECTED\")\n                    print(f\"Ligne: {idx} | R: {r}\")\n                    return\n                \n                r_seen[r] = idx\n\nif __name__ == \"__main__\":\n    scan(\"../transactions.hex\")",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "writeup-command-2",
+      "phase": "analysis",
+      "title": "Writeup (command 2)",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\n\ndef read_varint(b, i):\n    v = b[i]\n    if v < 0xfd:\n        return v, i + 1\n    if v == 0xfd:\n        return int.from_bytes(b[i+1:i+3], \"little\"), i + 3\n    if v == 0xfe:\n        return int.from_bytes(b[i+1:i+5], \"little\"), i + 5\n    return int.from_bytes(b[i+1:i+9], \"little\"), i + 9\n\ndef hash160(x):\n    return hashlib.new(\"ripemd160\", hashlib.sha256(x).digest()).digest()\n\ndef double_sha256(x):\n    return hashlib.sha256(hashlib.sha256(x).digest()).digest()\n\ndef compute_z(tx_hex):\n    tx = bytes.fromhex(tx_hex)\n    pos = 0\n\n    version = tx[pos:pos+4]\n    pos += 4\n\n    vin_cnt, pos = read_varint(tx, pos)\n    vin = []\n\n    for _ in range(vin_cnt):\n        prev_hash = tx[pos:pos+32]; pos += 32\n        prev_index = tx[pos:pos+4]; pos += 4\n        slen, pos = read_varint(tx, pos)\n        script_sig = tx[pos:pos+slen]; pos += slen\n        sequence = tx[pos:pos+4]; pos += 4\n        vin.append((prev_hash, prev_index, script_sig, sequence))\n\n    vout_start = pos\n    vout_cnt, pos = read_varint(tx, pos)\n    for _ in range(vout_cnt):\n        pos += 8\n        l, pos = read_varint(tx, pos)\n        pos += l\n    vout = tx[vout_start:pos]\n\n    locktime = tx[pos:pos+4]\n\n    pubkeys = []\n    for _, _, script_sig, _ in vin:\n        l = script_sig[0]\n        pubkeys.append(script_sig[1+l+1:])\n\n    zs = []\n    for i in range(len(vin)):\n        pre = version\n        pre += bytes([vin_cnt])\n        for j in range(len(vin)):\n            prev_hash, prev_index, _, sequence = vin[j]\n            pre += prev_hash + prev_index\n            if i == j:\n                h = hash160(pubkeys[j])\n                spk = b\"\\x76\\xa9\\x14\" + h + b\"\\x88\\xac\"\n                pre += bytes([len(spk)]) + spk\n            else:\n                pre += b\"\\x00\"\n            pre += sequence\n        pre += vout\n        pre += locktime\n        pre += b\"\\x01\\x00\\x00\\x00\"\n        zs.append(double_sha256(pre).hex())\n\n    return zs\n\nwith open(\"tx.hex\", \"r\") as f:\n    tx_hex = f.read().strip()\n\nz1, z2 = compute_z(tx_hex)\nprint(\"z1:\", z1)\nprint(\"z2:\", z2)",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "writeup-command-3",
+      "phase": "analysis",
+      "title": "Writeup (command 3)",
+      "action": "We have a large set of transactions, the goal is to find a vulnerable transaction, since our goal is to find the private key it must be a mathematic/cryptographic vulnerability. I use a python scanner to possible vulnerabilities in this context: The script detects a nonce reuse in the 7167th transaction. However, recovering the private key still requires computing the sighashes z1 and z2 using the following elements: Transaction Version: 4 bytes. Input Count: Number of inputs in the transaction.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import hashlib\nimport binascii\nfrom ecdsa import SigningKey, SECP256k1\n\nZ1 = int(\"ebeba18c398802448a39bb2b98508a12d03bf42a73ca3a423917e4887cd7df5f\", 16)\nZ2 = int(\"9d589d58ebe9f374e5353aa4f92ad46d94548e0435f2894ab35693e7b37620d7\", 16)\nDER_SIG1 = \"304402207f28dcb1cd18f46656f4c579ac16821e0a18c8984b6c2f0c41ddd1dc4d7eb4ae02204c9fff54770be90bb8e2f7366f25201913ceb4fcff48725bfb8b3f79209f2d6b\"\nDER_SIG2 = \"304402207f28dcb1cd18f46656f4c579ac16821e0a18c8984b6c2f0c41ddd1dc4d7eb4ae022072b9c7126347194eeae28c1d5bc905910d16710df6bc23ba102971e8af595ff6\"\nN = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141\nTARGET_PUB = \"0481ad1f655376bb3e8de5edf44f44218aa9f474f1f7efe73d32eb18b08373fa1988ad5bf30ae6fd3fab79f52bcf5933b689fbe56579e88e6e2170a95a4f631b96\"\n\nPARAMS = {'n': N, 'sig1': DER_SIG1, 'sig2': DER_SIG2, 'z1': Z1, 'z2': Z2}\n\ndef unhexify(s):\n    return binascii.unhexlify(s)\n\ndef inttohexstr(i):\n    return hex(i).replace('0x', '').zfill(64)\n\ndef get_der_field(i, binary):\n    if binary[i] == 2:\n        length = binary[i+1]\n        return binary[i+2:i+2+length]\n    return None\n\ndef der_decode(hexstring):\n    binary = unhexify(hexstring)\n    r = get_der_field(2, binary)\n    s = get_der_field(len(r) + 4, binary)\n    return r, s\n\ndef show_results(privkeys):\n    for privkey in privkeys:\n        sk = SigningKey.from_secret_exponent(privkey, curve=SECP256k1)\n        vk = sk.get_verifying_key()\n        pubkey = binascii.hexlify(vk.to_string(\"uncompressed\")).decode()\n        if pubkey == TARGET_PUB:\n            print(\"<REDACTED_FLAG>\" % inttohexstr(privkey))\n\ndef inverse_mult(a, b, n):\n    return (a * pow(b, -1, n)) % n\n\ndef derivate_privkey(n, r, s1, s2, z1, z2):\n    privkeys = []\n    combinations = [\n        ((z1*s2 - z2*s1), (r*(s1-s2))),\n        ((z1*s2 - z2*s1), (r*(s1+s2))),\n        ((z1*s2 + z2*s1), (r*(s1-s2))),\n        ((z1*s2 + z2*s1), (r*(s1+s2)))\n    ]\n    for num, den in combinations:\n        res = inverse_mult(num, den, n)\n        privkeys.append(res)\n        privkeys.append(n - res)\n    return list(set(privkeys))\n\ndef process_signatures(params):\n    n, sig1, sig2, z1, z2 = params['n'], params['sig1'], params['sig2'], params['z1'], params['z2']\n    tmp_r1, tmp_s1 = der_decode(sig1)\n    tmp_r2, tmp_s2 = der_decode(sig2)\n    r1 = int(binascii.hexlify(tmp_r1), 16)\n    s1 = int(binascii.hexlify(tmp_s1), 16)\n    s2 = int(binascii.hexlify(tmp_s2), 16)\n    return derivate_privkey(n, r1, s1, s2, z1, z2)\n\ndef main():\n    try:\n        privkeys = process_signatures(PARAMS)\n        if privkeys:\n            show_results(privkeys)\n    except Exception as e:\n        pass\n\nif __name__ == \"__main__\":\n    main()",
+      "language": "python",
+      "tool": "",
+      "expected": "output index being spent.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:13:49.316012+00:00",
+  "updated_at": "2026-11-27T10:13:49.316028+00:00"
+}

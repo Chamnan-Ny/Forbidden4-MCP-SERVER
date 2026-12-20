@@ -1,0 +1,187 @@
+{
+  "id": "smallkirby-kernelpwn-4f49d19babc4",
+  "technique_id": "TECH-AFB192822961E920",
+  "name": "userfaultfd",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl(uffd, UFFDIO_API, &uffdio_api) == -1) errExit(\"ioctl-UFFDIO_API\"); uffdio_register.range.start = addr; uffdio_register.range.len = len; uffdio_register.mode = UFFDIO_REGISTER_MODE_MISSING; if(ioctl(u",
+  "concept": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl(uffd, UFFDIO_API, &uffdio_api) == -1) errExit(\"ioctl-UFFDIO_API\"); uffdio_register.range.start = addr; uffdio_register.range.len = len; uffdio_register.mode = UFFDIO_REGISTER_MODE_MISSING; if(ioctl(u",
+  "objective": "Reproduce the documented solution for userfaultfd and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "syscall",
+    "syscall (command 2)",
+    "syscall (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "smallkirby/kernelpwn",
+    "url": "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/userfualtfd.md",
+    "author": "smallkirby",
+    "license": "MIT",
+    "path": "technique/userfualtfd.md",
+    "commit": "bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9",
+    "retrieved_at": "2026-11-26T13:46:30.303010+00:00",
+    "content_sha256": "efe774cad570b04237d0d385325f835b614e686a3b5ee6f49c3c97ad144e6c51",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "4dab53a20b9f70f1827dcc9024f1c72311d81f65498ba6dc64bc202010e9a807",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/userfualtfd.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/userfualtfd.md"
+  ],
+  "source_repository": "smallkirby/kernelpwn",
+  "author": "smallkirby",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:46:30.303040+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "userfaultfd",
+      "general",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "syscall",
+      "phase": "analysis",
+      "title": "syscall",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nThis call is handled in `userfaultfd_register()@fs/userfaultfd.c`.  \n\n- Check `range` to be supervised.\n  - `start` addr must be page-aligned.\n  - `len` must be page-aligned.\n  - `start` must be larger than `mmap_min_addr`, which is `1K` by default.\n  - `start` must be smaller than `task_size`.\n- Check VMAs contained in specified range can be supervised.\n  - Check vma is not anonymous or `vma->vmops` is non-NULL.\n  - Check vma has `VM_MAYWRITE` flag.\n  - Check vma is not supervised by other uffds.\n- Register uffd in *vma*s.\n  - set `VM_UFFD_MISSING` bit into `vma->vma_flags`.\n  - set `ctx` in `vma->vm_userfaultfd_ctx.ctx`.\n  - If the range contains multiple vma regions or ends in the half of a vma region, split or merge *vma*s.\n\nKernel fills `uffdio_register.ioctls` with ioctls which would suceed for the registered uffd, but we don't use the info in exploits.\n\n## handle page fault\nThe handler of page fault is registered as below.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "syscall-command-2",
+      "phase": "analysis",
+      "title": "syscall (command 2)",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nAnyway, `mmap()` just creates new vma, and doesn't setup PTE (you have to specify `MAP_PRIVATE` for `mmap`). In this case, `handle_user_addr_fault()` calls `handle_mm_fault()`, `__handle_mm_fault()`, `handle_pte_fault()`, then `do_anonymous_page()` cuz PTE is not initialized at all in `mmap()`. In this func, it reaches below path cuz we set `VM_UFFD_MISSING` bit of `vma->vm_flags` before.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "syscall-command-3",
+      "phase": "analysis",
+      "title": "syscall (command 3)",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nYou can copy the content in the faulted-page, or unwatch that page by `ioctl()`.\n\n## Mitigation\n`userfaultfd` can be disabled by `CONFIG_USERFAULTFD`. In this case, you can call any of uffd-related functions. If you do, below message would appear.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "syscall",
+      "phase": "analysis",
+      "title": "syscall",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nThis call is handled in `userfaultfd_register()@fs/userfaultfd.c`.  \n\n- Check `range` to be supervised.\n  - `start` addr must be page-aligned.\n  - `len` must be page-aligned.\n  - `start` must be larger than `mmap_min_addr`, which is `1K` by default.\n  - `start` must be smaller than `task_size`.\n- Check VMAs contained in specified range can be supervised.\n  - Check vma is not anonymous or `vma->vmops` is non-NULL.\n  - Check vma has `VM_MAYWRITE` flag.\n  - Check vma is not supervised by other uffds.\n- Register uffd in *vma*s.\n  - set `VM_UFFD_MISSING` bit into `vma->vma_flags`.\n  - set `ctx` in `vma->vm_userfaultfd_ctx.ctx`.\n  - If the range contains multiple vma regions or ends in the half of a vma region, split or merge *vma*s.\n\nKernel fills `uffdio_register.ioctls` with ioctls which would suceed for the registered uffd, but we don't use the info in exploits.\n\n## handle page fault\nThe handler of page fault is registered as below.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "syscall-command-2",
+      "phase": "analysis",
+      "title": "syscall (command 2)",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nAnyway, `mmap()` just creates new vma, and doesn't setup PTE (you have to specify `MAP_PRIVATE` for `mmap`). In this case, `handle_user_addr_fault()` calls `handle_mm_fault()`, `__handle_mm_fault()`, `handle_pte_fault()`, then `do_anonymous_page()` cuz PTE is not initialized at all in `mmap()`. In this func, it reaches below path cuz we set `VM_UFFD_MISSING` bit of `vma->vm_flags` before.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "syscall-command-3",
+      "phase": "analysis",
+      "title": "syscall (command 3)",
+      "action": "userfaultfd syscall handler is defined in fs/userfaultfd.c. The wrapper of this syscall is not defined in glibc, so you have to call syscall directly. SYSCALL_DEFINE1(userfaultfd, int, flags) ifdef CONFIG_PROC_FS .show_fdinfo = userfaultfd_show_fdinfo, endif .release = userfaultfd_release, .poll = userfaultfd_poll, .read = userfaultfd_read, .unlocked_ioctl = userfaultfd_ioctl, .compat_ioctl = compat_ptr_ioctl, .llseek = noop_llseek, }; uffdio_api.api = UFFD_API; uffdio_api.features = 0; if(ioctl\n\nDocumented artifact:\nYou can copy the content in the faulted-page, or unwatch that page by `ioctl()`.\n\n## Mitigation\n`userfaultfd` can be disabled by `CONFIG_USERFAULTFD`. In this case, you can call any of uffd-related functions. If you do, below message would appear.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It just alloc a cache for `struct userfaultfd_ctx` from `userfaultfd_ctx_cachep`. Then it creates annonymous inode named `[userfaultfd]` and returns fd of it to userland. `userfaultfd_ctx` is stored in `private_data` of the file. For `file_operations` of the file, `userfaultfd_fops` is assigned to.\n...\n## just move forward the state\nAfter we call `userfaultfd` syscall, `userfaultfd_ctx.state` is set to `UFFD_STATE_WAIT_API`.  To make forward the state into `UFFD_STATE_RUNNING`, we have to `ioctl(UFFDIO_API)` and ask the kernel that which features are enabled for uffd API. The answer is returned from kernel, but we don't use it in exploits.\n...\n## register\nTo register memory region to be supervised, we call `ioctl(UFFDIO_REGISTER)`.\n...\nIt calls `handle_page_fault()`. It checks whether the fault is in userland or kernelland. If it's in userland, it calls `do_user_addr_fault()`. FYI, SMAP is handled also here.\n...\nHere, this event is pushed into uffd wait queue of the ctx.\n...\nThen, it waits until userland program polls the event.\n...\n## do your business in userland\nNow, the RIP is back to the userland program and you can do what you like. You can catch the fault event by polling for",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:46:30.569106+00:00",
+  "updated_at": "2026-11-26T13:46:30.569118+00:00"
+}

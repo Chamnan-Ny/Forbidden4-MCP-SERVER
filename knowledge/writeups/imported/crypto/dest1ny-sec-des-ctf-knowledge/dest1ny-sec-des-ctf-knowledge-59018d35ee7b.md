@@ -1,0 +1,191 @@
+# 2025 LitCTF writeup by Mini-Venom
+
+> Companion write-up derived from a structured playbook.
+> Technique ID: `TECH-416C9F1207151989`
+> Repository: Dest1ny-Sec/Des-CTF-Knowledge
+> Original path: CTF大赛WP集合/articles/2025_LitCTF_writeup_by_Mini-Venom.full.md
+> Source: https://github.com/Dest1ny-Sec/Des-CTF-Knowledge/blob/f10349b4800ec704f7b2514618bc20ea97da5119/CTF大赛WP集合/articles/2025_LitCTF_writeup_by_Mini-Venom.full.md
+> License: MIT
+> Validation: unverified
+> Verification: imported
+> Category: crypto
+
+**Category:** `crypto`
+**Subcategory:** `hash_cracking`
+**Platform:** CTF大赛WP集合
+**Difficulty:** 
+
+## Description
+
+[图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除]
+
+## Concept
+
+[图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除] [图片已移除]
+
+## Objective
+
+Reproduce the documented solution for 2025 LitCTF writeup by Mini-Venom and recover the flag.
+
+## Validation Notes
+
+Extracted from a public write-up; not independently reproduced or executed in a challenge environment.
+
+## Indicators
+
+- Documented command 1
+- Documented command 2
+
+## Tools
+
+python, pwntools, gdb, file, gmpy2, z3
+
+## Phases
+
+### analysis: Documented command 1
+
+Run the documented command 1 and inspect its output.
+
+```python
+from Crypto.Util.number import long_to_bytes, inverse
+
+n = 150624321883406825203208223877379141248303098639178939246561016555984711088281599451642401036059677788491845392145185508483430243280649179231349888108649766320961095732400297052274003269230704890949682836396267905946735114062399402918261536249386889450952744142006299684134049634061774475077472062182860181893
+e = 65537
+c = 22100249806368901850308057097325161014161983862106732664802709096245890583327581696071722502983688651296445646479399181285406901089342035005663657920475988887735917901540796773387868189853248394801754486142362158369380296905537947192318600838652772655597241004568815762683630267295160272813021037399506007505
+
+# Since n is prime, φ(n) = n - 1
+phi_n = n - 1
+d = inverse(e, phi_n)
+m = pow(c, d, n)
+flag = long_to_bytes(m)
+
+print(flag.decode())
+#<REDACTED_FLAG>
+
+math
+
+题目给出了三个式子
+
+结束
+
+招新小广告
+
+ChaMd5 Venom 招收大佬入圈
+
+新成立组IOT+工控+样本分析 长期招新
+
+欢迎联系admin@chamd5.org
+```
+
+### exploitation: Documented command 2
+
+Run the documented command 2 and inspect its output.
+
+```python
+from Crypto.Util.number import long_to_bytes, inverse
+
+n = 150624321883406825203208223877379141248303098639178939246561016555984711088281599451642401036059677788491845392145185508483430243280649179231349888108649766320961095732400297052274003269230704890949682836396267905946735114062399402918261536249386889450952744142006299684134049634061774475077472062182860181893
+e = 65537
+c = 22100249806368901850308057097325161014161983862106732664802709096245890583327581696071722502983688651296445646479399181285406901089342035005663657920475988887735917901540796773387868189853248394801754486142362158369380296905537947192318600838652772655597241004568815762683630267295160272813021037399506007505
+
+# Since n is prime, φ(n) = n - 1
+phi_n = n - 1
+d = inverse(e, phi_n)
+m = pow(c, d, n)
+flag = long_to_bytes(m)
+
+print(flag.decode())
+#<REDACTED_FLAG>
+19
+942430120937
+1394236058532304847090984665696457270451329940554604681101032877003319842642
+1576349568926279384369628072261252513038693891801832793244205614823946991510
+9031182321353345635660995951808001555621426730805001745903972812720437922952
+2534539199629164033610855636022774785947855765161278825011688773880094229014
+8741
+from z3 import *
+
+def recover_factors_z3(n_val, s_val):
+    p = Int('p')
+    q = Int('q')
+
+    solver = Solver()
+    solver.add(p * q == n_val)
+    solver.add(p + q == s_val)
+    solver.add(p > 1, q > 1)
+
+    if solver.check() == sat:
+        model = solver.model()
+        pv = model[p].as_long()
+        qv = model[q].as_long()
+        return min(pv, qv), max(pv, qv)
+    else:
+        returnNone
+
+n = 17532490684844499573962335739488728447047570856216948961588440767955512955473651897333925229174151614695264324340730480776786566348862857891246670588649327068340567882240999607182345833441113636475093894425780004013793034622954182148283517822177334733794951622433597634369648913113258689335969565066224724927142875488372745811265526082952677738164529563954987228906850399133238995317510054164641775620492640261304545177255239344267408541100183257566363663184114386155791750269054370153318333985294770328952530538998873255288249682710758780563400912097941615526239960620378046855974566511497666396320752739097426013141       
+pplusq = 264904851121137920947287086482326881385752688705374889409196246630630770102009950641809599308303022933372963797747735183944234823071639906681654992838707159246410571356707755892308435202955680710788529503317217548344168832053609281562447929541166386062570844327209330092595380642976752220867037216961082705142     
+
+res = recover_factors_z3(n, pplusq)
+if res:
+    p, q = res
+    phi = (p-1)*(q-1)
+    d = inverse(e, phi)
+    flag = long_to_bytes(pow(c, d, n))
+    print(f"[+] p = {p}")
+    print(f"[+] q = {q}")
+    print(flag)
+from Crypto.Util.number import *
+import gmpy2
+import itertools
+
+def small_roots(f, bounds, m=1, d=None):
+    ifnot d:
+        d = f.degree()
+        print(d)
+    R = f.base_ring()
+    N = R.cardinality()
+    f /= f.coefficients().pop(0)
+    f = f.change_ring(ZZ)
+    G = Sequence([], f.parent())
+    for i in range(m + 1):
+        base = N ^ (m - i) * f ^ i
+        for shifts in itertools.product(range(d), repeat=f.nvariables()):
+            g = base * prod(map(power, f.variables(), shifts))
+            G.append(g)
+    B, monomials = G.coefficient_matrix()
+    monomials = vector(monomials)
+    factors = [monomial(*bounds) for monomial in monomials]
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, factor)
+    B = B.dense_matrix().LLL()
+    B = B.change_ring(QQ)
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, 1 / factor)
+    H = Sequence([], f.parent().change_ring(QQ))
+    for h in filter(None, B * monomials):
+        H.append(h)
+        I = H.ideal()
+        if I.dimension() == -1:
+            H.pop()
+        elif I.dimension() == 0:
+            roots = []
+            for root in I.variety(ring=ZZ):
+                root = tuple(R(root[var]) for var in f.variables())
+                roots.append(root)
+            return roots
+    return []
+
+e = 1915595112993511209389477484497
+n = 12058282950596489853905564906853910576358068658769384729579819801721022283769030646360180235232443948894906791062870193314816321865741998147649422414431603039299616924238070704766273248012723702232534461910351418959616424998310622248291946154911467931964165973880496792299684212854214808779137819098357856373383337861864983040851365040402759759347175336660743115085194245075677724908400670513472707204162448675189436121439485901172477676082718531655089758822272217352755724670977397896215535981617949681898003148122723643223872440304852939317937912373577272644460885574430666002498233608150431820264832747326321450951
+c = 54083619092320884119270984371481011615370119916361295165912815157198803729027728118019129552275449569282328192045134315905265613443018816186806467253983843967804935006499932576870347903007319229936966567268026538081605276519794283605363519805737275472430337962569834472679163710278993
+```
+
+## Source
+
+- Repository: `Dest1ny-Sec/Des-CTF-Knowledge`
+- Path: `CTF大赛WP集合/articles/2025_LitCTF_writeup_by_Mini-Venom.full.md`
+- Commit: `f10349b4800ec704f7b2514618bc20ea97da5119`
+- URL: https://github.com/Dest1ny-Sec/Des-CTF-Knowledge/blob/f10349b4800ec704f7b2514618bc20ea97da5119/CTF大赛WP集合/articles/2025_LitCTF_writeup_by_Mini-Venom.full.md
+
+This companion is a derived methodology document, not a copy of the
+original article. See the source URL for the author's full text.

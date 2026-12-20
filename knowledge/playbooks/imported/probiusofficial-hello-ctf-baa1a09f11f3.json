@@ -1,0 +1,155 @@
+{
+  "id": "probiusofficial-hello-ctf-baa1a09f11f3",
+  "technique_id": "TECH-CFDF7E55C93EAB31",
+  "name": "0x03",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Hello CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "在单笔交易中，可以创建的对象数量上限为2048，如果一笔交易尝试创建超过2048个对象，则该笔交易将被拒绝。 在单笔交易中，可以发出的事件数量上限为1024，如果一笔交易尝试发出超过1024个事件，则该笔交易将被拒绝。 每一笔交易都可以通过--gas-budget来设置交易费预算，如果当前交易超过了该预算，则该笔交易将被拒绝。 gas-budget并非一个必须的参数，如果不手动设置，则会有一个默认的上限。",
+  "concept": "在单笔交易中，可以创建的对象数量上限为2048，如果一笔交易尝试创建超过2048个对象，则该笔交易将被拒绝。 在单笔交易中，可以发出的事件数量上限为1024，如果一笔交易尝试发出超过1024个事件，则该笔交易将被拒绝。 每一笔交易都可以通过--gas-budget来设置交易费预算，如果当前交易超过了该预算，则该笔交易将被拒绝。 gas-budget并非一个必须的参数，如果不手动设置，则会有一个默认的上限。",
+  "objective": "Reproduce the documented solution for 0x03 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "例题",
+    "Random"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ProbiusOfficial/Hello-CTF",
+    "url": "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x03.md",
+    "author": "ProbiusOfficial",
+    "license": "GPL",
+    "path": "docs/hc-blockchain/Move/0x03.md",
+    "commit": "e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496",
+    "retrieved_at": "2026-11-26T11:49:51.785545+00:00",
+    "content_sha256": "be0bc6e0cbadc0ddbe182f5d02cad112789cda7aa0957c7a57dd1c4911bce3b4",
+    "usage_note": "Derived methodology; source repository license: GPL.",
+    "playbook_sha256": "4324810d4f006d04a358198aae74a46ad02b1e75dfad064c60f9946afef5b776",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x03.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x03.md"
+  ],
+  "source_repository": "ProbiusOfficial/Hello-CTF",
+  "author": "ProbiusOfficial",
+  "license": "GPL",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:49:51.785638+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "0x03",
+      "general",
+      "Hello CTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "例题",
+      "action": "接下来，考虑这么一个问题： 重复调用，总有一次成功！！！但是，如果成功概率没这么高呢？或者合约限制了尝试次数呢？ 可以发现，失败的逻辑明显比成功的逻辑复杂，消耗的计算资源更大，将导致交易的gas费也相应提高，那么，就可以通过--gas-budget将预算设置为成功与失败之间，使得每一笔上链的交易都是能够得到success标记的。 另一个解决办法就是利用2048这个限制，因为失败的逻辑中会额外创建一个对象，虽然该对象最终被销毁，但是只需要在创建时超过了阈值，这笔交易就会失败。也就是说，我们需要另写一个合约，创建很多很多个对象，再组合get_flag为一个PTB，以此来达到目的。\n\nDocumented artifact:\nmodule obj_gas::obj_gas;\n\nuse std::string::String;\nuse sui::event;\nuse sui::random::Random;\n\npublic struct FailureMark has key {\n    id: UID\n}\n\npublic struct Flag has copy, drop {\n    owner: address,\n    mark: String\n}\n\nentry fun get_flag(random: &Random, ctx: &mut TxContext) {\n    let mut generator = random.new_generator(ctx);\n    if (generator.generate_u8_in_range(1, 3) == generator.generate_u8_in_range(1, 3)) {\n        event::emit(Flag {\n            owner: ctx.sender(),\n            mark: b\"success\".to_string()\n        });\n    } else {\n        let failure_mark = FailureMark {\n            id: object::new(ctx)\n        };\n        let mark = 'mark: {\n            10u64.do!(|i| {\n                object::id(&failure_mark).to_bytes()\n                .map!(|byte| (generator.generate_u64() % ((byte as u64) + 1)) as u8)\n                .try_to_string().do!(|str| if (i > 5) return 'mark str);\n            });\n            b\"fail\".to_string()\n        };\n        event::emit(Flag {\n            owner: ctx.sender(),\n            mark\n        });\n        let FailureMark { id } = failure_mark;\n        id.delete();\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "Random",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "random",
+      "phase": "analysis",
+      "title": "Random",
+      "action": "sui::random模块提供的生成安全随机性的功能，与Clock一样，都是由官方提供的系统对象，地址为0x8。 以下为Random在源码中的定义：\n\nDocumented artifact:\n/// Singleton shared object which stores the global randomness state.\n/// The actual state is stored in a versioned inner field.\npublic struct Random has key {\n    id: UID,\n    // The inner object must never be accessed outside this module as it could be used for accessing global\n    // randomness via deserialization of RandomInner.\n    inner: Versioned,\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "例题",
+      "action": "接下来，考虑这么一个问题： 重复调用，总有一次成功！！！但是，如果成功概率没这么高呢？或者合约限制了尝试次数呢？ 可以发现，失败的逻辑明显比成功的逻辑复杂，消耗的计算资源更大，将导致交易的gas费也相应提高，那么，就可以通过--gas-budget将预算设置为成功与失败之间，使得每一笔上链的交易都是能够得到success标记的。 另一个解决办法就是利用2048这个限制，因为失败的逻辑中会额外创建一个对象，虽然该对象最终被销毁，但是只需要在创建时超过了阈值，这笔交易就会失败。也就是说，我们需要另写一个合约，创建很多很多个对象，再组合get_flag为一个PTB，以此来达到目的。\n\nDocumented artifact:\nmodule obj_gas::obj_gas;\n\nuse std::string::String;\nuse sui::event;\nuse sui::random::Random;\n\npublic struct FailureMark has key {\n    id: UID\n}\n\npublic struct Flag has copy, drop {\n    owner: address,\n    mark: String\n}\n\nentry fun get_flag(random: &Random, ctx: &mut TxContext) {\n    let mut generator = random.new_generator(ctx);\n    if (generator.generate_u8_in_range(1, 3) == generator.generate_u8_in_range(1, 3)) {\n        event::emit(Flag {\n            owner: ctx.sender(),\n            mark: b\"success\".to_string()\n        });\n    } else {\n        let failure_mark = FailureMark {\n            id: object::new(ctx)\n        };\n        let mark = 'mark: {\n            10u64.do!(|i| {\n                object::id(&failure_mark).to_bytes()\n                .map!(|byte| (generator.generate_u64() % ((byte as u64) + 1)) as u8)\n                .try_to_string().do!(|str| if (i > 5) return 'mark str);\n            });\n            b\"fail\".to_string()\n        };\n        event::emit(Flag {\n            owner: ctx.sender(),\n            mark\n        });\n        let FailureMark { id } = failure_mark;\n        id.delete();\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "Random",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "random",
+      "phase": "analysis",
+      "title": "Random",
+      "action": "sui::random模块提供的生成安全随机性的功能，与Clock一样，都是由官方提供的系统对象，地址为0x8。 以下为Random在源码中的定义：\n\nDocumented artifact:\n/// Singleton shared object which stores the global randomness state.\n/// The actual state is stored in a versioned inner field.\npublic struct Random has key {\n    id: UID,\n    // The inner object must never be accessed outside this module as it could be used for accessing global\n    // randomness via deserialization of RandomInner.\n    inner: Versioned,\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:49:52.055046+00:00",
+  "updated_at": "2026-11-26T11:49:52.055059+00:00"
+}

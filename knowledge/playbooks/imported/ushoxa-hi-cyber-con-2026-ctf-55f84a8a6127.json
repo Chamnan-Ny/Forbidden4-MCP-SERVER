@@ -1,0 +1,190 @@
+{
+  "id": "ushoxa-hi-cyber-con-2026-ctf-55f84a8a6127",
+  "technique_id": "TECH-3DC00025EF258060",
+  "name": "Signal Lock",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "HI Cyber Con 2026 CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The .beam starts with 1f 8b. It's gzip-compressed, which the BEAM loader accepts transparently. Decompressed, it's a normal FOR1 … BEAM IFF container with the chunks Line Type AtU8 Code StrT ImpT ExpT LitT Meta. Even stripped, the atom table gives away the algorithm's shape: verify, ensure_exactly, transform, bxor, *, band, +, rotl, bsl, bsr, bor, unlock, keystream, sha256, crypto, hash, cipher. The literal table (LitT, zlib-compressed) holds {error,locked}, {error,bad_token} and a 48-byte binary, which is the encrypted flag.",
+  "concept": "The .beam starts with 1f 8b. It's gzip-compressed, which the BEAM loader accepts transparently. Decompressed, it's a normal FOR1 … BEAM IFF container with the chunks Line Type AtU8 Code StrT ImpT ExpT LitT Meta. Even stripped, the atom table gives away the algorithm's shape: verify, ensure_exactly, transform, bxor, *, band, +, rotl, bsl, bsr, bor, unlock, keystream, sha256, crypto, hash, cipher. The literal table (LitT, zlib-compressed) holds {error,locked}, {error,bad_token} and a 48-byte binary, which is the encrypted flag.",
+  "objective": "Reproduce the documented solution for Signal Lock and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "2. Disassemble",
+    "3. Invert `transform",
+    "4. Unlock"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ushoxa/HI-Cyber-Con-2026-CTF",
+    "url": "https://github.com/ushoxa/HI-Cyber-Con-2026-CTF/blob/5a244e972dd80965ae1d786de3661c334351a04e/Reverse%20Engineering/Signal%20Lock/Signal%20Lock.md",
+    "author": "ushoxa",
+    "license": "not stated",
+    "path": "Reverse Engineering/Signal Lock/Signal Lock.md",
+    "commit": "5a244e972dd80965ae1d786de3661c334351a04e",
+    "retrieved_at": "2026-11-26T17:58:20.910503+00:00",
+    "content_sha256": "9266a4f68c1330e334833396f84a2a7859d91b60bc2bb6f0f2d90a29ee7b47cd",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "615537e137d41f9e58fbef472bfd05710cc330d8819a117586e7b4f6a64c6e4a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/ushoxa/HI-Cyber-Con-2026-CTF/blob/5a244e972dd80965ae1d786de3661c334351a04e/Reverse%20Engineering/Signal%20Lock/Signal%20Lock.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ushoxa/HI-Cyber-Con-2026-CTF/blob/5a244e972dd80965ae1d786de3661c334351a04e/Reverse%20Engineering/Signal%20Lock/Signal%20Lock.md"
+  ],
+  "source_repository": "ushoxa/HI-Cyber-Con-2026-CTF",
+  "author": "ushoxa",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:58:20.910520+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Signal Lock",
+      "decompilation",
+      "HI Cyber Con 2026 CTF"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "2-disassemble",
+      "phase": "analysis",
+      "title": "2. Disassemble",
+      "action": "There was no Erlang on the box and no root, so I ran apt-get download on erlang-base + erlang-crypto, unpacked them with dpkg-deb -x into a local prefix, and called erlexec through a small launcher. beam_disasm:file/1 then gave the full symbolic disassembly:\n\nDocumented artifact:\nverify(>) ->                        % exactly 8 bytes, else {error,bad_token}\n    case transform(N) of\n        12675316763487955908 -> {ok, unlock(N)};\n        _                    -> {error, locked}\n    end.\n\ntransform(X) ->                                % all 64-bit, all bijective\n    X1 = X bxor 16#A5A5…  (C1 = 11936128517019425370)\n    X2 = X1 * 16#9E3779B97F4A7C15 mod 2^64     (golden-ratio constant, odd ⇒ invertible)\n    X3 = rotl(X2, 29)\n    X4 = X3 + 16#0123456789ABCDEF mod 2^64",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "erlang",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Invert `transform`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-invert-transform",
+      "phase": "analysis",
+      "title": "3. Invert `transform`",
+      "action": "Every step is a bijection on 64-bit words, so the target can be inverted directly with no brute force:\n\nDocumented artifact:\nN = ((rotr(T − C3, 29)) · C2⁻¹ mod 2^64) ⊕ C1 = 0x67346d3330763372 = \"g4m30v3r\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. Unlock",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-unlock",
+      "phase": "analysis",
+      "title": "4. Unlock",
+      "action": "unlock(N) XORs the 48-byte literal with a keystream made of SHA-256 blocks: During the CTF I confirmed it with the real module: signal_lock:verify(>) → {ok,>}. Any other input returns {error,locked}. solve/solve.py reproduces it in pure Python.\n\nDocumented artifact:\nkeystream = SHA256(> ‖ >) ‖ SHA256(> ‖ >)\nflag      = cipher ⊕ keystream[0:48]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "returns {error,locked}.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "2-disassemble",
+      "phase": "analysis",
+      "title": "2. Disassemble",
+      "action": "There was no Erlang on the box and no root, so I ran apt-get download on erlang-base + erlang-crypto, unpacked them with dpkg-deb -x into a local prefix, and called erlexec through a small launcher. beam_disasm:file/1 then gave the full symbolic disassembly:\n\nDocumented artifact:\nverify(>) ->                        % exactly 8 bytes, else {error,bad_token}\n    case transform(N) of\n        12675316763487955908 -> {ok, unlock(N)};\n        _                    -> {error, locked}\n    end.\n\ntransform(X) ->                                % all 64-bit, all bijective\n    X1 = X bxor 16#A5A5…  (C1 = 11936128517019425370)\n    X2 = X1 * 16#9E3779B97F4A7C15 mod 2^64     (golden-ratio constant, odd ⇒ invertible)\n    X3 = rotl(X2, 29)\n    X4 = X3 + 16#0123456789ABCDEF mod 2^64",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "erlang",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Invert `transform`",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-invert-transform",
+      "phase": "analysis",
+      "title": "3. Invert `transform`",
+      "action": "Every step is a bijection on 64-bit words, so the target can be inverted directly with no brute force:\n\nDocumented artifact:\nN = ((rotr(T − C3, 29)) · C2⁻¹ mod 2^64) ⊕ C1 = 0x67346d3330763372 = \"g4m30v3r\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. Unlock",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-unlock",
+      "phase": "analysis",
+      "title": "4. Unlock",
+      "action": "unlock(N) XORs the 48-byte literal with a keystream made of SHA-256 blocks: During the CTF I confirmed it with the real module: signal_lock:verify(>) → {ok,>}. Any other input returns {error,locked}. solve/solve.py reproduces it in pure Python.\n\nDocumented artifact:\nkeystream = SHA256(> ‖ >) ‖ SHA256(> ‖ >)\nflag      = cipher ⊕ keystream[0:48]",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "returns {error,locked}.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:58:21.598665+00:00",
+  "updated_at": "2026-11-26T17:58:21.598685+00:00"
+}

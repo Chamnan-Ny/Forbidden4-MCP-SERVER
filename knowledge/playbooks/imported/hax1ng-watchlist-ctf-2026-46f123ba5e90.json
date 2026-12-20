@@ -1,0 +1,266 @@
+{
+  "id": "hax1ng-watchlist-ctf-2026-46f123ba5e90",
+  "technique_id": "TECH-214E2B58844534C3",
+  "name": "Aletheia",
+  "category": "osint",
+  "schema_category": "osint",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Git"
+  ],
+  "description": "[ FILE REF: \"ALETHEIA\" // SUBJECT: ALETHEIA RESEARCH - RECORD SANITIZED ] Aletheia Research published, for a while, more than they meant to. Then they cleaned house... But the page was edited. The past was not. Find what they took down. It points to a file they tried to make unreadable wrapped, and wrapped, and wrapped again, in every format they could find, including some you'll have to go and build yourself. The truth has a floor. Dig until you reach it. Start: https://aletheia-research.github.io/",
+  "concept": "Reproduce the documented solution for Aletheia and recover the flag.",
+  "objective": "Reproduce the documented solution for Aletheia and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial analysis — the past lives in git history",
+    "The core concept — 42 stacked compression/encoding layers",
+    "Solving it",
+    "Solving it (command 2)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "number{...}"
+  },
+  "lessons_learned": [
+    "A \"sanitized\" GitHub Pages site still exposes its git history — git log --all +",
+    "Build a magic-byte-driven recursive unwrapper rather than guessing layers; it",
+    "Obscure codecs (lrzip, rzip, zpaq, lzfse, bsc, snappy-frame) can be obtained without"
+  ],
+  "source": {
+    "repository": "hax1ng/Watchlist-ctf-2026",
+    "url": "https://github.com/hax1ng/Watchlist-ctf-2026/blob/37cbd696819a13a81ebac968a0a1ea2337e83f11/osint/aletheia/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "osint/aletheia/README.md",
+    "commit": "37cbd696819a13a81ebac968a0a1ea2337e83f11",
+    "retrieved_at": "2026-11-25T15:07:54.139823+00:00",
+    "content_sha256": "421c191892f1065d573fc18d3d2fb396097749be37286cc2e2dad1ce409e7603",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "f1c411bbb070a745fa99199b21e1540308912bca4f8bc5f9ea2f1214b52604a5",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/Watchlist-ctf-2026/blob/37cbd696819a13a81ebac968a0a1ea2337e83f11/osint/aletheia/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/Watchlist-ctf-2026/blob/37cbd696819a13a81ebac968a0a1ea2337e83f11/osint/aletheia/README.md"
+  ],
+  "source_repository": "hax1ng/Watchlist-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:54.139890+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Aletheia",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis-the-past-lives-in-git-history",
+      "phase": "analysis",
+      "title": "Initial analysis — the past lives in git history",
+      "action": "The live GitHub Pages site is \"spotless\": the nav links /about.html, /research.html, /contact.html all 404. But GitHub Pages is served from a public repo, and \"the past was not\" edited — it's all in git history: Deleted-but-recoverable files: press.html (deleted in e9ad951) — a press release naming a disclosure PDF. reports/AR-2024-NL-disclosure.pdf (deleted in e9c0d7f) — recover with git show c361cea:reports/AR-2024-NL-disclosure.pdf > AR-2024-NL-disclosure.pdf. data/artifact (5,347 bytes, stil",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl https://api.github.com/orgs/aletheia-research/repos\ngit clone https://github.com/aletheia-research/aletheia-research.github.io.git repo\ncd repo && git log --stat --all",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "show c361cea:reports/AR-2024-NL-disclosure.",
+      "next_step": "The core concept — 42 stacked compression/encoding layers",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-core-concept-42-stacked-compression-encoding-layers",
+      "phase": "analysis",
+      "title": "The core concept — 42 stacked compression/encoding layers",
+      "action": "data/artifact is a file wrapped 42 times in a rotating stack of compression, encoding and archive formats. Each layer is identified purely by its magic bytes, peeled, and the result fed back in. The layer order (outer → inner): Most archive layers store a single member named ledger; the one tar layer holds a flag.txt decoy (\"nice try, the floor is deeper than this\"), a README, and a server.log that is actually the next layer.\n\nDocumented artifact:\ngzip → xz → bzip2 → base64 → zstd → 7z → lzma(alone) → lz4 → tar → .Z(LZW) → zip → xz →\nbzip2 → zstd → gzip → lzop → lzip → lrzip → arj → ascii85 → rzip → cab → lzop → lzip →\nlrzip → arj → rzip → cab → lzip → lzop → zpaq → lzfse → snappy → zpaq → lzfse → snappy →\nzpaq → lzfse → snappy → ASCII text (FLOOR)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solving it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it",
+      "phase": "analysis",
+      "title": "Solving it",
+      "action": "peel/auto.py auto-detects each layer by magic bytes and recurses until it hits non-compressible ASCII (the floor): The number{...} and flag.txt decoys along the way don't match the real floor — the script prints every layer and stops at the floor. Tools needed (\"some you'll have to go and build yourself\"): Standard: gzip xz bzip2 base64 zstd lz4 7z tar uncompress(.Z) lzip lzop cabextract ascii85 Fetched without root via apt-get download + dpkg-deb -x: lrzip, rzip, zpaq, lzfse (run with LD_LIBRAR",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 peel/auto.py layer_00",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[ ALETHEIA // FLOOR ]\nYou unwrapped me forty-two times. Most stop at ten.\nConcealment has a floor, and you are standing on it.\n\ndecode:\nbnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9\n\nProject: Contingency",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it-command-2",
+      "phase": "analysis",
+      "title": "Solving it (command 2)",
+      "action": "peel/auto.py auto-detects each layer by magic bytes and recurses until it hits non-compressible ASCII (the floor): The number{...} and flag.txt decoys along the way don't match the real floor — the script prints every layer and stops at the floor. Tools needed (\"some you'll have to go and build yourself\"): Standard: gzip xz bzip2 base64 zstd lz4 7z tar uncompress(.Z) lzip lzop cabextract ascii85 Fetched without root via apt-get download + dpkg-deb -x: lrzip, rzip, zpaq, lzfse (run with LD_LIBRAR",
+      "purpose": "",
+      "precondition": "",
+      "command": "echo bnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9 | base64 -d\n# ->",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[ ALETHEIA // FLOOR ]\nYou unwrapped me forty-two times. Most stop at ten.\nConcealment has a floor, and you are standing on it.\n\ndecode:\nbnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9\n\nProject: Contingency",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis-the-past-lives-in-git-history",
+      "phase": "analysis",
+      "title": "Initial analysis — the past lives in git history",
+      "action": "The live GitHub Pages site is \"spotless\": the nav links /about.html, /research.html, /contact.html all 404. But GitHub Pages is served from a public repo, and \"the past was not\" edited — it's all in git history: Deleted-but-recoverable files: press.html (deleted in e9ad951) — a press release naming a disclosure PDF. reports/AR-2024-NL-disclosure.pdf (deleted in e9c0d7f) — recover with git show c361cea:reports/AR-2024-NL-disclosure.pdf > AR-2024-NL-disclosure.pdf. data/artifact (5,347 bytes, stil",
+      "purpose": "",
+      "precondition": "",
+      "command": "curl https://api.github.com/orgs/aletheia-research/repos\ngit clone https://github.com/aletheia-research/aletheia-research.github.io.git repo\ncd repo && git log --stat --all",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "show c361cea:reports/AR-2024-NL-disclosure.",
+      "next_step": "The core concept — 42 stacked compression/encoding layers",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-core-concept-42-stacked-compression-encoding-layers",
+      "phase": "analysis",
+      "title": "The core concept — 42 stacked compression/encoding layers",
+      "action": "data/artifact is a file wrapped 42 times in a rotating stack of compression, encoding and archive formats. Each layer is identified purely by its magic bytes, peeled, and the result fed back in. The layer order (outer → inner): Most archive layers store a single member named ledger; the one tar layer holds a flag.txt decoy (\"nice try, the floor is deeper than this\"), a README, and a server.log that is actually the next layer.\n\nDocumented artifact:\ngzip → xz → bzip2 → base64 → zstd → 7z → lzma(alone) → lz4 → tar → .Z(LZW) → zip → xz →\nbzip2 → zstd → gzip → lzop → lzip → lrzip → arj → ascii85 → rzip → cab → lzop → lzip →\nlrzip → arj → rzip → cab → lzip → lzop → zpaq → lzfse → snappy → zpaq → lzfse → snappy →\nzpaq → lzfse → snappy → ASCII text (FLOOR)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solving it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it",
+      "phase": "analysis",
+      "title": "Solving it",
+      "action": "peel/auto.py auto-detects each layer by magic bytes and recurses until it hits non-compressible ASCII (the floor): The number{...} and flag.txt decoys along the way don't match the real floor — the script prints every layer and stops at the floor. Tools needed (\"some you'll have to go and build yourself\"): Standard: gzip xz bzip2 base64 zstd lz4 7z tar uncompress(.Z) lzip lzop cabextract ascii85 Fetched without root via apt-get download + dpkg-deb -x: lrzip, rzip, zpaq, lzfse (run with LD_LIBRAR",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 peel/auto.py layer_00",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[ ALETHEIA // FLOOR ]\nYou unwrapped me forty-two times. Most stop at ten.\nConcealment has a floor, and you are standing on it.\n\ndecode:\nbnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9\n\nProject: Contingency",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it-command-2",
+      "phase": "analysis",
+      "title": "Solving it (command 2)",
+      "action": "peel/auto.py auto-detects each layer by magic bytes and recurses until it hits non-compressible ASCII (the floor): The number{...} and flag.txt decoys along the way don't match the real floor — the script prints every layer and stops at the floor. Tools needed (\"some you'll have to go and build yourself\"): Standard: gzip xz bzip2 base64 zstd lz4 7z tar uncompress(.Z) lzip lzop cabextract ascii85 Fetched without root via apt-get download + dpkg-deb -x: lrzip, rzip, zpaq, lzfse (run with LD_LIBRAR",
+      "purpose": "",
+      "precondition": "",
+      "command": "echo bnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9 | base64 -d\n# ->",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[ ALETHEIA // FLOOR ]\nYou unwrapped me forty-two times. Most stop at ten.\nConcealment has a floor, and you are standing on it.\n\ndecode:\nbnVtYmVye2ZvcnR5X3R3b19sYXllcnNfb2ZfYWxldGhlaWF9\n\nProject: Contingency",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "python",
+    "file",
+    "git",
+    "dig"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:54.220240+00:00",
+  "updated_at": "2026-11-25T16:19:43.867187+00:00"
+}

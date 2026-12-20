@@ -1,0 +1,335 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "near-black image",
+    "black image hidden text",
+    "low contrast text",
+    "OCR hidden text",
+    "pixel mask text",
+    "intensity 1 text",
+    "zoom in image",
+    "dark image text reveal"
+  ],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "near-black-pixel-mask-text-extraction",
+  "technique_id": "TECH-340B590D8D992C59",
+  "name": "Near-black pixel mask text extraction — threshold, invert, upscale, OCR",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "image_steganography",
+  "platform": "Hacklido Zoom In (generalized technique)",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "PNG",
+    "RGB",
+    "bitmap fonts",
+    "OCR"
+  ],
+  "description": "An image looks completely black, but its pixel values are not all zero: a small set of pixels sits at intensity 1 (or another tiny value) and forms text. Thresholding the non-zero pixels into a binary mask, inverting it, and upscaling with nearest-neighbor reveals the rendered message. OCR helps, but glyph-level visual inspection is needed to resolve zeros, fives, and underscores.",
+  "concept": "Recover text that is drawn at near-zero intensity on a black background in an image.",
+  "objective": "Recover text that is drawn at near-zero intensity on a black background in an image.",
+  "prerequisites": [],
+  "indicators": [
+    "The image looks solid black at normal viewing",
+    "Pixel values are only 0 and 1 (or a very small range) instead of a continuous histogram",
+    "The file is tiny because the image is mostly flat black",
+    "Non-zero pixels occupy a small horizontal band or text-shaped bounding box",
+    "Max channel value is 1 while the mean is near zero"
+  ],
+  "flag_method": {
+    "method": "Threshold non-zero pixels into a binary mask, invert and upscale it, then OCR and visually verify the rendered glyphs.",
+    "location": "Pixel values of 1 on a black background, forming text in a small bounding box",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "An image that looks black may still contain intensity-1 text; check unique pixel values instead of trusting the preview.",
+    "Values limited to {0,1} with a text-shaped bounding box are the signature of a rendered binary mask.",
+    "Upscale with nearest-neighbor: interpolation blurs the pixel font and breaks OCR.",
+    "OCR confuses 0/O, 5/s, 1/l/I, and underscores/spaces; verify ambiguous glyphs at 12x before submitting.",
+    "If the mask is not text, pivot to conditional LSB extraction on the same near-black pixels."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-28"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a Hacklido image challenge: 500x200 RGB PNG with only values 0 and 1, 3,811 non-zero pixels forming text in a 440x28 bounding box; mask extraction plus 12x nearest-neighbor upscale revealed the flag, and OCR produced a consistent but glyph-ambiguous read that was resolved visually.",
+    "evidence": "Pixel range {0,1}, mean 0.038/255, non-zero bbox x29-468 y91-118; inverted mask rendered the message; underscores and zeros confirmed at 12x. No live flag stored.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-28T10:44:31.640793+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a Hacklido image challenge: 500x200 RGB PNG with only values 0 and 1, 3,811 non-zero pixels forming text in a 440x28 bounding box; mask extraction plus 12x nearest-neighbor upscale revealed the flag, and OCR produced a consistent but glyph-ambiguous read that was resolved visually. Pixel range {0,1}, mean 0.038/255, non-zero bbox x29-468 y91-118; inverted mask rendered the message; underscores and zeros confirmed at 12x. No live flag stored.",
+  "when": {
+    "signals": [
+      "challenge says nothing is hidden at first glance or tells you to zoom in",
+      "image appears black but is not uniformly zero",
+      "identify -verbose shows max 1 and mean near 0",
+      "tiny PNG with a large flat area",
+      "dark image OCR text reveal",
+      "low-contrast text hidden in an otherwise black image"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "check-value-range",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Check whether the black is truly uniform",
+      "action": "Load the image and print the unique values and histogram per channel. Natural black backgrounds have many near-zero values; a challenge mask usually has exactly 0 and 1 (or a very small set), with a tiny fraction of non-zero pixels.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim = Image.open('image.png').convert('RGB')\na = np.array(im)\nprint('shape', a.shape)\nprint('unique R', np.unique(a[:,:,0])[:20])\nmask = a.max(axis=2) > 0\nprint('nonzero', int(mask.sum()), 'of', mask.size)\nys, xs = np.where(mask)\nprint('bbox x', xs.min(), xs.max(), 'y', ys.min(), ys.max())",
+      "language": "python",
+      "tool": "",
+      "expected": "Values limited to {0,1} and a small, text-shaped non-zero bounding box.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If values span a wider range, try a low threshold (e.g. <=5) or per-channel differences instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "build-and-upscale-mask",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract the mask, invert it, and upscale",
+      "action": "Turn every non-zero pixel into white on black, invert to black-on-white for readability, and upscale with nearest-neighbor so the pixel font stays crisp. Save both the 1x mask and a 8-16x version.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim = Image.open('image.png').convert('RGB')\na = np.array(im)\nmask = (a.max(axis=2) > 0)\ninv = ((~mask) * 255).astype(np.uint8)\nImage.fromarray(inv, 'L').save('mask_inverted.png')\nImage.fromarray(inv, 'L').resize((inv.shape[1]*12, inv.shape[0]*12), Image.NEAREST).save('mask_12x.png')\nys, xs = np.where(mask)\ncrop = inv[ys.min():ys.max()+1, xs.min():xs.max()+1]\nImage.fromarray(crop, 'L').resize((crop.shape[1]*12, crop.shape[0]*12), Image.NEAREST).save('crop_12x.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable text in crop_12x.png, often a flag or a hint phrase.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the mask looks like noise, it may be LSB data rather than a rendered mask; test conditional LSB extraction on the near-black pixels.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ocr-and-verify-glyphs",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "OCR, then verify ambiguous glyphs visually",
+      "action": "Run tesseract on the upscaled mask with a single-block page mode. OCR commonly confuses 0/O, 5/s, 1/l/I, and underscores/spaces, so inspect the 12x crop and resolve each ambiguous glyph before accepting the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tesseract crop_12x.png stdout --psm 6\ntesseract crop_12x.png stdout --psm 7",
+      "language": "bash",
+      "tool": "",
+      "expected": "A string in the expected flag format, with only a few ambiguous characters to check.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Segment glyphs by empty columns and print each as ASCII art; compare zero (plain oval) against O, and underscore (baseline bar) against space.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate-flag",
+      "order": 4,
+      "phase": "verification",
+      "title": "Reconstruct and validate the exact string",
+      "action": "Resolve every ambiguous glyph from the pixels, confirm the flag format, and record the mask bounding box and value range as evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "flag = 'PREFIX{placeholder_body}'\nassert flag.startswith('PREFIX{') and flag.endswith('}')\nprint(flag, 'bbox', (xs.min(), xs.max(), ys.min(), ys.max()))",
+      "language": "python",
+      "tool": "",
+      "expected": "Exact flag matching the challenge format, backed by the pixel mask.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If OCR stays ambiguous, read the glyphs directly from the 12x image; do not guess leet substitutions.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "check-value-range",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Check whether the black is truly uniform",
+      "action": "Load the image and print the unique values and histogram per channel. Natural black backgrounds have many near-zero values; a challenge mask usually has exactly 0 and 1 (or a very small set), with a tiny fraction of non-zero pixels.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim = Image.open('image.png').convert('RGB')\na = np.array(im)\nprint('shape', a.shape)\nprint('unique R', np.unique(a[:,:,0])[:20])\nmask = a.max(axis=2) > 0\nprint('nonzero', int(mask.sum()), 'of', mask.size)\nys, xs = np.where(mask)\nprint('bbox x', xs.min(), xs.max(), 'y', ys.min(), ys.max())",
+      "language": "python",
+      "tool": "",
+      "expected": "Values limited to {0,1} and a small, text-shaped non-zero bounding box.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If values span a wider range, try a low threshold (e.g. <=5) or per-channel differences instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "build-and-upscale-mask",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract the mask, invert it, and upscale",
+      "action": "Turn every non-zero pixel into white on black, invert to black-on-white for readability, and upscale with nearest-neighbor so the pixel font stays crisp. Save both the 1x mask and a 8-16x version.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from PIL import Image\nimport numpy as np\nim = Image.open('image.png').convert('RGB')\na = np.array(im)\nmask = (a.max(axis=2) > 0)\ninv = ((~mask) * 255).astype(np.uint8)\nImage.fromarray(inv, 'L').save('mask_inverted.png')\nImage.fromarray(inv, 'L').resize((inv.shape[1]*12, inv.shape[0]*12), Image.NEAREST).save('mask_12x.png')\nys, xs = np.where(mask)\ncrop = inv[ys.min():ys.max()+1, xs.min():xs.max()+1]\nImage.fromarray(crop, 'L').resize((crop.shape[1]*12, crop.shape[0]*12), Image.NEAREST).save('crop_12x.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable text in crop_12x.png, often a flag or a hint phrase.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the mask looks like noise, it may be LSB data rather than a rendered mask; test conditional LSB extraction on the near-black pixels.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "ocr-and-verify-glyphs",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "OCR, then verify ambiguous glyphs visually",
+      "action": "Run tesseract on the upscaled mask with a single-block page mode. OCR commonly confuses 0/O, 5/s, 1/l/I, and underscores/spaces, so inspect the 12x crop and resolve each ambiguous glyph before accepting the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tesseract crop_12x.png stdout --psm 6\ntesseract crop_12x.png stdout --psm 7",
+      "language": "bash",
+      "tool": "",
+      "expected": "A string in the expected flag format, with only a few ambiguous characters to check.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Segment glyphs by empty columns and print each as ASCII art; compare zero (plain oval) against O, and underscore (baseline bar) against space.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "validate-flag",
+      "order": 4,
+      "phase": "verification",
+      "title": "Reconstruct and validate the exact string",
+      "action": "Resolve every ambiguous glyph from the pixels, confirm the flag format, and record the mask bounding box and value range as evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "flag = 'PREFIX{placeholder_body}'\nassert flag.startswith('PREFIX{') and flag.endswith('}')\nprint(flag, 'bbox', (xs.min(), xs.max(), ys.min(), ys.max()))",
+      "language": "python",
+      "tool": "",
+      "expected": "Exact flag matching the challenge format, backed by the pixel mask.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If OCR stays ambiguous, read the glyphs directly from the 12x image; do not guess leet substitutions.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "PIL/Pillow",
+    "numpy",
+    "tesseract",
+    "ImageMagick"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T10:44:31.641341+00:00",
+  "updated_at": "2026-11-28T10:44:46.034773+00:00"
+}

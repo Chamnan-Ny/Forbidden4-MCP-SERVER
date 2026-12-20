@@ -1,0 +1,133 @@
+{
+  "id": "dvd848-ctfs-e5d45c3d5a76",
+  "technique_id": "TECH-5626195FAE54C2FE",
+  "name": "b00tl3gRSA3",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "picoCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "PHP",
+    "Python",
+    ".NET"
+  ],
+  "description": "This challenge is similar to last year's Super Safe RSA 3. Last year we used an online service to factorize n, and had to copy the result manually to our script. This year we'll provide a fully automated solution (using either the FactorDB Python API or YAFU). Output: Note: The prebuilt YAFU crashed with a Segmentation Fault on my machine (Kali), so I used a version compiled from the sources. Applied the following patch to factor_common.c in order to have YAFU reach a deeper refactor depth (I suppose the alternative is to call the program recursively for each number that couldn't be factorized to primes within 3 levels):",
+  "concept": "This challenge is similar to last year's Super Safe RSA 3. Last year we used an online service to factorize n, and had to copy the result manually to our script. This year we'll provide a fully automated solution (using either the FactorDB Python API or YAFU). Output: Note: The prebuilt YAFU crashed with a Segmentation Fault on my machine (Kali), so I used a version compiled from the sources. Applied the following patch to factor_common.c in order to have YAFU reach a deeper refactor depth (I suppose the alternative is to call the program recursively for each number that couldn't be factorized to primes within 3 levels):",
+  "objective": "Reproduce the documented solution for b00tl3gRSA3 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution:"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/b00tl3gRSA3.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2019_picoCTF/b00tl3gRSA3.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:54:45.082286+00:00",
+    "content_sha256": "45f25a3646dd9b9a11675be2d9f2bde1a3ba999a4f193aaca1f1b82abf7dc19b",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "008a533ba65b5319a2e71511e8f7aaa0ea0268e060cb8c76a419648c8e654f70",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/b00tl3gRSA3.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2019_picoCTF/b00tl3gRSA3.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:54:45.082313+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "b00tl3gRSA3",
+      "rsa",
+      "picoCTF"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "This challenge is similar to last year's Super Safe RSA 3. Last year we used an online service to factorize n, and had to copy the result manually to our script. This year we'll provide a fully automated solution (using either the FactorDB Python API or YAFU). Output: Note: The prebuilt YAFU crashed with a Segmentation Fault on my machine (Kali), so I used a version compiled from the sources. Applied the following patch to factor_common.c in order to have YAFU reach a deeper refactor depth (I su\n\nDocumented artifact:\n1158c1158\nrefactor_depth > 20)\n---\n> \t\t\t\t\tif (fobj->refactor_depth > 3)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "from pwn import *\nimport functools\nimport gmpy2\nimport re\n\nclass FactorizationWrapper(object):\n\n    def __init__(self, verbose = False):\n        self.verbose = verbose\n        self.factor_functions = []\n\n    def _print(self, msg):\n        if self.verbose:\n            print msg\n\n    @classmethod\n    def _factordb_factor_list(cls, num):\n        from factordb.factordb import FactorDB\n\n        f = FactorDB(num)\n        if f.connect().status_code != 200:\n            raise Exception(\"Can't connect\")\n        status = f.get_status()\n        if status == 'C':\n            raise Exception(\"Composite, no factors known\")\n        elif status == 'P' or status == 'Prp':\n            raise Exception(\"Prime or probably prime\")\n        elif status == 'CF':\n            raise Exception(\"Composite, factors known\")\n        elif status == 'FF':\n            # Composite, fully factored\n            result = f.get_factor_list()\n            return result\n        else:\n            raise Exception(\"Unexpected status:\n...\nroot@kali:/media/sf_CTFs/pico/b00tl3gRSA3# python solve.py\n[+] Opening connection to 2019shell1.picoctf.com on port 45122: Done\n[+] Receiving all data: Done (703B)\n[*] Closed connection to 2019sh",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "This challenge is similar to last year's Super Safe RSA 3. Last year we used an online service to factorize n, and had to copy the result manually to our script. This year we'll provide a fully automated solution (using either the FactorDB Python API or YAFU). Output: Note: The prebuilt YAFU crashed with a Segmentation Fault on my machine (Kali), so I used a version compiled from the sources. Applied the following patch to factor_common.c in order to have YAFU reach a deeper refactor depth (I su\n\nDocumented artifact:\n1158c1158\nrefactor_depth > 20)\n---\n> \t\t\t\t\tif (fobj->refactor_depth > 3)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "from pwn import *\nimport functools\nimport gmpy2\nimport re\n\nclass FactorizationWrapper(object):\n\n    def __init__(self, verbose = False):\n        self.verbose = verbose\n        self.factor_functions = []\n\n    def _print(self, msg):\n        if self.verbose:\n            print msg\n\n    @classmethod\n    def _factordb_factor_list(cls, num):\n        from factordb.factordb import FactorDB\n\n        f = FactorDB(num)\n        if f.connect().status_code != 200:\n            raise Exception(\"Can't connect\")\n        status = f.get_status()\n        if status == 'C':\n            raise Exception(\"Composite, no factors known\")\n        elif status == 'P' or status == 'Prp':\n            raise Exception(\"Prime or probably prime\")\n        elif status == 'CF':\n            raise Exception(\"Composite, factors known\")\n        elif status == 'FF':\n            # Composite, fully factored\n            result = f.get_factor_list()\n            return result\n        else:\n            raise Exception(\"Unexpected status:\n...\nroot@kali:/media/sf_CTFs/pico/b00tl3gRSA3# python solve.py\n[+] Opening connection to 2019shell1.picoctf.com on port 45122: Done\n[+] Receiving all data: Done (703B)\n[*] Closed connection to 2019sh",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "gmpy2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:54:45.467997+00:00",
+  "updated_at": "2026-11-26T14:20:14.234785+00:00"
+}

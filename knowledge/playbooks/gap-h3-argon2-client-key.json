@@ -1,0 +1,386 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "H3",
+    "Argon2id",
+    "Geoguessr",
+    "Shamir shares",
+    "client-side key derivation"
+  ],
+  "related_techniques": [
+    "client-side-crypto",
+    "shamir-secret-sharing"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Client JS with H3/Argon2 parameters",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Computed H3 cell and derived key",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decrypted shares and reconstructed secret",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Client verifier understood",
+      "Cell/key derivation reproduced",
+      "Shares decrypted and secret reconstructed"
+    ],
+    "artifacts": [
+      "app.js",
+      "cells",
+      "shares"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Decryption tag fails",
+      "likely_cause": "Wrong salt/params or cell resolution",
+      "alternative": "Log the client's derived key in devtools and compare",
+      "next_technique": "client-side-crypto"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 30,
+    "max_minutes": 90,
+    "notes": "Parameter extraction is the main variable."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-h3-argon2-client-key",
+  "technique_id": "TECH-5FED4C478CC6E3B5",
+  "name": "H3 cell + Argon2id client-side key derivation",
+  "category": "osint",
+  "schema_category": "osint",
+  "subcategory": "geolocation_crypto",
+  "platform": "Geoguessr-style client-side crypto",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "H3",
+    "Argon2id",
+    "AES-GCM",
+    "Shamir"
+  ],
+  "description": "A geolocation game hides its verification in client JavaScript: the guessed lat/lon is converted to an H3 resolution-8 cell, an Argon2id key is derived from the cell and challenge name, and the key decrypts a Shamir share. Correct locations reconstruct the secret without visual geolocation.",
+  "concept": "The client-side check binds a geographic cell to a KDF; reproducing the derivation for each panorama yields the shares.",
+  "objective": "Recover the secret from a client-side H3 + Argon2id geolocation scheme.",
+  "prerequisites": [],
+  "indicators": [
+    "H3 cell strings in JS",
+    "Argon2id parameters in the bundle",
+    "Shamir share reconstruction",
+    "Geoguessr-style panorama game"
+  ],
+  "flag_method": {
+    "method": "Combine the decrypted Shamir shares to reconstruct the flag.",
+    "location": "Client-side share payloads.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Geolocation challenges may be client-side crypto, not visual OSINT.",
+    "H3 cell + Argon2id binds coordinates to a key.",
+    "Read the exact KDF parameters from the bundle; defaults will fail."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Synthetic fixture 2026-12-02: H3 resolution-8 cell computed from lat/lon, Argon2id key derived from cell+name, AES-GCM round-trip decrypted successfully. Original client bundle and Shamir share flow not reproduced.",
+    "evidence": "h3 cell 881fb46741fffff; argon2id key derived; AES-GCM plaintext matched",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:57:48.783013+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Synthetic fixture 2026-12-02: H3 resolution-8 cell computed from lat/lon, Argon2id key derived from cell+name, AES-GCM round-trip decrypted successfully. Original client bundle and Shamir share flow not reproduced. h3 cell 881fb46741fffff; argon2id key derived; AES-GCM plaintext matched",
+  "when": {
+    "signals": [
+      "H3 cell",
+      "Argon2id",
+      "client-side geolocation",
+      "Shamir shares"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "js",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Dump the client bundle and find the verifier",
+      "action": "Save the JS, locate H3 cell conversion, Argon2 parameters, and the decrypt/share logic.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "curl -s 'http://{target}/app.js' -o {workspace}/app.js; grep -oE 'latLngToCell|argon2|timeCost|memoryCost|parallelism|shamir|share' {workspace}/app.js | sort -u",
+      "commands": [
+        {
+          "shell": "curl -s 'http://{target}/app.js' -o {workspace}/app.js; grep -oE 'latLngToCell|argon2|timeCost|memoryCost|parallelism|shamir|share' {workspace}/app.js | sort -u",
+          "description": "",
+          "expected": "H3 resolution, Argon2id parameters, and share handling."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "H3 resolution, Argon2id parameters, and share handling.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use browser devtools Sources and search for 'argon2' and 'h3'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "cell",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Compute the H3 cell for a location",
+      "action": "Convert the guessed coordinates to the same H3 resolution used by the client.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import h3\ncell = h3.latlng_to_cell(48.8584, 2.2945, 8)\nprint(cell)",
+      "language": "python",
+      "tool": "",
+      "expected": "A cell string matching the client format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Confirm resolution and lat/lng order; H3 uses (lat, lng).",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "kdf",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive the Argon2id key",
+      "action": "Reproduce the KDF over cell || challenge name with the client's salt and cost parameters.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from argon2.low_level import hash_secret_raw, Type\nmaterial = (cell + 'challenge_name').encode()\nkey = hash_secret_raw(material, b'<salt>', time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, type=Type.ID)",
+      "language": "python",
+      "tool": "",
+      "expected": "The same key the client uses to decrypt the share.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Read the exact parameters/salt from the bundle; they are not defaults.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "shares",
+      "order": 4,
+      "phase": "verification",
+      "title": "Decrypt shares and reconstruct the secret",
+      "action": "Decrypt each correct location's share and combine the threshold.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 -c \"# decrypt each share with AES-GCM and run Shamir combine at the threshold\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"# decrypt each share with AES-GCM and run Shamir combine at the threshold\"",
+          "description": "",
+          "expected": "The reconstructed flag or next-stage secret."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The reconstructed flag or next-stage secret.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the share threshold and ordering; verify GCM tags.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "js",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Dump the client bundle and find the verifier",
+      "action": "Save the JS, locate H3 cell conversion, Argon2 parameters, and the decrypt/share logic.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "curl -s 'http://{target}/app.js' -o {workspace}/app.js; grep -oE 'latLngToCell|argon2|timeCost|memoryCost|parallelism|shamir|share' {workspace}/app.js | sort -u",
+      "commands": [
+        {
+          "shell": "curl -s 'http://{target}/app.js' -o {workspace}/app.js; grep -oE 'latLngToCell|argon2|timeCost|memoryCost|parallelism|shamir|share' {workspace}/app.js | sort -u",
+          "description": "",
+          "expected": "H3 resolution, Argon2id parameters, and share handling."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "H3 resolution, Argon2id parameters, and share handling.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use browser devtools Sources and search for 'argon2' and 'h3'.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "cell",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Compute the H3 cell for a location",
+      "action": "Convert the guessed coordinates to the same H3 resolution used by the client.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import h3\ncell = h3.latlng_to_cell(48.8584, 2.2945, 8)\nprint(cell)",
+      "language": "python",
+      "tool": "",
+      "expected": "A cell string matching the client format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Confirm resolution and lat/lng order; H3 uses (lat, lng).",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "kdf",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive the Argon2id key",
+      "action": "Reproduce the KDF over cell || challenge name with the client's salt and cost parameters.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from argon2.low_level import hash_secret_raw, Type\nmaterial = (cell + 'challenge_name').encode()\nkey = hash_secret_raw(material, b'<salt>', time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, type=Type.ID)",
+      "language": "python",
+      "tool": "",
+      "expected": "The same key the client uses to decrypt the share.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Read the exact parameters/salt from the bundle; they are not defaults.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "shares",
+      "order": 4,
+      "phase": "verification",
+      "title": "Decrypt shares and reconstruct the secret",
+      "action": "Decrypt each correct location's share and combine the threshold.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 -c \"# decrypt each share with AES-GCM and run Shamir combine at the threshold\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"# decrypt each share with AES-GCM and run Shamir combine at the threshold\"",
+          "description": "",
+          "expected": "The reconstructed flag or next-stage secret."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The reconstructed flag or next-stage secret.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the share threshold and ordering; verify GCM tags.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "h3",
+    "argon2-cffi",
+    "python3",
+    "browser devtools"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.395103+00:00",
+  "updated_at": "2026-12-02T15:57:48.783748+00:00"
+}

@@ -1,0 +1,167 @@
+{
+  "id": "wheeledcord-downunderctf-2025-writeup-d3e0bd12682c",
+  "technique_id": "TECH-69CAA34D1778F6A3",
+  "name": "gomail",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "gomail ====== web challenge with a go app where you need to exploit an integer overflow bug to bypass auth and read mc fat monke's emails 1. looked at the go code and saw there's two endpoints - /login and /emails 2. /emails needs admin token to see mc-fat@monke.zip's emails (which has the flag) 3. /login either validates password for mc-fat@monke.zip or creates guest session 4. password for mc fat monke is random 64 bytes so can't brute force 5. noticed the session token creation has integer overflow bug in email length handling the bug is in claims.go where email length gets cast to uint16: 6. crafted payload email that overflows length to make token think email is just \"mc-fat@monke.zip\" 7. payload structure: \"mc-fat@monke.zip\" + padding + isAdmin_override + filler 8. sent login request with the long email, got back admin token 9. used token to call /emails and got the flag flag: DUCT",
+  "concept": "gomail ====== web challenge with a go app where you need to exploit an integer overflow bug to bypass auth and read mc fat monke's emails 1. looked at the go code and saw there's two endpoints - /login and /emails 2. /emails needs admin token to see mc-fat@monke.zip's emails (which has the flag) 3. /login either validates password for mc-fat@monke.zip or creates guest session 4. password for mc fat monke is random 64 bytes so can't brute force 5. noticed the session token creation has integer overflow bug in email length handling the bug is in claims.go where email length gets cast to uint16: 6. crafted payload email that overflows length to make token think email is just \"mc-fat@monke.zip\" 7. payload structure: \"mc-fat@monke.zip\" + padding + isAdmin_override + filler 8. sent login request with the long email, got back admin token 9. used token to call /emails and got the flag flag: DUCT",
+  "objective": "Reproduce the documented solution for gomail and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Documented command 1",
+    "Documented command 2"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "WheeledCord/DownUnderCTF-2025-Writeup",
+    "url": "https://github.com/WheeledCord/DownUnderCTF-2025-Writeup/blob/0b5d25fadda7a8e17ec3c153c3a66d22c721fab7/gomail/WRITEUP.md",
+    "author": "WheeledCord",
+    "license": "not stated",
+    "path": "gomail/WRITEUP.md",
+    "commit": "0b5d25fadda7a8e17ec3c153c3a66d22c721fab7",
+    "retrieved_at": "2026-11-26T18:00:43.678084+00:00",
+    "content_sha256": "d3cdad503c5a2dfc457de94680424c914710393e64071b0a7cdb07b2ae1f3f2f",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6370197f0a458ae2f75803f6a88dd72bf25481aa06f44efd7b262d3d631de7fd",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/WheeledCord/DownUnderCTF-2025-Writeup/blob/0b5d25fadda7a8e17ec3c153c3a66d22c721fab7/gomail/WRITEUP.md"
+    ],
+    "validation_runs": [
+      {
+        "run_id": "sol_20261126_131827_d8c021ac",
+        "step_id": "documented-command-2",
+        "exit_code": 0,
+        "timed_out": false,
+        "network": "none",
+        "duration_ms": 196,
+        "at": "2026-11-26T18:18:27Z"
+      }
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/WheeledCord/DownUnderCTF-2025-Writeup/blob/0b5d25fadda7a8e17ec3c153c3a66d22c721fab7/gomail/WRITEUP.md"
+  ],
+  "source_repository": "WheeledCord/DownUnderCTF-2025-Writeup",
+  "author": "WheeledCord",
+  "license": "not stated",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Batch smoke test 20261126-181714: python3 step 'documented-command-2' executed in ctf-hunter-solver, network=none, read-only, exit=0 (196 ms). Mode: import_only. Runtime smoke test only; not a full challenge reproduction.",
+    "evidence": "exit=0; duration_ms=196; stdout_bytes=0; stderr_bytes=0; mode=import_only",
+    "updated_at": "2026-11-26T18:18:27Z"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Batch smoke test 20261126-181714: python3 step 'documented-command-2' executed in ctf-hunter-solver, network=none, read-only, exit=0 (196 ms). Mode: import_only. Runtime smoke test only; not a full challenge reproduction.",
+  "when": {
+    "signals": [
+      "gomail",
+      "general",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ss *SessionSerializer) writeLength(l int) {\n    el := uint16(l) // overflow here if email > 65535 chars\n    // ... writes only 2 bytes for length\n}\n\nfunc (ss *SessionSerializer) writeEmail(email string) {\n    ss.writeLength(len(email))\n    ss.buf.WriteString(email) // but writes full email\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "email = \"mc-fat@monke.zip\" + \"z\"*8 + \"t\" + \"A\"*((1 << 16) - 9)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ss *SessionSerializer) writeLength(l int) {\n    el := uint16(l) // overflow here if email > 65535 chars\n    // ... writes only 2 bytes for length\n}\n\nfunc (ss *SessionSerializer) writeEmail(email string) {\n    ss.writeLength(len(email))\n    ss.buf.WriteString(email) // but writes full email\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "email = \"mc-fat@monke.zip\" + \"z\"*8 + \"t\" + \"A\"*((1 << 16) - 9)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:44.391388+00:00",
+  "updated_at": "2026-11-26T18:21:28.000503+00:00"
+}

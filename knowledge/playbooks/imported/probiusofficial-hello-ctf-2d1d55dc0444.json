@@ -1,0 +1,188 @@
+{
+  "id": "probiusofficial-hello-ctf-2d1d55dc0444",
+  "technique_id": "TECH-6B13BC6E4D57D49A",
+  "name": "0x02",
+  "category": "misc",
+  "schema_category": "misc",
+  "subcategory": "blockchain",
+  "platform": "Hello CTF",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "Sui提供一个共享的Clock对象，地址为0x6。它是一个系统对象，会在一定时间更新数据，用来存储自Unix纪元以来的当前时间（以毫秒为单位）。 以下为Clock在源码中的定义：",
+  "concept": "Sui提供一个共享的Clock对象，地址为0x6。它是一个系统对象，会在一定时间更新数据，用来存储自Unix纪元以来的当前时间（以毫秒为单位）。 以下为Clock在源码中的定义：",
+  "objective": "Reproduce the documented solution for 0x02 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "介绍",
+    "例题",
+    "例题 (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ProbiusOfficial/Hello-CTF",
+    "url": "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x02.md",
+    "author": "ProbiusOfficial",
+    "license": "GPL",
+    "path": "docs/hc-blockchain/Move/0x02.md",
+    "commit": "e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496",
+    "retrieved_at": "2026-11-26T11:49:51.465503+00:00",
+    "content_sha256": "5a8f38f1bb0bdf0da4117a90f6d33afbc5879b145ab2b22bcf4ace2b213c1bd8",
+    "usage_note": "Derived methodology; source repository license: GPL.",
+    "playbook_sha256": "9666cd3fdaf414f7c05221190e80684f8e8f61624426b55c040867900071bebb",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x02.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ProbiusOfficial/Hello-CTF/blob/e1fbc2ebcbc928d378bdaf6aa7e6d23ce585e496/docs/hc-blockchain/Move/0x02.md"
+  ],
+  "source_repository": "ProbiusOfficial/Hello-CTF",
+  "author": "ProbiusOfficial",
+  "license": "GPL",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:49:51.465527+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "0x02",
+      "general",
+      "Hello CTF"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "介绍",
+      "action": "Sui提供一个共享的Clock对象，地址为0x6。它是一个系统对象，会在一定时间更新数据，用来存储自Unix纪元以来的当前时间（以毫秒为单位）。 以下为Clock在源码中的定义：\n\nDocumented artifact:\n/// Singleton shared object that exposes time to Move calls. This\n/// object is found at address 0x6, and can only be read (accessed\n/// via an immutable reference) by entry functions.\n///\n/// Entry Functions that attempt to accept `Clock` by mutable\n/// reference or value will fail to verify, and honest validators\n/// will not sign or execute transactions that use `Clock` as an\n/// input parameter, unless it is passed by immutable reference.\npublic struct Clock has key {\n    id: UID,\n    /// The clock's timestamp, which is set automatically by a\n    /// system transaction every time consensus commits a\n    /// schedule, or by `sui::clock::increment_for_testing` during\n    /// testing.\n    timestamp_ms: u64,\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "例题",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "例题",
+      "action": "接下来，考虑这么一个问题： 只有一次机会，唯有Clock对象中存储的时间戳对998244353取模后恰好为challenge.target才可夺旗有效。那么，我们该如何控制Clock？这是一个系统对象，想要人为干预控制并不现实，但是，我们可以从另一个角度来考虑解题。 从区块链浏览器上不难发现，Clock对象也是通过一次次调用来更新其中存储的值的。在Sui上，也并非所有交易都可以并行，尤其是当遇到同一个对象的时候。所以，我们可以额外编写一个判断的合约： 将solve和get_flag放在同一个PTB中组合成一笔交易，在这笔交易中，Clock对象的值将不发生变化。如果无法通过solve中的断言，那么整笔交易失败，并不会浪费challenge中的尝试次数；而一旦断言成功，即可一举夺旗。\n\nDocumented artifact:\nmodule clock::clock;\n\nuse sui::clock::Clock;\nuse sui::event;\n\nconst ENoAttempts: u64 = 0;\n\npublic struct Challenge has key {\n    id: UID,\n    count: u8,\n    target: u64\n}\n\npublic struct Flag has copy, drop {\n    owner: address,\n    success: bool\n}\n\nfun init(ctx: &mut TxContext) {\n    transfer::share_object(Challenge {\n        id: object::new(ctx),\n        count: 1,\n        target: ctx.epoch()\n    });\n}\n\npublic fun check_timestamp(challenge: &Challenge, timestamp: u64): bool {\n    timestamp % 998244353 == challenge.target\n}\n\nentry fun get_flag(challenge: &mut Challenge, clock: &Clock, ctx: &TxContext) {\n    assert!(challenge.count > 0, ENoAttempts);\n    challenge.count = 0;\n    event::emit(Flag {\n        owner: ctx.sender(),\n        success: check_timestamp(challenge, clock.timestamp_ms())\n    });\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "例题 (command 2)",
+      "action": "接下来，考虑这么一个问题： 只有一次机会，唯有Clock对象中存储的时间戳对998244353取模后恰好为challenge.target才可夺旗有效。那么，我们该如何控制Clock？这是一个系统对象，想要人为干预控制并不现实，但是，我们可以从另一个角度来考虑解题。 从区块链浏览器上不难发现，Clock对象也是通过一次次调用来更新其中存储的值的。在Sui上，也并非所有交易都可以并行，尤其是当遇到同一个对象的时候。所以，我们可以额外编写一个判断的合约： 将solve和get_flag放在同一个PTB中组合成一笔交易，在这笔交易中，Clock对象的值将不发生变化。如果无法通过solve中的断言，那么整笔交易失败，并不会浪费challenge中的尝试次数；而一旦断言成功，即可一举夺旗。\n\nDocumented artifact:\nmodule solve::solve;\n\nuse sui::clock::Clock;\n\nuse clock::clock::{Challenge, check_timestamp};\n\nconst ENotCorrectTimestamp: u64 = 0;\n\nentry fun solve(challenge: &Challenge, clock: &Clock) {\n    assert!(check_timestamp(challenge, clock.timestamp_ms()), ENotCorrectTimestamp);\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "介绍",
+      "action": "Sui提供一个共享的Clock对象，地址为0x6。它是一个系统对象，会在一定时间更新数据，用来存储自Unix纪元以来的当前时间（以毫秒为单位）。 以下为Clock在源码中的定义：\n\nDocumented artifact:\n/// Singleton shared object that exposes time to Move calls. This\n/// object is found at address 0x6, and can only be read (accessed\n/// via an immutable reference) by entry functions.\n///\n/// Entry Functions that attempt to accept `Clock` by mutable\n/// reference or value will fail to verify, and honest validators\n/// will not sign or execute transactions that use `Clock` as an\n/// input parameter, unless it is passed by immutable reference.\npublic struct Clock has key {\n    id: UID,\n    /// The clock's timestamp, which is set automatically by a\n    /// system transaction every time consensus commits a\n    /// schedule, or by `sui::clock::increment_for_testing` during\n    /// testing.\n    timestamp_ms: u64,\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "例题",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "例题",
+      "action": "接下来，考虑这么一个问题： 只有一次机会，唯有Clock对象中存储的时间戳对998244353取模后恰好为challenge.target才可夺旗有效。那么，我们该如何控制Clock？这是一个系统对象，想要人为干预控制并不现实，但是，我们可以从另一个角度来考虑解题。 从区块链浏览器上不难发现，Clock对象也是通过一次次调用来更新其中存储的值的。在Sui上，也并非所有交易都可以并行，尤其是当遇到同一个对象的时候。所以，我们可以额外编写一个判断的合约： 将solve和get_flag放在同一个PTB中组合成一笔交易，在这笔交易中，Clock对象的值将不发生变化。如果无法通过solve中的断言，那么整笔交易失败，并不会浪费challenge中的尝试次数；而一旦断言成功，即可一举夺旗。\n\nDocumented artifact:\nmodule clock::clock;\n\nuse sui::clock::Clock;\nuse sui::event;\n\nconst ENoAttempts: u64 = 0;\n\npublic struct Challenge has key {\n    id: UID,\n    count: u8,\n    target: u64\n}\n\npublic struct Flag has copy, drop {\n    owner: address,\n    success: bool\n}\n\nfun init(ctx: &mut TxContext) {\n    transfer::share_object(Challenge {\n        id: object::new(ctx),\n        count: 1,\n        target: ctx.epoch()\n    });\n}\n\npublic fun check_timestamp(challenge: &Challenge, timestamp: u64): bool {\n    timestamp % 998244353 == challenge.target\n}\n\nentry fun get_flag(challenge: &mut Challenge, clock: &Clock, ctx: &TxContext) {\n    assert!(challenge.count > 0, ENoAttempts);\n    challenge.count = 0;\n    event::emit(Flag {\n        owner: ctx.sender(),\n        success: check_timestamp(challenge, clock.timestamp_ms())\n    });\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "command-2",
+      "phase": "analysis",
+      "title": "例题 (command 2)",
+      "action": "接下来，考虑这么一个问题： 只有一次机会，唯有Clock对象中存储的时间戳对998244353取模后恰好为challenge.target才可夺旗有效。那么，我们该如何控制Clock？这是一个系统对象，想要人为干预控制并不现实，但是，我们可以从另一个角度来考虑解题。 从区块链浏览器上不难发现，Clock对象也是通过一次次调用来更新其中存储的值的。在Sui上，也并非所有交易都可以并行，尤其是当遇到同一个对象的时候。所以，我们可以额外编写一个判断的合约： 将solve和get_flag放在同一个PTB中组合成一笔交易，在这笔交易中，Clock对象的值将不发生变化。如果无法通过solve中的断言，那么整笔交易失败，并不会浪费challenge中的尝试次数；而一旦断言成功，即可一举夺旗。\n\nDocumented artifact:\nmodule solve::solve;\n\nuse sui::clock::Clock;\n\nuse clock::clock::{Challenge, check_timestamp};\n\nconst ENotCorrectTimestamp: u64 = 0;\n\nentry fun solve(challenge: &Challenge, clock: &Clock) {\n    assert!(check_timestamp(challenge, clock.timestamp_ms()), ENotCorrectTimestamp);\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "move",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:49:51.729240+00:00",
+  "updated_at": "2026-11-29T12:11:22+00:00"
+}

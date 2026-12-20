@@ -1,0 +1,159 @@
+{
+  "id": "apoirrier-ctfs-writeups-enigma-9379482",
+  "technique_id": "TECH-0957F70F586F5E2C",
+  "name": "Enigma",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "404 CTF 2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "On nous donne comme promis une implémentation en Python et une en C++, et on nous donne un indice concernant l'indice de coïncidence. D'abord un petit rappel sur le fonctionnement d'Enigma (en particulier la machine M3). Enigma est une machine composée d'un clavier et d'une série de lampes. Lorsqu'on appuie sur une touche du clavier, une série de mécanismes s'enclenche et permet d'allumer l'une des lampe, qui correspond à la lettre chiffrée. Enigma permet donc ainsi un chiffrement polyalphabétique: les lettres sont chiffrées une par une, avec une clé différente pour chaque lettre. Le mécanisme de la machine est composé de: 3 rotors (Walzen), un réflecteur (Umkehrwalze), un tableau de connections (Eintrittswalze). Il y a le choix parmi 5 rotors (notés I, II, III, IV, V), et le mécanisme interne de chaque rotor peut avoir 26 positions (Ringstellung). Il y a également le choix parmi 2 réfle",
+  "concept": "Reproduce the documented solution for Enigma and recover the flag.",
+  "objective": "Reproduce the documented solution for Enigma and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Cryptanalyse",
+    "Trouver le plugboard"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Enigma.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "404CTF2022/Crypto/Enigma.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:54.789080+00:00",
+    "content_sha256": "1623126e2589b51fa67655402d877d0031a0737e3bd9dd866e1f0d4864a3696c",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "a0fa10006f2a3b8e8e9a76876387d094cab9864db46ac532fb57be6b9745624e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Enigma.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/404CTF2022/Crypto/Enigma.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:54.789161+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Enigma",
+      "general",
+      "404 CTF 2022"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "cryptanalyse",
+      "phase": "analysis",
+      "title": "Cryptanalyse",
+      "action": "Grâce à cet article, j'ai appris qu'on pouvait décorréler la recherche de la configuration des rotors et réflecteur avec la recherche du tableau de connections. En effet, l'argument est que le tableau de connections n'effectue qu'une substitution des lettres, ce qui permet d'utiliser l'indice de coïncidence pour trouver la bonne configuration des rotors et réflecteur. Par ailleurs, le code Python donné nous fournit le Ringstellung utilisé pour chaque rotor, dans le 3e membre du triplet: Ainsi, l",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from enigma import *\nimport itertools\n\nTEXT = open(\"chiffre.txt\").read().strip()\nTEXT = TEXT[:500] # Pour accélerer le calcul, je ne prends que les 500 premiers caractères, ce qui est probablement largement suffisant pour l'indice de coïncidence\nlimit = 0.045 # Je ne prends que les solutions ayant un indice de coïncidence plus élevé.\nN2 = float(len(TEXT) * (len(TEXT) - 1))\nlimit_int = int(limit*N2)\n\ndef coincidence(text):\n    occurences = [0] * 26\n    for c in text:\n        occurences[ord(c) - ord('A')]+=1\n    n = 0\n    for x in occurences:\n        n += x*(x-1)\n    return n\n\n# La fonction suivante décrypte le message avec les paramètres donnés en argument et retourne l'indice de coïncidence\ndef test_config(reflector_type, left_rotor_type, middle_rotor_type, right_rotor_type,\n                left_rotor_config, middle_rotor_config, right_rotor_config,\n\t\t\t    left_rotor_initial, middle_rotor_initial, right_rotor_initial, plugboard):\n    l_rotor = Rotor(left_rotor_type, left_rotor_config, left_rotor_initial)\n    m_rotor = Rotor(middle_rotor_type, middle_rotor_config, middle_rotor_initial)\n    r_rotor = Rotor(right_rotor_type, right_rotor_config, right_rotor_initial)\n\n    ref = Reflector(reflector_type)\n\n    plug = Plugboard(plugboard)\n\n    e = Enigma(l_rotor, m_rotor, r_rotor, ref, plug)\n    c = e.encrypt(TEXT)\n    return coincidence(c)\n\n# Test de toutes les configurations\ndef all_configs():\n    rotors = [R1, R2, R3, R4, R5]\n    reflectors = [B, C]\n\n    for reflector in [reflectors[0]]:\n        for left_rotor_type in [rotors[3]]:\n            for middle_rotor_type in rotors:\n                if left_rotor_type == middle_rotor_type:\n                    continue\n                for right_rotor_type in rotors:\n                    if left_rotor_type == right_rotor_type or middle_rotor_type == right_rotor_type:\n                        continue\n                    print(\"Configuration:\", left_rotor_type[0], middle_rotor_type[0], right_rotor_type[0])\n                    for letters in itertools.product(alphabet, repeat=3):\n                        current = test_config(reflector, left_rotor_type, middle_rotor_type, right_rotor_type,\n                                              letters[0], letters[1], letters[2],\n                                              left_rotor_type[2][0], middle_rotor_type[2][0], right_rotor_type[2][0], \"\")\n                        if current > limit_int:\n                            print(float(current)/N2, reflector, left_rotor_type[0], middle_rotor_type[0], right_rotor_type[0], letters)\n\nall_configs()",
+      "language": "python",
+      "tool": "",
+      "expected": "R1 = \\\n    (\"I\",\n     'EKMFLGDQVZNTOWYHXUSPAIBRCJ',\n     ['Q'])\nR2 = \\\n    (\"II\",\n     'AJDKSIRUXBLHWTMCQGZNPYFVOE',\n     ['E'])\nR3 = \\\n    (\"III\",\n     'BDFHJLCPRTXVZNYEIWGAKMUSQO',\n     ['V'])\nR4 = \\\n    (\"IV\",\n     'ESOVPZJAYQUIRHXLNFTGKDCMWB',\n     ['J'])\nR5 = \\\n    (\"V\",\n     'VZBRGITYUPSDNHLXAWMJQOFECK',\n     ['Z'])",
+      "next_step": "Trouver le plugboard",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "trouver-le-plugboard",
+      "phase": "analysis",
+      "title": "Trouver le plugboard",
+      "action": "Finalement, pour trouver le plugboard, j'essaie toutes les combinaisons de 2 lettres, et je prends l'indice de coïncidence le plus élevé. Cela me donne rapidement la combinaison RV, en revanche difficile de trouver la suivante avec cette méthode. Cependant, j'arrive déjà à distinguer du texte français: Un peu de guessing me donne le début: Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "URGENTNOUSAGIZXJLSANSTROISJOURSVOTRECOSXOKQPERALOISEAUDEMALHEURRZEFEKWIRMAISJAIMECETEXTEDUHZZVYCZUOAMBABGAPIGYBMAJTCAYORCAXDRAAGVDCBSBRGASWSDNJXXZHRDREJSXYMMNNMTIRPNJQKMBNWWKIRLEDUCATIONQUOIQUERKMHKQSJEUNEILSAVAITMODERERBDADTJSIONSILNAFFECTAITRIETXPCDKOULAITPOINTTOUJOURSALBYEERISONETSAVAITRESPECTEOMEOEHBLESSEDESHOMMESONETAJFZHQQNEDEVOIRQUAVECBEAUCOBXCNLERITILNINSULTATJAMAISDHQOIORAILLERIESACESPROPOSWMJUIKESSIROMPUSSITUMULTUEJHTROBMEDISANCESTEMERAIRESRMQREZCISIONSIGNORANTESACENONNGVPINADESGROSSIERESACEABIAGZUITDEPARO\n...\nURGENT NOUS AGIRONS DANS TROIS JOURS VOTRE CONTACT SERA L OISEAU DE MALHEUR ...",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "cryptanalyse",
+      "phase": "analysis",
+      "title": "Cryptanalyse",
+      "action": "Grâce à cet article, j'ai appris qu'on pouvait décorréler la recherche de la configuration des rotors et réflecteur avec la recherche du tableau de connections. En effet, l'argument est que le tableau de connections n'effectue qu'une substitution des lettres, ce qui permet d'utiliser l'indice de coïncidence pour trouver la bonne configuration des rotors et réflecteur. Par ailleurs, le code Python donné nous fournit le Ringstellung utilisé pour chaque rotor, dans le 3e membre du triplet: Ainsi, l",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from enigma import *\nimport itertools\n\nTEXT = open(\"chiffre.txt\").read().strip()\nTEXT = TEXT[:500] # Pour accélerer le calcul, je ne prends que les 500 premiers caractères, ce qui est probablement largement suffisant pour l'indice de coïncidence\nlimit = 0.045 # Je ne prends que les solutions ayant un indice de coïncidence plus élevé.\nN2 = float(len(TEXT) * (len(TEXT) - 1))\nlimit_int = int(limit*N2)\n\ndef coincidence(text):\n    occurences = [0] * 26\n    for c in text:\n        occurences[ord(c) - ord('A')]+=1\n    n = 0\n    for x in occurences:\n        n += x*(x-1)\n    return n\n\n# La fonction suivante décrypte le message avec les paramètres donnés en argument et retourne l'indice de coïncidence\ndef test_config(reflector_type, left_rotor_type, middle_rotor_type, right_rotor_type,\n                left_rotor_config, middle_rotor_config, right_rotor_config,\n\t\t\t    left_rotor_initial, middle_rotor_initial, right_rotor_initial, plugboard):\n    l_rotor = Rotor(left_rotor_type, left_rotor_config, left_rotor_initial)\n    m_rotor = Rotor(middle_rotor_type, middle_rotor_config, middle_rotor_initial)\n    r_rotor = Rotor(right_rotor_type, right_rotor_config, right_rotor_initial)\n\n    ref = Reflector(reflector_type)\n\n    plug = Plugboard(plugboard)\n\n    e = Enigma(l_rotor, m_rotor, r_rotor, ref, plug)\n    c = e.encrypt(TEXT)\n    return coincidence(c)\n\n# Test de toutes les configurations\ndef all_configs():\n    rotors = [R1, R2, R3, R4, R5]\n    reflectors = [B, C]\n\n    for reflector in [reflectors[0]]:\n        for left_rotor_type in [rotors[3]]:\n            for middle_rotor_type in rotors:\n                if left_rotor_type == middle_rotor_type:\n                    continue\n                for right_rotor_type in rotors:\n                    if left_rotor_type == right_rotor_type or middle_rotor_type == right_rotor_type:\n                        continue\n                    print(\"Configuration:\", left_rotor_type[0], middle_rotor_type[0], right_rotor_type[0])\n                    for letters in itertools.product(alphabet, repeat=3):\n                        current = test_config(reflector, left_rotor_type, middle_rotor_type, right_rotor_type,\n                                              letters[0], letters[1], letters[2],\n                                              left_rotor_type[2][0], middle_rotor_type[2][0], right_rotor_type[2][0], \"\")\n                        if current > limit_int:\n                            print(float(current)/N2, reflector, left_rotor_type[0], middle_rotor_type[0], right_rotor_type[0], letters)\n\nall_configs()",
+      "language": "python",
+      "tool": "",
+      "expected": "R1 = \\\n    (\"I\",\n     'EKMFLGDQVZNTOWYHXUSPAIBRCJ',\n     ['Q'])\nR2 = \\\n    (\"II\",\n     'AJDKSIRUXBLHWTMCQGZNPYFVOE',\n     ['E'])\nR3 = \\\n    (\"III\",\n     'BDFHJLCPRTXVZNYEIWGAKMUSQO',\n     ['V'])\nR4 = \\\n    (\"IV\",\n     'ESOVPZJAYQUIRHXLNFTGKDCMWB',\n     ['J'])\nR5 = \\\n    (\"V\",\n     'VZBRGITYUPSDNHLXAWMJQOFECK',\n     ['Z'])",
+      "next_step": "Trouver le plugboard",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "trouver-le-plugboard",
+      "phase": "analysis",
+      "title": "Trouver le plugboard",
+      "action": "Finalement, pour trouver le plugboard, j'essaie toutes les combinaisons de 2 lettres, et je prends l'indice de coïncidence le plus élevé. Cela me donne rapidement la combinaison RV, en revanche difficile de trouver la suivante avec cette méthode. Cependant, j'arrive déjà à distinguer du texte français: Un peu de guessing me donne le début: Flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "URGENTNOUSAGIZXJLSANSTROISJOURSVOTRECOSXOKQPERALOISEAUDEMALHEURRZEFEKWIRMAISJAIMECETEXTEDUHZZVYCZUOAMBABGAPIGYBMAJTCAYORCAXDRAAGVDCBSBRGASWSDNJXXZHRDREJSXYMMNNMTIRPNJQKMBNWWKIRLEDUCATIONQUOIQUERKMHKQSJEUNEILSAVAITMODERERBDADTJSIONSILNAFFECTAITRIETXPCDKOULAITPOINTTOUJOURSALBYEERISONETSAVAITRESPECTEOMEOEHBLESSEDESHOMMESONETAJFZHQQNEDEVOIRQUAVECBEAUCOBXCNLERITILNINSULTATJAMAISDHQOIORAILLERIESACESPROPOSWMJUIKESSIROMPUSSITUMULTUEJHTROBMEDISANCESTEMERAIRESRMQREZCISIONSIGNORANTESACENONNGVPINADESGROSSIERESACEABIAGZUITDEPARO\n...\nURGENT NOUS AGIRONS DANS TROIS JOURS VOTRE CONTACT SERA L OISEAU DE MALHEUR ...",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:54.794371+00:00",
+  "updated_at": "2026-11-25T16:19:41.329652+00:00"
+}

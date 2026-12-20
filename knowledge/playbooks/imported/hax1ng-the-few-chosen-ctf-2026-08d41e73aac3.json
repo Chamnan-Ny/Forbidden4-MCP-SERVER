@@ -1,0 +1,165 @@
+{
+  "id": "hax1ng-the-few-chosen-ctf-2026-08d41e73aac3",
+  "technique_id": "TECH-5CFEBA7D92908192",
+  "name": "Fishing not Phishing",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "ually began fishing somewhere offshore. Reconstruct that moment from what's still out there.",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "We're handed one small, blurry photo of a fishing boat (Fishing.jpeg, 326x200, 16 KB) and asked to reconstruct a single fishing trip. The full description: Not every vessel leaves a clear trail behind. Three years ago, during this same month, one vessel departed from port and eventually began fishing somewhere offshore. The information needed to reconstruct that moment is still out there... Find the following: the vessel's MMSI the port of departure the date when the vessel started fishing the time when the fishing activity started the distance, in kilometers, between the departure port and the location where fishing began Flag format:  Time is in UTC, 12-hour format with AM/PM. Distance in kilometers, rounded to one decimal place. Port Name is lowercase. Example:  The \"three years ago,",
+  "concept": "Reproduce the documented solution for Fishing not Phishing and recover the flag.",
+  "objective": "Reproduce the documented solution for Fishing not Phishing and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Exploitation",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "Assemble the five recovered fields in the required order: Running solve_distance.py prints the assembled flag:",
+    "location": "Flag",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [
+    "AIS is a goldmine for maritime OSINT. A partial hull name + reverse image search identifies the vessel; MMSI/IMO tie it to years of archived AIS tracks on Global Fishing Watch, VesselFinder, MarineTraffic, etc.",
+    "Read the flavor text literally. \"Three years ago, during this same month\" pins the search window to September 2023 — without it you're scrolling a decade of history.",
+    "\"Apparent fishing\" events on Global Fishing Watch are algorithm-inferred from AIS movement, which is what gives you a concrete start time and coordinates to work from.",
+    "The gotcha is which distance. Several plausible distance fields exist; only the straight-line haversine between the two event markers (15.6 km) is accepted — not the API's startDistanceFromPortKm (11.0 km) or a raw AIS point. Always confirm *which* number the challenge is actually asking for."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "hax1ng/the-few-chosen-ctf-2026",
+    "url": "https://github.com/hax1ng/the-few-chosen-ctf-2026/blob/05d15b328273d9b78e4d1a7f661c9691d075a513/misc/fishing-not-phishing/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "misc/fishing-not-phishing/README.md",
+    "commit": "05d15b328273d9b78e4d1a7f661c9691d075a513",
+    "retrieved_at": "2026-11-25T15:08:19.090389+00:00",
+    "content_sha256": "509581d4afeddb5a0e599e771928e14a2cbab2755d7781cb65ff066b71e969e5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b6730c0cdd8bacb1af2468c6781de973935680054babb056c3f30ab9c15877e6",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/the-few-chosen-ctf-2026/blob/05d15b328273d9b78e4d1a7f661c9691d075a513/misc/fishing-not-phishing/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/the-few-chosen-ctf-2026/blob/05d15b328273d9b78e4d1a7f661c9691d075a513/misc/fishing-not-phishing/README.md"
+  ],
+  "source_repository": "hax1ng/the-few-chosen-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:08:19.090523+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Fishing not Phishing",
+      "general",
+      "ually began fishing somewhere offshore. Reconstruct that moment from what's still out there."
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "1. Pull the September 2023 activity from Global Fishing Watch. On the GFW map: 1. search for STEAUA DE MARE 1 (or MMSI 264900119); 2. select the matching Romanian vessel — its GFW vessel ID is b1ad0b9ae-e8b6-ee78-9648-cd40b961ce46; 3. set the date range to 2023-09-01 → 2023-10-01; 4. open the vessel's activity history and inspect the port + fishing events (grouping by voyage helps). The September trip departs from the port of Constanta, and the first apparent-fishing event has: The trailing Z is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from math import asin, cos, radians, sin, sqrt\n\nport = (44.1101, 28.7383)           # Constanta port event marker\nfishing_event = (44.0637, 28.9227)  # first fishing event marker\nR = 6371.0088                       # mean Earth radius (km)\n\nlat1, lon1 = map(radians, port)\nlat2, lon2 = map(radians, fishing_event)\ndlat, dlon = lat2 - lat1, lon2 - lon1\na = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2\ndistance = 2 * R * asin(sqrt(a))\nprint(round(distance, 1))           # 15.6",
+      "language": "python",
+      "tool": "",
+      "expected": "2023-09-21T07:17:06.000Z",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Assemble the five recovered fields in the required order: Running solve_distance.py prints the assembled flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "raw distance : 15.60... km\nrounded (1dp): 15.6 km\nflag         :",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "1. Pull the September 2023 activity from Global Fishing Watch. On the GFW map: 1. search for STEAUA DE MARE 1 (or MMSI 264900119); 2. select the matching Romanian vessel — its GFW vessel ID is b1ad0b9ae-e8b6-ee78-9648-cd40b961ce46; 3. set the date range to 2023-09-01 → 2023-10-01; 4. open the vessel's activity history and inspect the port + fishing events (grouping by voyage helps). The September trip departs from the port of Constanta, and the first apparent-fishing event has: The trailing Z is",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from math import asin, cos, radians, sin, sqrt\n\nport = (44.1101, 28.7383)           # Constanta port event marker\nfishing_event = (44.0637, 28.9227)  # first fishing event marker\nR = 6371.0088                       # mean Earth radius (km)\n\nlat1, lon1 = map(radians, port)\nlat2, lon2 = map(radians, fishing_event)\ndlat, dlon = lat2 - lat1, lon2 - lon1\na = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2\ndistance = 2 * R * asin(sqrt(a))\nprint(round(distance, 1))           # 15.6",
+      "language": "python",
+      "tool": "",
+      "expected": "2023-09-21T07:17:06.000Z",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Assemble the five recovered fields in the required order: Running solve_distance.py prints the assembled flag:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "raw distance : 15.60... km\nrounded (1dp): 15.6 km\nflag         :",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:08:19.180406+00:00",
+  "updated_at": "2026-11-26T14:18:23.530783+00:00"
+}

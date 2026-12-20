@@ -1,0 +1,382 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "OLLVM",
+    "control-flow flattening",
+    "Unicorn ARM64",
+    "JNI reversing"
+  ],
+  "related_techniques": [
+    "symbolic-execution",
+    "frida-instrumentation"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "JNI entry points and ARM64 library",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Anti-tamper patch and Unicorn trace",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Accepted input or verifier output",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Payload runs under emulation",
+      "Verifier reaches the comparison",
+      "Accepted input recovered"
+    ],
+    "artifacts": [
+      "emulation script",
+      "trace",
+      "accepted input"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Emulation crashes on JNI call",
+      "likely_cause": "Missing JavaVM/JNIEnv stubs",
+      "alternative": "Hook the JNI calls and return controlled values",
+      "next_technique": "frida-instrumentation"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 90,
+    "max_minutes": 240,
+    "notes": "JNI stubs and OLLVM dispatcher mapping dominate."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-ollvm-arm64-unicorn",
+  "technique_id": "TECH-ED6FA334A7E2ECB2",
+  "name": "OLLVM ARM64 deobfuscation via patched Unicorn emulation",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "mobile_reversing",
+  "platform": "Android JNI / ARM64 shared object with OLLVM",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Android",
+    "ARM64",
+    "OLLVM",
+    "Unicorn",
+    "JNI"
+  ],
+  "description": "OLLVM control-flow flattening turns functions into an opaque dispatcher loop, defeating static decompilers. Patch the anti-tamper helper that checks debugger/text hashes, then emulate the ARM64 payload with Unicorn and run the verifier forward to recover the accepted input.",
+  "concept": "Execution is transparent to the obfuscation; patching the anti-tamper check and emulating the dispatcher recovers the computation without devirtualizing it statically.",
+  "objective": "Recover the accepted input or flag from an OLLVM-protected ARM64 JNI library by emulation.",
+  "prerequisites": [],
+  "indicators": [
+    "APK with ARM64 JNI .so",
+    "Control-flow flattening / opaque dispatcher",
+    "Anti-debug or text-hash check",
+    "nativeVerifyInput / nativeRun JNI methods"
+  ],
+  "flag_method": {
+    "method": "Use the recovered input to decrypt the flag or pass the verifier.",
+    "location": "Native verifier output or downstream decryptor.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "OLLVM is opaque to static analysis but transparent to emulation.",
+    "Patch anti-tamper before emulating, or it aborts early.",
+    "A fake JNI environment is the main emulation hurdle."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from the source writeup; not independently executed.",
+    "evidence": "local corpus writeup",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:57:34.317115+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from the source writeup; not independently executed. local corpus writeup",
+  "when": {
+    "signals": [
+      "OLLVM",
+      "JNI native library",
+      "opaque dispatcher",
+      "anti-tamper"
+    ],
+    "services": [],
+    "os": "android",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "apk",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the APK and JNI surface",
+      "action": "Decompile the APK, find the native methods, and extract the ARM64 library.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "jadx -d {workspace}/jadx {attachment}; unzip -o {attachment} 'lib/arm64-v8a/*' -d {workspace}/apk; file {workspace}/apk/lib/arm64-v8a/*.so",
+      "commands": [
+        {
+          "shell": "jadx -d {workspace}/jadx {attachment}; unzip -o {attachment} 'lib/arm64-v8a/*' -d {workspace}/apk; file {workspace}/apk/lib/arm64-v8a/*.so",
+          "description": "",
+          "expected": "JNI methods such as nativeVerifyInput/nativeRun and the ARM64 .so."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "JNI methods such as nativeVerifyInput/nativeRun and the ARM64 .so.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use apktool for resources and Ghidra for the .so if jadx output is incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "antitamper",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Locate and patch the anti-tamper helper",
+      "action": "Find the debugger/text-hash check that gates the payload, then patch it to return success.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# in Ghidra/Unicorn: identify the helper called at payload entry; patch its return to 1\npython3 -c \"print('patch the branch or return value before emulation')\"",
+      "commands": [
+        {
+          "shell": "# in Ghidra/Unicorn: identify the helper called at payload entry; patch its return to 1\npython3 -c \"print('patch the branch or return value before emulation')\"",
+          "description": "",
+          "expected": "The payload proceeds without the anti-tamper abort."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The payload proceeds without the anti-tamper abort.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Hook the helper at runtime with Frida and force the return value.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "emulate",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Emulate the ARM64 payload",
+      "action": "Map the .so segments, stack, and a fake JNI environment; run the verifier with a symbolic or candidate input.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM\nfrom unicorn.arm64_const import *\nuc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)\n# map segments from the ELF at their vaddrs; set SP; push LR\n# hook the anti-tamper helper and force success, then run from nativeVerifyInput",
+      "language": "python",
+      "tool": "",
+      "expected": "The verifier executes to completion and compares the aggregate.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Qiling or a Frida-driven run on an emulator if Unicorn syscall/ JNI stubs are too many.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "verification",
+      "title": "Recover the accepted input",
+      "action": "Iterate or solve the comparison and confirm the accepted 64-char value.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# feed candidates through the emulated nativeVerifyInput and read the return value",
+      "commands": [
+        {
+          "shell": "# feed candidates through the emulated nativeVerifyInput and read the return value",
+          "description": "",
+          "expected": "The sole accepted input, which is the first half of the flag key material."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The sole accepted input, which is the first half of the flag key material.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the final comparison to print both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "apk",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the APK and JNI surface",
+      "action": "Decompile the APK, find the native methods, and extract the ARM64 library.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "jadx -d {workspace}/jadx {attachment}; unzip -o {attachment} 'lib/arm64-v8a/*' -d {workspace}/apk; file {workspace}/apk/lib/arm64-v8a/*.so",
+      "commands": [
+        {
+          "shell": "jadx -d {workspace}/jadx {attachment}; unzip -o {attachment} 'lib/arm64-v8a/*' -d {workspace}/apk; file {workspace}/apk/lib/arm64-v8a/*.so",
+          "description": "",
+          "expected": "JNI methods such as nativeVerifyInput/nativeRun and the ARM64 .so."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "JNI methods such as nativeVerifyInput/nativeRun and the ARM64 .so.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use apktool for resources and Ghidra for the .so if jadx output is incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "antitamper",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Locate and patch the anti-tamper helper",
+      "action": "Find the debugger/text-hash check that gates the payload, then patch it to return success.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# in Ghidra/Unicorn: identify the helper called at payload entry; patch its return to 1\npython3 -c \"print('patch the branch or return value before emulation')\"",
+      "commands": [
+        {
+          "shell": "# in Ghidra/Unicorn: identify the helper called at payload entry; patch its return to 1\npython3 -c \"print('patch the branch or return value before emulation')\"",
+          "description": "",
+          "expected": "The payload proceeds without the anti-tamper abort."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The payload proceeds without the anti-tamper abort.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Hook the helper at runtime with Frida and force the return value.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "emulate",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Emulate the ARM64 payload",
+      "action": "Map the .so segments, stack, and a fake JNI environment; run the verifier with a symbolic or candidate input.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM\nfrom unicorn.arm64_const import *\nuc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)\n# map segments from the ELF at their vaddrs; set SP; push LR\n# hook the anti-tamper helper and force success, then run from nativeVerifyInput",
+      "language": "python",
+      "tool": "",
+      "expected": "The verifier executes to completion and compares the aggregate.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use Qiling or a Frida-driven run on an emulator if Unicorn syscall/ JNI stubs are too many.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "verification",
+      "title": "Recover the accepted input",
+      "action": "Iterate or solve the comparison and confirm the accepted 64-char value.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# feed candidates through the emulated nativeVerifyInput and read the return value",
+      "commands": [
+        {
+          "shell": "# feed candidates through the emulated nativeVerifyInput and read the return value",
+          "description": "",
+          "expected": "The sole accepted input, which is the first half of the flag key material."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The sole accepted input, which is the first half of the flag key material.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the final comparison to print both operands.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "jadx",
+    "ghidra",
+    "unicorn",
+    "keystone",
+    "frida",
+    "adb"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.318289+00:00",
+  "updated_at": "2026-12-02T15:57:34.318307+00:00"
+}

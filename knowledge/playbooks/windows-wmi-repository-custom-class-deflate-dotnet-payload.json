@@ -1,0 +1,410 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "windows-wmi-repository-custom-class-deflate-dotnet-payload",
+  "technique_id": "TECH-57A8C6ACB9217A64",
+  "name": "WMI repository custom-class payload — Base64 + raw DEFLATE .NET",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "windows_artifacts",
+  "platform": "Windows WMI repository (OBJECTS.DATA / INDEX.BTR / MAPPING*.MAP)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "WMI repository",
+    "PowerShell",
+    "raw DEFLATE",
+    ".NET",
+    "Base64"
+  ],
+  "description": "WMI is not only used for event-filter persistence. A custom class instance can store an attacker payload in a property (for example ConfigData). The value is often Base64 text, which decodes to a raw DEFLATE stream, which decompresses to a .NET assembly loaded in memory. Recovering the chain requires both ASCII and UTF-16LE strings, Base64 decoding, zlib raw-deflate decompression, and .NET decompilation.",
+  "concept": "Recover the in-memory .NET payload hidden in a custom WMI class property and extract the final secret embedded in its code.",
+  "objective": "Recover the in-memory .NET payload hidden in a custom WMI class property and extract the final secret embedded in its code.",
+  "prerequisites": [],
+  "indicators": [
+    "Artifact set consists of INDEX.BTR, MAPPING1.MAP, MAPPING2.MAP, MAPPING3.MAP and OBJECTS.DATA",
+    "No suspicious Startup, Scheduled Task, or Run-key entries",
+    "OBJECTS.DATA strings contain a custom class name and a data-like property such as ConfigData",
+    "A very long Base64-looking string appears in the ASCII strings output",
+    "A PowerShell loader references a WMI class/property, FromBase64String, DeflateStream, and Reflection.Assembly.Load"
+  ],
+  "flag_method": {
+    "method": "Base64-decode the secret embedded in the decompiled .NET payload recovered from the WMI custom-class property.",
+    "location": "OBJECTS.DATA -> custom WMI class property (e.g. ConfigData) -> Base64 -> raw DEFLATE -> .NET assembly -> embedded Base64 string",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "WMI repository files can be a covert data store, not just event-filter persistence; look for custom classes and instance properties.",
+    "PowerShell DeflateStream requires raw DEFLATE decompression (zlib wbits=-15), not standard zlib.",
+    ".NET string constants are UTF-16LE, so ASCII-only strings can miss the final secret.",
+    "Decode the loader script first when present: it documents the exact decoding pipeline and class/property names."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "ta1al.com",
+    "url": "https://ta1al.com/blog/after-hours-tryhackme-writeup",
+    "author": "Talal Ahmed",
+    "license": "author terms",
+    "retrieved_at": "2026-12-02",
+    "source_urls": [
+      "https://ta1al.com/blog/after-hours-tryhackme-writeup"
+    ]
+  },
+  "source_urls": [
+    "https://ta1al.com/blog/after-hours-tryhackme-writeup"
+  ],
+  "source_repository": "ta1al.com",
+  "author": "Talal Ahmed",
+  "license": "author terms",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Reproduced on the TryHackMe 'After Hours' Hacker Holidays artifact set. The WMI repository yielded a custom class property, a Base64+raw-DEFLATE .NET assembly, and a Base64 password in a net user command; the decoded value matched the challenge flag format (redacted here).",
+    "evidence": "OBJECTS.DATA contained Win32_HardwareTelemetry/ConfigData; Base64 decode + zlib.decompress(-15) produced a 4096-byte PE32 Mono/.NET assembly; ilspycmd showed an Environment.MachineName guard and cmd.exe /c net user ... <base64> /add; decoding that Base64 produced the flag. Artifact SHA-256 of extracted assembly recorded in the challenge report.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T05:37:21.941169+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Reproduced on the TryHackMe 'After Hours' Hacker Holidays artifact set. The WMI repository yielded a custom class property, a Base64+raw-DEFLATE .NET assembly, and a Base64 password in a net user command; the decoded value matched the challenge flag format (redacted here). OBJECTS.DATA contained Win32_HardwareTelemetry/ConfigData; Base64 decode + zlib.decompress(-15) produced a 4096-byte PE32 Mono/.NET assembly; ilspycmd showed an Environment.MachineName guard and cmd.exe /c net user ... <base64> /add; decoding that Base64 produced the flag. Artifact SHA-256 of extracted assembly recorded in the challenge report.",
+  "when": {
+    "signals": [
+      "Windows forensics challenge provides WMI repository files instead of a disk image or event logs",
+      "Briefing says common autoruns/persistence tools do not find it",
+      "Need to find hidden custom configuration data and an embedded payload"
+    ],
+    "services": [],
+    "os": "Windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify-repository-artifacts",
+      "order": 1,
+      "phase": "recon",
+      "title": "Identify the WMI repository artifact set",
+      "action": "Recognize the five-file set as a WMI repository. OBJECTS.DATA holds serialized object data and is the primary target; INDEX.BTR and the MAPPING files are supporting indexes/pages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file INDEX.BTR MAPPING1.MAP MAPPING2.MAP MAPPING3.MAP OBJECTS.DATA",
+      "commands": [
+        {
+          "shell": "file INDEX.BTR MAPPING1.MAP MAPPING2.MAP MAPPING3.MAP OBJECTS.DATA",
+          "description": "",
+          "expected": "Five opaque data files; the set name matches a Windows WMI repository."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Five opaque data files; the set name matches a Windows WMI repository.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the files are in an archive, unpack with the provided password first, then re-check file types.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-both-string-encodings",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract ASCII and UTF-16LE strings",
+      "action": "Extract both string encodings because WMI metadata and .NET strings appear in different encodings. Search for custom class/property names, long Base64 runs, and loader keywords.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "strings -a -n 6 OBJECTS.DATA > ascii.txt; strings -a -el -n 6 OBJECTS.DATA > utf16.txt; grep -Ein 'EventConsumer|EventFilter|FilterToConsumer|CommandLine|ScriptText|ConfigData|DeflateStream|FromBase64String|Assembly' ascii.txt utf16.txt | head -100; grep -En '^[A-Za-z0-9+/]{80,}={0,2}$' ascii.txt utf16.txt | head -20",
+      "commands": [
+        {
+          "shell": "strings -a -n 6 OBJECTS.DATA > ascii.txt; strings -a -el -n 6 OBJECTS.DATA > utf16.txt; grep -Ein 'EventConsumer|EventFilter|FilterToConsumer|CommandLine|ScriptText|ConfigData|DeflateStream|FromBase64String|Assembly' ascii.txt utf16.txt | head -100; grep -En '^[A-Za-z0-9+/]{80,}={0,2}$' ascii.txt utf16.txt | head -20",
+          "description": "",
+          "expected": "Custom class/property names and one or more long Base64 strings; the largest Base64 run is usually the payload property."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Custom class/property names and one or more long Base64 strings; the largest Base64 run is usually the payload property.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Lower -n to 4, and scan for Base64 substrings inside longer lines rather than only full-line matches.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-configdata-raw-deflate",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Base64-decode the property and inflate as raw DEFLATE",
+      "action": "Extract the long Base64 value belonging to the custom class property. Base64-decode it, then decompress with zlib using wbits=-15 because PowerShell DeflateStream emits a raw DEFLATE stream with no zlib or gzip header.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64, zlib\nb64 = open('configdata.b64').read().strip()\nraw = base64.b64decode(b64)\nout = zlib.decompress(raw, -15)\nopen('payload.bin','wb').write(out)\nprint(len(out))",
+      "language": "python",
+      "tool": "",
+      "expected": "A PE/.NET assembly (often small, a few KB) that file identifies as 'PE32 executable ... Mono/.Net assembly'.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try zlib.decompress(raw) (wrapped) or gzip.decompress(raw); inspect the first bytes for 0x4D5A before assuming failure.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decompile-dotnet-entrypoint",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decompile the .NET assembly and inspect Main",
+      "action": "Decompile the recovered assembly. Look for environment checks (machine name, username, domain), process launches, and embedded Base64 strings. The final secret is often an argument to net user, a URL, or a decryption key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ilspycmd payload.bin | sed -n '1,200p'; strings -el -n 4 payload.bin | head -50",
+      "commands": [
+        {
+          "shell": "ilspycmd payload.bin | sed -n '1,200p'; strings -el -n 4 payload.bin | head -50",
+          "description": "",
+          "expected": "Decompiled Main shows the execution guard and a command or string containing another Base64 value."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decompiled Main shows the execution guard and a command or string containing another Base64 value.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use dnSpy/ILSpy GUI, monodis, or ikdasm if ilspycmd is unavailable; UTF-16 strings often reveal the constants even without decompilation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-final-secret",
+      "order": 5,
+      "phase": "verification",
+      "title": "Decode the final embedded value",
+      "action": "Base64-decode the string found in the decompiled command (for example the password argument of net user) to obtain the flag. Cross-check it against the challenge flag format.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s' 'BASE64_VALUE_FROM_DECOMPILED_CODE' | base64 -d; echo",
+      "commands": [
+        {
+          "shell": "printf '%s' 'BASE64_VALUE_FROM_DECOMPILED_CODE' | base64 -d; echo",
+          "description": "",
+          "expected": "Plaintext matching the challenge flag format."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Plaintext matching the challenge flag format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try UTF-16LE interpretation or a second decoding layer if the plaintext is not printable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify-repository-artifacts",
+      "order": 1,
+      "phase": "recon",
+      "title": "Identify the WMI repository artifact set",
+      "action": "Recognize the five-file set as a WMI repository. OBJECTS.DATA holds serialized object data and is the primary target; INDEX.BTR and the MAPPING files are supporting indexes/pages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "file INDEX.BTR MAPPING1.MAP MAPPING2.MAP MAPPING3.MAP OBJECTS.DATA",
+      "commands": [
+        {
+          "shell": "file INDEX.BTR MAPPING1.MAP MAPPING2.MAP MAPPING3.MAP OBJECTS.DATA",
+          "description": "",
+          "expected": "Five opaque data files; the set name matches a Windows WMI repository."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Five opaque data files; the set name matches a Windows WMI repository.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the files are in an archive, unpack with the provided password first, then re-check file types.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-both-string-encodings",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Extract ASCII and UTF-16LE strings",
+      "action": "Extract both string encodings because WMI metadata and .NET strings appear in different encodings. Search for custom class/property names, long Base64 runs, and loader keywords.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "strings -a -n 6 OBJECTS.DATA > ascii.txt; strings -a -el -n 6 OBJECTS.DATA > utf16.txt; grep -Ein 'EventConsumer|EventFilter|FilterToConsumer|CommandLine|ScriptText|ConfigData|DeflateStream|FromBase64String|Assembly' ascii.txt utf16.txt | head -100; grep -En '^[A-Za-z0-9+/]{80,}={0,2}$' ascii.txt utf16.txt | head -20",
+      "commands": [
+        {
+          "shell": "strings -a -n 6 OBJECTS.DATA > ascii.txt; strings -a -el -n 6 OBJECTS.DATA > utf16.txt; grep -Ein 'EventConsumer|EventFilter|FilterToConsumer|CommandLine|ScriptText|ConfigData|DeflateStream|FromBase64String|Assembly' ascii.txt utf16.txt | head -100; grep -En '^[A-Za-z0-9+/]{80,}={0,2}$' ascii.txt utf16.txt | head -20",
+          "description": "",
+          "expected": "Custom class/property names and one or more long Base64 strings; the largest Base64 run is usually the payload property."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Custom class/property names and one or more long Base64 strings; the largest Base64 run is usually the payload property.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Lower -n to 4, and scan for Base64 substrings inside longer lines rather than only full-line matches.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-configdata-raw-deflate",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Base64-decode the property and inflate as raw DEFLATE",
+      "action": "Extract the long Base64 value belonging to the custom class property. Base64-decode it, then decompress with zlib using wbits=-15 because PowerShell DeflateStream emits a raw DEFLATE stream with no zlib or gzip header.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base64, zlib\nb64 = open('configdata.b64').read().strip()\nraw = base64.b64decode(b64)\nout = zlib.decompress(raw, -15)\nopen('payload.bin','wb').write(out)\nprint(len(out))",
+      "language": "python",
+      "tool": "",
+      "expected": "A PE/.NET assembly (often small, a few KB) that file identifies as 'PE32 executable ... Mono/.Net assembly'.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try zlib.decompress(raw) (wrapped) or gzip.decompress(raw); inspect the first bytes for 0x4D5A before assuming failure.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decompile-dotnet-entrypoint",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Decompile the .NET assembly and inspect Main",
+      "action": "Decompile the recovered assembly. Look for environment checks (machine name, username, domain), process launches, and embedded Base64 strings. The final secret is often an argument to net user, a URL, or a decryption key.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ilspycmd payload.bin | sed -n '1,200p'; strings -el -n 4 payload.bin | head -50",
+      "commands": [
+        {
+          "shell": "ilspycmd payload.bin | sed -n '1,200p'; strings -el -n 4 payload.bin | head -50",
+          "description": "",
+          "expected": "Decompiled Main shows the execution guard and a command or string containing another Base64 value."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Decompiled Main shows the execution guard and a command or string containing another Base64 value.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use dnSpy/ILSpy GUI, monodis, or ikdasm if ilspycmd is unavailable; UTF-16 strings often reveal the constants even without decompilation.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-final-secret",
+      "order": 5,
+      "phase": "verification",
+      "title": "Decode the final embedded value",
+      "action": "Base64-decode the string found in the decompiled command (for example the password argument of net user) to obtain the flag. Cross-check it against the challenge flag format.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "printf '%s' 'BASE64_VALUE_FROM_DECOMPILED_CODE' | base64 -d; echo",
+      "commands": [
+        {
+          "shell": "printf '%s' 'BASE64_VALUE_FROM_DECOMPILED_CODE' | base64 -d; echo",
+          "description": "",
+          "expected": "Plaintext matching the challenge flag format."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Plaintext matching the challenge flag format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try UTF-16LE interpretation or a second decoding layer if the plaintext is not printable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "base64",
+    "python3",
+    "zlib",
+    "file",
+    "ilspycmd",
+    "CyberChef (optional)"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T05:37:21.943040+00:00",
+  "updated_at": "2026-12-02T05:37:21.989676+00:00"
+}

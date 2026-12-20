@@ -1,0 +1,262 @@
+{
+  "id": "espilonorg-espilonctf-2026-writeups-517d55bf538a",
+  "technique_id": "TECH-69FAE1F51B720595",
+  "name": "Anesthesia Gateway",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Unknown",
+  "difficulty": "medium",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    ".NET",
+    "Git"
+  ],
+  "description": "The anesthesia monitoring gateway in Operating Room 13 at Clinique Sainte-Mika is broadcasting live data over MQTT. Something unusual is being transmitted on the network. The contractor left a debug channel open. Connect to the MQTT broker and investigate. MQTT Broker: tcp/:1883 Format: <REDACTED_FLAG>",
+  "concept": "The anesthesia monitoring gateway in Operating Room 13 at Clinique Sainte-Mika is broadcasting live data over MQTT. Something unusual is being transmitted on the network. The contractor left a debug channel open. Connect to the MQTT broker and investigate. MQTT Broker: tcp/:1883 Format: <REDACTED_FLAG>",
+  "objective": "Reproduce the documented solution for Anesthesia Gateway and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Step 1 — Connect and discover topics",
+    "Step 3 — Reverse the encoding chain",
+    "Step 4 — Extract the maintenance key",
+    "Step 5 — Publish the key and get the flag"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "ESPILON{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "EspilonOrg/EspilonCTF-2026-Writeups",
+    "url": "https://github.com/EspilonOrg/EspilonCTF-2026-Writeups/blob/23430d6c1e622139d47cd4e4a7b1ec588f711588/IoT/Anesthesia_Gateway/README.md",
+    "author": "EspilonOrg",
+    "license": "not stated",
+    "path": "IoT/Anesthesia_Gateway/README.md",
+    "commit": "23430d6c1e622139d47cd4e4a7b1ec588f711588",
+    "retrieved_at": "2026-11-27T10:19:33.011249+00:00",
+    "content_sha256": "367e4cd18812dd11e0fba1c75d7bc1d9e6693e4628799d004ca315a9a579494f",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "982606b3674442c49570ca5438a578eebe99f6d115005fe4437829957b7892b1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/EspilonOrg/EspilonCTF-2026-Writeups/blob/23430d6c1e622139d47cd4e4a7b1ec588f711588/IoT/Anesthesia_Gateway/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/EspilonOrg/EspilonCTF-2026-Writeups/blob/23430d6c1e622139d47cd4e4a7b1ec588f711588/IoT/Anesthesia_Gateway/README.md"
+  ],
+  "source_repository": "EspilonOrg/EspilonCTF-2026-Writeups",
+  "author": "EspilonOrg",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 4/4 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:19:33.011289+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Anesthesia Gateway",
+      "encoding",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "step-1-connect-and-discover-topics",
+      "phase": "recon",
+      "title": "Step 1 — Connect and discover topics",
+      "action": "Topics discovered:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_sub -h  -t \"sainte-mika/#\" -v",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Reverse the encoding chain",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-reverse-the-encoding-chain",
+      "phase": "analysis",
+      "title": "Step 3 — Reverse the encoding chain",
+      "action": "The chain is: base64 → XOR(\"WIRED\") → zlib → JSON",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, zlib, json\n\nblob = \"\"\n\n# Step 1: base64 decode\nraw = base64.b64decode(blob)\n\n# Step 2: XOR with key \"WIRED\"\nkey = b\"WIRED\"\nxored = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw))\n\n# Verify: first two bytes after XOR should be 0x78 0x9C (zlib magic)\nassert xored[:2] == b'\\x78\\x9C', \"Key is wrong — magic bytes don't match\"\n\n# Step 3: zlib decompress\ndecompressed = zlib.decompress(xored)\n\n# Step 4: parse JSON\nconfig = json.loads(decompressed.decode())\nprint(config)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4 — Extract the maintenance key",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-extract-the-maintenance-key",
+      "phase": "exfiltration",
+      "title": "Step 4 — Extract the maintenance key",
+      "action": "The decoded JSON contains: The key is a leetspeak encoding of \"Navi Care OR13 Lain\".\n\nDocumented artifact:\n{\n    \"maintenance_key\": \"N4V1-C4R3-0R13-L41N\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 5 — Publish the key and get the flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-5-publish-the-key-and-get-the-flag",
+      "phase": "flag_recovery",
+      "title": "Step 5 — Publish the key and get the flag",
+      "action": "Subscribe to the flag topic:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_pub -h  -t \"sainte-mika/or13/maintenance/unlock\" -m \"N4V1-C4R3-0R13-L41N\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-5-publish-the-key-and-get-the-flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Step 5 — Publish the key and get the flag (command 2)",
+      "action": "Subscribe to the flag topic:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_sub -h  -t \"sainte-mika/or13/maintenance/flag\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1-connect-and-discover-topics",
+      "phase": "recon",
+      "title": "Step 1 — Connect and discover topics",
+      "action": "Topics discovered:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_sub -h  -t \"sainte-mika/#\" -v",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 3 — Reverse the encoding chain",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-reverse-the-encoding-chain",
+      "phase": "analysis",
+      "title": "Step 3 — Reverse the encoding chain",
+      "action": "The chain is: base64 → XOR(\"WIRED\") → zlib → JSON",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64, zlib, json\n\nblob = \"\"\n\n# Step 1: base64 decode\nraw = base64.b64decode(blob)\n\n# Step 2: XOR with key \"WIRED\"\nkey = b\"WIRED\"\nxored = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw))\n\n# Verify: first two bytes after XOR should be 0x78 0x9C (zlib magic)\nassert xored[:2] == b'\\x78\\x9C', \"Key is wrong — magic bytes don't match\"\n\n# Step 3: zlib decompress\ndecompressed = zlib.decompress(xored)\n\n# Step 4: parse JSON\nconfig = json.loads(decompressed.decode())\nprint(config)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 4 — Extract the maintenance key",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-4-extract-the-maintenance-key",
+      "phase": "exfiltration",
+      "title": "Step 4 — Extract the maintenance key",
+      "action": "The decoded JSON contains: The key is a leetspeak encoding of \"Navi Care OR13 Lain\".\n\nDocumented artifact:\n{\n    \"maintenance_key\": \"N4V1-C4R3-0R13-L41N\"\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "json",
+      "tool": "",
+      "expected": "",
+      "next_step": "Step 5 — Publish the key and get the flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-5-publish-the-key-and-get-the-flag",
+      "phase": "flag_recovery",
+      "title": "Step 5 — Publish the key and get the flag",
+      "action": "Subscribe to the flag topic:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_pub -h  -t \"sainte-mika/or13/maintenance/unlock\" -m \"N4V1-C4R3-0R13-L41N\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-5-publish-the-key-and-get-the-flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Step 5 — Publish the key and get the flag (command 2)",
+      "action": "Subscribe to the flag topic:",
+      "purpose": "",
+      "precondition": "",
+      "command": "mosquitto_sub -h  -t \"sainte-mika/or13/maintenance/flag\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:19:34.444462+00:00",
+  "updated_at": "2026-11-27T10:19:34.444499+00:00"
+}

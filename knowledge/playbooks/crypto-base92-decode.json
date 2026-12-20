@@ -1,0 +1,274 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "possible_secret",
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "crypto-base92-decode",
+  "technique_id": "TECH-D56FD1BBB689C7E4",
+  "name": "Base92 decoding",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "encoding",
+  "platform": "Encoding",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python",
+    "Base92",
+    "Encoding"
+  ],
+  "description": "Base92 encodes bytes using 92 printable ASCII characters: every character from '!' through '}' except the double quote. Tokens often contain punctuation such as apostrophe, comma, hyphen, and underscore, have no '=' padding, and may be split across messages.",
+  "concept": "Decode a Base92 token and validate the recovered plaintext or flag fragment.",
+  "objective": "Decode a Base92 token and validate the recovered plaintext or flag fragment.",
+  "prerequisites": [],
+  "indicators": [
+    "Hint explicitly mentions Base92 or a 'Base92 format'",
+    "Token contains printable punctuation such as ' , - _ and no '=' padding",
+    "Token length is not a multiple of 4 and Base64/Base85 decoders fail or emit garbage",
+    "Decoded bytes form readable ASCII"
+  ],
+  "flag_method": {
+    "method": "Decode the Base92 token and concatenate it with the plaintext flag half in the order indicated by the conversation.",
+    "location": "Chat/log message labelled as Base92 or 'encrypted string'.",
+    "format": "PREFIX{first_half_base92_part}"
+  },
+  "lessons_learned": [
+    "Base92 is not Base64/Base85: it uses all printable ASCII from '!' to '}' except the double quote, including punctuation.",
+    "Flag halves may be split across different users or messages; collect every piece before decoding.",
+    "A re-encode round-trip is a cheap validation that the right encoding was applied."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "base92",
+    "url": "https://pypi.org/project/base92/",
+    "author": "thenoviceoof",
+    "license": "MIT",
+    "retrieved_at": "2026-12-01",
+    "source_urls": [
+      "https://pypi.org/project/base92/"
+    ]
+  },
+  "source_urls": [
+    "https://pypi.org/project/base92/"
+  ],
+  "source_repository": "base92",
+  "author": "thenoviceoof",
+  "license": "MIT",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Executed on Hacklido 'Chat History': one user posted a plaintext flag prefix, another posted a Base92 token; decoding produced a coherent second half and concatenation matched the flag format. Live flag withheld.",
+    "evidence": "chat.txt lines containing 'Key Part 1' and 'Encrypted String'; Base92 decode round-tripped and produced readable ASCII. Values redacted.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-01T17:26:22.077521+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Executed on Hacklido 'Chat History': one user posted a plaintext flag prefix, another posted a Base92 token; decoding produced a coherent second half and concatenation matched the flag format. Live flag withheld. chat.txt lines containing 'Key Part 1' and 'Encrypted String'; Base92 decode round-tripped and produced readable ASCII. Values redacted.",
+  "when": {
+    "signals": [
+      "Base92",
+      "Base92 format",
+      "92-character alphabet",
+      "punctuation-heavy token",
+      "split flag halves",
+      "chat/log export"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "extract-token",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract the Base92 token and its context",
+      "action": "Locate the string labelled as Base92/encrypted and capture it verbatim, including punctuation. Search the whole export because the flag may be split across users or messages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import re\ntext = open('chat.txt', 'r', errors='replace').read()\nm = re.search(r'Encrypted String:\\s*(\\S+)', text)\nassert m, 'no encrypted string found'\ntoken = m.group(1)\nprint(repr(token), len(token))",
+      "language": "python",
+      "tool": "",
+      "expected": "A punctuation-rich token such as a Base92 string, with no '=' padding.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for hints containing 'Base92', 'base 92', or strings made only of printable ASCII excluding the double quote.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-base92",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Decode with the Base92 alphabet and validate round-trip",
+      "action": "Use the base92 package (bytes input) or an equivalent Base92 implementation. Validate by re-encoding the decoded bytes; the token should round-trip.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base92\ntoken = b\"<BASE92_TOKEN>\"\nplain = base92.decode(token)\nassert base92.encode(plain).rstrip(b'=') == token.rstrip(b'=')\nprint(plain)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable ASCII plaintext, often a flag half or a second-stage encoding.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Install the decoder in an isolated venv: python3 -m venv v && v/bin/pip install base92 && v/bin/python decode.py. If no package is available, implement the standard Base92 bitstream using the alphabet from '!' to '}' excluding the double quote.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "combine-and-validate",
+      "order": 3,
+      "phase": "verification",
+      "title": "Combine split parts and validate the flag",
+      "action": "Join the plaintext prefix/half with the Base92-decoded second half, then check the challenge flag format and record the exact source lines/offsets.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "part1 = 'PREFIX{first_half_'\npart2 = plain.decode()\ncandidate = part1 + part2\nprint(candidate)\nassert candidate.startswith('PREFIX{') and candidate.endswith('}')",
+      "language": "python",
+      "tool": "",
+      "expected": "A single well-formed flag with a coherent body.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the concatenation is malformed, recheck ordering, trim whitespace/newlines, and try the other part as the prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "extract-token",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract the Base92 token and its context",
+      "action": "Locate the string labelled as Base92/encrypted and capture it verbatim, including punctuation. Search the whole export because the flag may be split across users or messages.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import re\ntext = open('chat.txt', 'r', errors='replace').read()\nm = re.search(r'Encrypted String:\\s*(\\S+)', text)\nassert m, 'no encrypted string found'\ntoken = m.group(1)\nprint(repr(token), len(token))",
+      "language": "python",
+      "tool": "",
+      "expected": "A punctuation-rich token such as a Base92 string, with no '=' padding.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for hints containing 'Base92', 'base 92', or strings made only of printable ASCII excluding the double quote.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-base92",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Decode with the Base92 alphabet and validate round-trip",
+      "action": "Use the base92 package (bytes input) or an equivalent Base92 implementation. Validate by re-encoding the decoded bytes; the token should round-trip.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import base92\ntoken = b\"<BASE92_TOKEN>\"\nplain = base92.decode(token)\nassert base92.encode(plain).rstrip(b'=') == token.rstrip(b'=')\nprint(plain)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable ASCII plaintext, often a flag half or a second-stage encoding.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Install the decoder in an isolated venv: python3 -m venv v && v/bin/pip install base92 && v/bin/python decode.py. If no package is available, implement the standard Base92 bitstream using the alphabet from '!' to '}' excluding the double quote.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "combine-and-validate",
+      "order": 3,
+      "phase": "verification",
+      "title": "Combine split parts and validate the flag",
+      "action": "Join the plaintext prefix/half with the Base92-decoded second half, then check the challenge flag format and record the exact source lines/offsets.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "part1 = 'PREFIX{first_half_'\npart2 = plain.decode()\ncandidate = part1 + part2\nprint(candidate)\nassert candidate.startswith('PREFIX{') and candidate.endswith('}')",
+      "language": "python",
+      "tool": "",
+      "expected": "A single well-formed flag with a coherent body.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the concatenation is malformed, recheck ordering, trim whitespace/newlines, and try the other part as the prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "base92 (PyPI)"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[1].code"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-01T17:26:22.078362+00:00"
+    }
+  ],
+  "created_at": "2026-12-01T17:26:22.078624+00:00",
+  "updated_at": "2026-12-01T17:26:22.121090+00:00"
+}

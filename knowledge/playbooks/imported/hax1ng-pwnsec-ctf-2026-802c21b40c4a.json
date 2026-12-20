@@ -1,0 +1,263 @@
+{
+  "id": "hax1ng-pwnsec-ctf-2026-802c21b40c4a",
+  "technique_id": "TECH-44FD2B71B8BDD06D",
+  "name": "The One Hit Wonder",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Pwnsec CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The challenge is an interactive service (chall.py) with a tiny menu: It generates a 1536-bit strong prime p and two secrets u, v, then lets you \"tap\" the function z(t) = v / (u + t) mod p at up to eight distinct inputs — but each tap only returns the top 890 bits of z. The check option asks you to hand back the exact u and v; a wrong guess just prints no. Get it right and it prints the flag.",
+  "concept": "Reproduce the documented solution for The One Hit Wonder and recover the flag.",
+  "objective": "Reproduce the documented solution for The One Hit Wonder and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "The Vulnerability / Core Concept",
+    "Exploitation",
+    "Exploitation (command 2)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "pwnsec{...}"
+  },
+  "lessons_learned": [
+    "The challenge isn't about guessing missing bits — it's about *choosing queries",
+    "Finite differences of v/(u+i) kill the numerator v and leave a single large",
+    "allow_partial_solutions=True matters: Cuso can return the bounded roots even",
+    "Dead ends worth remembering: treating products u·e_i as independent linear"
+  ],
+  "source": {
+    "repository": "hax1ng/pwnsec-ctf-2026",
+    "url": "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/the-one-hit-wonder/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/the-one-hit-wonder/README.md",
+    "commit": "e318d219c0b701ff6bdc9200d79ac90f264a12c7",
+    "retrieved_at": "2026-11-25T15:25:33.833491+00:00",
+    "content_sha256": "1be044bcb76e3b448246de462678f7ce08465098313a4e99ebf2cda2df181651",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "5c937ce24fc6da9a7a20f9702fb8da4c83c1c9544a8a7dccdc4fc3828c5eb6ee",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/the-one-hit-wonder/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/pwnsec-ctf-2026/blob/e318d219c0b701ff6bdc9200d79ac90f264a12c7/crypto/the-one-hit-wonder/README.md"
+  ],
+  "source_repository": "hax1ng/pwnsec-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:25:33.833572+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "The One Hit Wonder",
+      "rsa",
+      "Pwnsec CTF 2026"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The relevant part of chall.py: Sizes: 890 known bits out of 1536 sounds generous, but every sample hides a *different* 646-bit suffix, and check is one-shot — no brute force. The eight taps have to cooperate.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = int(getStrongPrime(1536))\nn = p.bit_length()          # 1536\nk = (58 * n) // 100         # 890 kept bits\nu = randbelow(p)\nv = randbelow(p - 1) + 1\n...\nz = (v * pow((t + u) % p, -1, p)) % p\nh = top(z, k, n)            # z >> (1536 - 890)  -> drops the low 646 bits",
+      "language": "python",
+      "tool": "",
+      "expected": "modulus      n = 1536 bits\nreturned     k =  890 bits  (per tap)\nhidden       646 bits  (per tap)\nsamples      8",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "Write each unknown value as z_i = h_i·B + r_i with B = 2^646 and 0 ≤ r_i < B. Centering the missing interval, set C_i = h_i·B + B/2 and e_i = z_i − C_i, so −B/2 ≤ e_i < B/2. The original relation becomes That is bilinear (it contains e_i·u), which ordinary hidden-number-problem lattices can't attack directly. The key move is to choose consecutive taps t_i = i for i = 0..7 and take repeated finite differences. Because z_i = v/(u+i), the reciprocal finite-difference identity makes the transformed",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "(C_i + e_i)(u + t_i) = v  mod p.\n...\n(7 − j)·S_{j+1} = (x − j)·S_j   mod p,    j = 0..6.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Collect eight consecutive taps. solve_remote.py connects to the live service (host redacted to CHALLENGE_HOST), pulls p, n, k, and taps t = 0,1,...,7. Crucially it keeps the TLS session open the whole time — the prime and secrets are fresh per connection, so the check has to happen on the same socket. While the heavy lattice work runs, it keeps the session alive with the harmless log command. Solve the bounded errors with Cuso (solve_difference.py). This is the core solver. It rebuilds the finit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "rels = [(7-i)*s[i+1] - (x-i)*s[i] == 0 for i in range(7)]\nroots = cuso.find_small_roots(\n    rels, bounds, modulus=p,\n    use_graph_optimization=False,   # unhelpful for this sparse chain\n    allow_partial_solutions=True,   # d_j recovered even if x isn't in the dict\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one partial root with every d_j.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Collect eight consecutive taps. solve_remote.py connects to the live service (host redacted to CHALLENGE_HOST), pulls p, n, k, and taps t = 0,1,...,7. Crucially it keeps the TLS session open the whole time — the prime and secrets are fresh per connection, so the check has to happen on the same socket. While the heavy lattice work runs, it keeps the session alive with the harmless log command. Solve the bounded errors with Cuso (solve_difference.py). This is the core solver. It rebuilds the finit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for t in range(8):\n    z = v * pow((u+t) % p, -1, p) % p\n    assert (z >> 646) == highs[t]",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one partial root with every d_j.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "The relevant part of chall.py: Sizes: 890 known bits out of 1536 sounds generous, but every sample hides a *different* 646-bit suffix, and check is one-shot — no brute force. The eight taps have to cooperate.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "p = int(getStrongPrime(1536))\nn = p.bit_length()          # 1536\nk = (58 * n) // 100         # 890 kept bits\nu = randbelow(p)\nv = randbelow(p - 1) + 1\n...\nz = (v * pow((t + u) % p, -1, p)) % p\nh = top(z, k, n)            # z >> (1536 - 890)  -> drops the low 646 bits",
+      "language": "python",
+      "tool": "",
+      "expected": "modulus      n = 1536 bits\nreturned     k =  890 bits  (per tap)\nhidden       646 bits  (per tap)\nsamples      8",
+      "next_step": "The Vulnerability / Core Concept",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "Write each unknown value as z_i = h_i·B + r_i with B = 2^646 and 0 ≤ r_i < B. Centering the missing interval, set C_i = h_i·B + B/2 and e_i = z_i − C_i, so −B/2 ≤ e_i < B/2. The original relation becomes That is bilinear (it contains e_i·u), which ordinary hidden-number-problem lattices can't attack directly. The key move is to choose consecutive taps t_i = i for i = 0..7 and take repeated finite differences. Because z_i = v/(u+i), the reciprocal finite-difference identity makes the transformed",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "(C_i + e_i)(u + t_i) = v  mod p.\n...\n(7 − j)·S_{j+1} = (x − j)·S_j   mod p,    j = 0..6.",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Collect eight consecutive taps. solve_remote.py connects to the live service (host redacted to CHALLENGE_HOST), pulls p, n, k, and taps t = 0,1,...,7. Crucially it keeps the TLS session open the whole time — the prime and secrets are fresh per connection, so the check has to happen on the same socket. While the heavy lattice work runs, it keeps the session alive with the harmless log command. Solve the bounded errors with Cuso (solve_difference.py). This is the core solver. It rebuilds the finit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "rels = [(7-i)*s[i+1] - (x-i)*s[i] == 0 for i in range(7)]\nroots = cuso.find_small_roots(\n    rels, bounds, modulus=p,\n    use_graph_optimization=False,   # unhelpful for this sparse chain\n    allow_partial_solutions=True,   # d_j recovered even if x isn't in the dict\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one partial root with every d_j.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation-command-2",
+      "phase": "exploitation",
+      "title": "Exploitation (command 2)",
+      "action": "Collect eight consecutive taps. solve_remote.py connects to the live service (host redacted to CHALLENGE_HOST), pulls p, n, k, and taps t = 0,1,...,7. Crucially it keeps the TLS session open the whole time — the prime and secrets are fresh per connection, so the check has to happen on the same socket. While the heavy lattice work runs, it keeps the session alive with the harmless log command. Solve the bounded errors with Cuso (solve_difference.py). This is the core solver. It rebuilds the finit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "for t in range(8):\n    z = v * pow((u+t) % p, -1, p) % p\n    assert (z >> 646) == highs[t]",
+      "language": "python",
+      "tool": "",
+      "expected": "returns one partial root with every d_j.",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Perform the documented Flag step.\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:25:33.892143+00:00",
+  "updated_at": "2026-11-25T16:19:43.637534+00:00"
+}

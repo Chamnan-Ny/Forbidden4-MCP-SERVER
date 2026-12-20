@@ -1,0 +1,191 @@
+{
+  "id": "balsn-ctf-writeup-e83e60c71786",
+  "technique_id": "TECH-6B3247985EF154DD",
+  "name": "ALLES! CTF 2021",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "padding_oracle",
+  "platform": "20210904 Allesctf",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Rust"
+  ],
+  "description": "Jonah1005 (@jonah1005w) This challenge is solved after the CTF ends. Legit Bank seems to be a simple defi system with five entrypoints. Users can deposit into the bank and receive the interest. Since there's no on-chain borrowing in the bank, it seems to be some undercollaterized defi protocol like maple finance, TrueFi, etc.",
+  "concept": "Jonah1005 (@jonah1005w) This challenge is solved after the CTF ends. Legit Bank seems to be a simple defi system with five entrypoints. Users can deposit into the bank and receive the interest. Since there's no on-chain borrowing in the bank, it seems to be some undercollaterized defi protocol like maple finance, TrueFi, etc.",
+  "objective": "Reproduce the documented solution for ALLES! CTF 2021 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Issue",
+    "Issue (command 2)",
+    "Issue (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "balsn/ctf_writeup",
+    "url": "https://github.com/balsn/ctf_writeup/blob/f9d99dc0f446376cb8a4882d09d80a37c8fa79cf/20210904-allesctf/README.md",
+    "author": "balsn",
+    "license": "not stated",
+    "path": "20210904-allesctf/README.md",
+    "commit": "f9d99dc0f446376cb8a4882d09d80a37c8fa79cf",
+    "retrieved_at": "2026-11-26T13:51:51.749271+00:00",
+    "content_sha256": "c8e4ffe11d259c6dc9ee7b60a5a3a0708349c0f30860a9179a3aa0e6b8b68c49",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "e3068c3991eeb4a49f92fc598f48d87ce0d8c5916c5ce6becb82b5666a0cae21",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/balsn/ctf_writeup/blob/f9d99dc0f446376cb8a4882d09d80a37c8fa79cf/20210904-allesctf/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/balsn/ctf_writeup/blob/f9d99dc0f446376cb8a4882d09d80a37c8fa79cf/20210904-allesctf/README.md"
+  ],
+  "source_repository": "balsn/ctf_writeup",
+  "author": "balsn",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:51:51.749303+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "ALLES! CTF 2021",
+      "padding_oracle",
+      "20210904 Allesctf"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "issue",
+      "phase": "analysis",
+      "title": "Issue",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/// See struct BankInstruction for docs\nfn invest(_program_id: &Pubkey, accounts: &[AccountInfo], amount: u64) -> ProgramResult {\n    let [bank_info, vault_info, vault_authority_info, dest_token_account_info, manager_info, _spl_token_program] =\n        array_ref![accounts, 0, 6];\n    // verify that manager has approved\n    if !manager_info.is_signer {\n        return Err(ProgramError::MissingRequiredSignature);\n    }\n\n    // verify that manager is correct\n    let bank: Bank = Bank::try_from_slice(&bank_info.data.borrow())?;\n    if bank.manager_key != manager_info.key.to_bytes() {\n        return Err(0xbeefbeef.into());\n    }\n\n    // verify that the vault is correct\n    if vault_info.key.as_ref() != &bank.vault_key {\n        return Err(ProgramError::InvalidArgument);\n    }\n\n    // verify that enough money is left in reserve\n    let vault = spl_token::state::Account::unpack(&vault_info.data.borrow())?;\n    if (vault.amount - amount) * 100 < bank.total_deposit * u64::from(bank.reserve_rate) {\n        return Err(0xfeedf00d.into());\n    }\n\n    // transfer tokens to manager\n    invoke_signed(\n        &spl_token::instruction::transfer(\n            &spl_token::ID,\n            &vault_info.key,\n            &dest_token_account_info.key,\n            &vault_authority_info.key,\n            &[],\n            amount,\n        )?,\n        &[\n            vault_info.clone(),\n            dest_token_account_info.clone(),\n            vault_authority_info.clone(),\n        ],\n        &[&[vault_info.key.as_ref(), &[bank.vault_authority_seed]]],\n    )?;\n\n    Ok(())\n}",
+      "language": "rust",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "issue-command-2",
+      "phase": "analysis",
+      "title": "Issue (command 2)",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst\n\nDocumented artifact:\n#### Exploit\n\n1. Create a data account and clone a fake bank\n2. Replace `manager_key` in the fake bank. Since the fake bank is created by the attacker, we can replace whatever field we want.\n3. Call `invest` with the fake_bank and invest to ourself.  Note: the rest of the parameters should be the same as the token belongs to the vault and authority.\n\n#### Mitigation\n\nSince Solana handles data differently from Ethereum, users would have to specify the data their using and provided info in the transactions. As this breaks dependency between transactions and boosts the network efficiency, developers from the Ethereum community may have some false assumptions of program's storage. [Solend's been hacked](https://twitter.com/solendprotocol/status/1428611597941891082) for the similar issue. [Report](https://docs.google.com/document/d/1-WoQwT1QrPEX-r4N-fDamRQ50LM8DsdsOyq1iTabS3Q/edit) \n\nThe legit bank checks the correctness of bank address in `deposit` and `withdraw`, ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "issue-command-3",
+      "phase": "analysis",
+      "title": "Issue (command 3)",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst\n\nDocumented artifact:\nOr a more simple way is to check whether the `bank.owner == program_id` as only account's owner can modify its data. \n\nThe flag is:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "issue",
+      "phase": "analysis",
+      "title": "Issue",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/// See struct BankInstruction for docs\nfn invest(_program_id: &Pubkey, accounts: &[AccountInfo], amount: u64) -> ProgramResult {\n    let [bank_info, vault_info, vault_authority_info, dest_token_account_info, manager_info, _spl_token_program] =\n        array_ref![accounts, 0, 6];\n    // verify that manager has approved\n    if !manager_info.is_signer {\n        return Err(ProgramError::MissingRequiredSignature);\n    }\n\n    // verify that manager is correct\n    let bank: Bank = Bank::try_from_slice(&bank_info.data.borrow())?;\n    if bank.manager_key != manager_info.key.to_bytes() {\n        return Err(0xbeefbeef.into());\n    }\n\n    // verify that the vault is correct\n    if vault_info.key.as_ref() != &bank.vault_key {\n        return Err(ProgramError::InvalidArgument);\n    }\n\n    // verify that enough money is left in reserve\n    let vault = spl_token::state::Account::unpack(&vault_info.data.borrow())?;\n    if (vault.amount - amount) * 100 < bank.total_deposit * u64::from(bank.reserve_rate) {\n        return Err(0xfeedf00d.into());\n    }\n\n    // transfer tokens to manager\n    invoke_signed(\n        &spl_token::instruction::transfer(\n            &spl_token::ID,\n            &vault_info.key,\n            &dest_token_account_info.key,\n            &vault_authority_info.key,\n            &[],\n            amount,\n        )?,\n        &[\n            vault_info.clone(),\n            dest_token_account_info.clone(),\n            vault_authority_info.clone(),\n        ],\n        &[&[vault_info.key.as_ref(), &[bank.vault_authority_seed]]],\n    )?;\n\n    Ok(())\n}",
+      "language": "rust",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "issue-command-2",
+      "phase": "analysis",
+      "title": "Issue (command 2)",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst\n\nDocumented artifact:\n#### Exploit\n\n1. Create a data account and clone a fake bank\n2. Replace `manager_key` in the fake bank. Since the fake bank is created by the attacker, we can replace whatever field we want.\n3. Call `invest` with the fake_bank and invest to ourself.  Note: the rest of the parameters should be the same as the token belongs to the vault and authority.\n\n#### Mitigation\n\nSince Solana handles data differently from Ethereum, users would have to specify the data their using and provided info in the transactions. As this breaks dependency between transactions and boosts the network efficiency, developers from the Ethereum community may have some false assumptions of program's storage. [Solend's been hacked](https://twitter.com/solendprotocol/status/1428611597941891082) for the similar issue. [Report](https://docs.google.com/document/d/1-WoQwT1QrPEX-r4N-fDamRQ50LM8DsdsOyq1iTabS3Q/edit) \n\nThe legit bank checks the correctness of bank address in `deposit` and `withdraw`, ho",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "issue-command-3",
+      "phase": "analysis",
+      "title": "Issue (command 3)",
+      "action": "Bank manager would call invest to send the funds to a receiver. The vulnerability lies in the function invest The program would check whether the bank_manager is signed. Here's how the problem is. The program reads the address of bank_manager from the bank. Since the bank is provieded by the user, an attacker can provide a fake bank and replace the bank_manger with his own address. I simply create a new function in the program to clone a bank and replace the bank_manager. /// See struct BankInst\n\nDocumented artifact:\nOr a more simple way is to check whether the `bank.owner == program_id` as only account's owner can modify its data. \n\nThe flag is:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:51:52.154183+00:00",
+  "updated_at": "2026-11-26T13:51:52.154198+00:00"
+}

@@ -1,0 +1,161 @@
+{
+  "id": "secopssite-bhmea26-cfe1f5335f13",
+  "technique_id": "TECH-040FFE0AAD38EB54",
+  "name": "Bug Where -- BlackHat MEA 2026",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "heap_exploitation",
+  "platform": "Unknown",
+  "difficulty": "insane",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [],
+  "description": "A Linux kernel challenge in the io_uring subsystem. \"Use whatever you own\" = you keep referencing a provided-buffer bundle after it's released → a dangling iovec → double-free. Reclaim the freed object as a pipe_buffer, replace its operations table, and reach the privilege-escalation path. KASLR is beaten with a QEMU prefetch side channel. Correction vs. our original live analysis: this is io_uring, not SCTP. Our in-event work pursued an SCTP-UAF hypothesis; the official/intended bug is the io_uring provided-buffer double-free below.",
+  "concept": "A stale iovec reference after a provided-buffer bundle is freed creates the double-free. Reclaiming that slot as a pipe_buffer and swapping its ops pointer gives control of a kernel function pointer invoked on pipe operations → run the escalation path.",
+  "objective": "Reproduce the documented solution for Bug Where -- BlackHat MEA 2026 and recover the flag.",
+  "prerequisites": [
+    "Install: sudo apt install -y qemu-system-x86 build-essential gcc gdb"
+  ],
+  "indicators": [
+    "Analysis",
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Per-instance. Example from a solved run: <REDACTED_FLAG>. (The md5-style suffix is generated per instance — re-solve for your own instance's value.)",
+    "location": "Flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "secopssite/BHMEA26",
+    "url": "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/pwn/bug-where.md",
+    "author": "secopssite",
+    "license": "not stated",
+    "path": "pwn/bug-where.md",
+    "commit": "7e278d8e33cd04d0400bafc796f344bdaf561650",
+    "retrieved_at": "2026-11-26T18:00:16.392773+00:00",
+    "content_sha256": "d650dc0e7a03ba4e73effe7fb424d55bd925f8086e0382e2847612d379d37c21",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b85b8f77e82e6ab2ec44faf2926aabd9ab09ccb0b1c038110dbb2b780a23140a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/pwn/bug-where.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/pwn/bug-where.md"
+  ],
+  "source_repository": "secopssite/BHMEA26",
+  "author": "secopssite",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:16.392797+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Bug Where -- BlackHat MEA 2026",
+      "heap_exploitation",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "A stale iovec reference after a provided-buffer bundle is freed creates the double-free. Reclaiming that slot as a pipe_buffer and swapping its ops pointer gives control of a kernel function pointer invoked on pipe operations → run the escalation path.",
+      "purpose": "",
+      "precondition": "Install: sudo apt install -y qemu-system-x86 build-essential gcc gdb",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Subsystem   : io_uring provided-buffer bundles\nFault       : dangling iovec after releasing a provided-buffer bundle -> double free\nReclaim     : pipe_buffer  (replace its pipe_buf_operations table)\nHardening   : CONFIG_KMALLOC_PARTITION_RANDOM (randomized kmalloc partitions)\nKASLR leak  : QEMU PREFETCH side channel",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "1. Set up io_uring with a provided-buffer bundle; release it but keep the dangling iovec reference → trigger the double free. 2. Spray pipe_buffer objects to reclaim the freed slot; overwrite the pipe_buf_operations table pointer with a controlled one. 3. Defeat KASLR via the QEMU PREFETCH timing side channel to locate kernel symbols despite CONFIG_KMALLOC_PARTITION_RANDOM. 4. On a pipe operation, the hijacked ops pointer runs the escalation path (commit_creds(prepare_kernel_cred(0))) → root → r",
+      "purpose": "",
+      "precondition": "",
+      "command": "gcc -static -o exploit exploit.c    # into the initramfs, then in the VM:\n./exploit && cat /flag*",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "A stale iovec reference after a provided-buffer bundle is freed creates the double-free. Reclaiming that slot as a pipe_buffer and swapping its ops pointer gives control of a kernel function pointer invoked on pipe operations → run the escalation path.",
+      "purpose": "",
+      "precondition": "Install: sudo apt install -y qemu-system-x86 build-essential gcc gdb",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "Subsystem   : io_uring provided-buffer bundles\nFault       : dangling iovec after releasing a provided-buffer bundle -> double free\nReclaim     : pipe_buffer  (replace its pipe_buf_operations table)\nHardening   : CONFIG_KMALLOC_PARTITION_RANDOM (randomized kmalloc partitions)\nKASLR leak  : QEMU PREFETCH side channel",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "1. Set up io_uring with a provided-buffer bundle; release it but keep the dangling iovec reference → trigger the double free. 2. Spray pipe_buffer objects to reclaim the freed slot; overwrite the pipe_buf_operations table pointer with a controlled one. 3. Defeat KASLR via the QEMU PREFETCH timing side channel to locate kernel symbols despite CONFIG_KMALLOC_PARTITION_RANDOM. 4. On a pipe operation, the hijacked ops pointer runs the escalation path (commit_creds(prepare_kernel_cred(0))) → root → r",
+      "purpose": "",
+      "precondition": "",
+      "command": "gcc -static -o exploit exploit.c    # into the initramfs, then in the VM:\n./exploit && cat /flag*",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:17.116291+00:00",
+  "updated_at": "2026-11-26T18:00:17.116307+00:00"
+}

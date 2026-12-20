@@ -1,0 +1,151 @@
+{
+  "id": "wolvsec-wolvctf-2026-challenges-public-cb7278b51e0f",
+  "technique_id": "TECH-2D9914CF26CB5494",
+  "name": "no open door",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "rop",
+  "platform": "WolvCTF 2026 Challenges Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include  include  include  include  include  include  include",
+  "concept": "include  include  include  include  include  include  include",
+  "objective": "Use the documented no open door script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "no open door",
+    "binary_exploitation"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "WolvSec/WolvCTF-2026-Challenges-Public",
+    "url": "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/no-open-door/challenge/src/no-open-door.c",
+    "author": "WolvSec",
+    "license": "not stated",
+    "path": "Pwn/no-open-door/challenge/src/no-open-door.c",
+    "commit": "e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54",
+    "retrieved_at": "2026-11-27T06:48:44.916681+00:00",
+    "content_sha256": "fb9d0e5b195e5ae916b1b22d456a3c65998501a6ad74be9de8fb066c179be976",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "180729c37f97ab9f70c303b80b722d62f6718585897cce46855dbcd2b823bbf0",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/no-open-door/challenge/src/no-open-door.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/WolvSec/WolvCTF-2026-Challenges-Public/blob/e9527b7edfdb1bf93d1f9874d2d8a84be1b3de54/Pwn/no-open-door/challenge/src/no-open-door.c"
+  ],
+  "source_repository": "WolvSec/WolvCTF-2026-Challenges-Public",
+  "author": "WolvSec",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:48:44.916749+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "no open door",
+      "binary_exploitation"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "no-open-door",
+      "phase": "exploitation",
+      "title": "no open door",
+      "action": "Run the documented no open door script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// no-open-door — WolvCTF 2026 pwn (seccomp ORW)\n// \"sandbox rental unit\": open/openat/execve/execveat are KILLed by seccomp,\n// but openat2 (437) was left in the allowlist. Intended bypass:\n// ROP an openat2 + read + write chain to leak /flag.\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\nstatic ssize_t read_full(int fd, void *buf, size_t length) {\n    size_t total = 0;\n    while (total < length) {\n        ssize_t n = read(fd, (char *)buf + total, length - total);\n        if (n <= 0) return -1;\n        total += (size_t)n;\n    }\n    return (ssize_t)total;\n}\n\n// ponytail: plant `pop r10; ret` — the openat2 size arg needs r10, and a clean\n// pop r10 gadget is often absent from static glibc. Guarantees the intended path.\n__attribute__((used)) void g10(void) { asm volatile(\"pop %r10; ret\"); }\n\n// Preserve openat2's returned fd for the following read without assuming fd 3.\n__attribute__((used, naked)) void fd_to_rdi(void) { asm volatile(\"xchg %rax, %rdi; ret\"); }\n\n// ponytail: tiny allow/kill macro keeps the BPF array short.\n// if nr == (x): fall through to RET ALLOW; else skip it.\n#define ALLOW(x) \\\n    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (x), 0, 1), \\\n    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW)\n\nvoid install_filter(void) {\n    struct sock_filter filter[] = {\n        // validate arch (anti-x32 / anti-ABI-confusion), else kill.\n        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),\n        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0),\n        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),\n        // load syscall number.\n        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n        // ---- allowlist ----\n        ALLOW(0),    // read\n        ALLOW(1),    // write\n        ALLOW(437),  // openat2  <-- ponytail: intended bug, forgot to block it\n        ALLOW(9),    // mmap\n        ALLOW(231),  // exit_group\n        ALLOW(12),   // brk\n        ALLOW(15),   // rt_sigreturn\n        ALLOW(3),    // close\n        ALLOW(8),    // lseek\n        // everything else (open=2, openat=257, execve=59, execveat=322, ...) dies.\n        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),\n    };\n    struct sock_fprog prog = {\n        .len = (unsigned short)(sizeof(filter) / sizeof(filter[0])),\n        .filter = filter,\n    };\n    // drop the ability to gain privs, then lock in the filter.\n    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0 ||\n        prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog) < 0)\n        _exit(1);\n}\n\nint main(void) {\n    setvbuf(stdout, NULL, _IONBF, 0);\n    puts(\"sandbox rental unit. no exec, no open.\");\n    install_filter();\n    char buf[64];\n    if (read_full(0, buf, 0x200) != 0x200) return 1;  // ponytail: classic overflow, 0x200 into a 64-byte buf\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "no-open-door",
+      "phase": "exploitation",
+      "title": "no open door",
+      "action": "Run the documented no open door script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// no-open-door — WolvCTF 2026 pwn (seccomp ORW)\n// \"sandbox rental unit\": open/openat/execve/execveat are KILLed by seccomp,\n// but openat2 (437) was left in the allowlist. Intended bypass:\n// ROP an openat2 + read + write chain to leak /flag.\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\nstatic ssize_t read_full(int fd, void *buf, size_t length) {\n    size_t total = 0;\n    while (total < length) {\n        ssize_t n = read(fd, (char *)buf + total, length - total);\n        if (n <= 0) return -1;\n        total += (size_t)n;\n    }\n    return (ssize_t)total;\n}\n\n// ponytail: plant `pop r10; ret` — the openat2 size arg needs r10, and a clean\n// pop r10 gadget is often absent from static glibc. Guarantees the intended path.\n__attribute__((used)) void g10(void) { asm volatile(\"pop %r10; ret\"); }\n\n// Preserve openat2's returned fd for the following read without assuming fd 3.\n__attribute__((used, naked)) void fd_to_rdi(void) { asm volatile(\"xchg %rax, %rdi; ret\"); }\n\n// ponytail: tiny allow/kill macro keeps the BPF array short.\n// if nr == (x): fall through to RET ALLOW; else skip it.\n#define ALLOW(x) \\\n    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (x), 0, 1), \\\n    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW)\n\nvoid install_filter(void) {\n    struct sock_filter filter[] = {\n        // validate arch (anti-x32 / anti-ABI-confusion), else kill.\n        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),\n        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0),\n        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),\n        // load syscall number.\n        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n        // ---- allowlist ----\n        ALLOW(0),    // read\n        ALLOW(1),    // write\n        ALLOW(437),  // openat2  <-- ponytail: intended bug, forgot to block it\n        ALLOW(9),    // mmap\n        ALLOW(231),  // exit_group\n        ALLOW(12),   // brk\n        ALLOW(15),   // rt_sigreturn\n        ALLOW(3),    // close\n        ALLOW(8),    // lseek\n        // everything else (open=2, openat=257, execve=59, execveat=322, ...) dies.\n        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),\n    };\n    struct sock_fprog prog = {\n        .len = (unsigned short)(sizeof(filter) / sizeof(filter[0])),\n        .filter = filter,\n    };\n    // drop the ability to gain privs, then lock in the filter.\n    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0 ||\n        prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog) < 0)\n        _exit(1);\n}\n\nint main(void) {\n    setvbuf(stdout, NULL, _IONBF, 0);\n    puts(\"sandbox rental unit. no exec, no open.\");\n    install_filter();\n    char buf[64];\n    if (read_full(0, buf, 0x200) != 0x200) return 1;  // ponytail: classic overflow, 0x200 into a 64-byte buf\n    return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:48:46.112690+00:00",
+  "updated_at": "2026-11-27T06:48:46.112708+00:00"
+}

@@ -1,0 +1,186 @@
+{
+  "id": "google-google-ctf-9b240ae07dea",
+  "technique_id": "TECH-E179FAD98FC61D7E",
+  "name": "How Context Switching Works",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "2020",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "The information about a userland thread's state is stored in a POSIX structure called a ucontext_t. The contents of this structure are implementation-defined, but it stores all the information needed to descibe a thread, including its registers, program counter, and pointer to its stack.",
+  "concept": "The information about a userland thread's state is stored in a POSIX structure called a ucontext_t. The contents of this structure are implementation-defined, but it stores all the information needed to descibe a thread, including its registers, program counter, and pointer to its stack.",
+  "objective": "Reproduce the documented solution for How Context Switching Works and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Switching Contexts",
+    "Suspension",
+    "Incompatibility with pthread locking mechanisms"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "google/google-ctf",
+    "url": "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2020/quals/sandbox-threading/attachments/threading/how_context_switching_works.md",
+    "author": "google",
+    "license": "Apache-2.0",
+    "path": "2020/quals/sandbox-threading/attachments/threading/how_context_switching_works.md",
+    "commit": "3aae686bc6fc976304c7d50b9c3b6b6ada3613a7",
+    "retrieved_at": "2026-11-26T11:38:57.976658+00:00",
+    "content_sha256": "867c52e2d7a3603194022967d38a96a4f8d055cf787ef82e9ca06577e885e75d",
+    "usage_note": "Derived methodology; source repository license: Apache-2.0.",
+    "playbook_sha256": "d1165c6256b69c537641686b5e5aeb45eb571bbca049db5ca1cd4d1622c01fd8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2020/quals/sandbox-threading/attachments/threading/how_context_switching_works.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/google/google-ctf/blob/3aae686bc6fc976304c7d50b9c3b6b6ada3613a7/2020/quals/sandbox-threading/attachments/threading/how_context_switching_works.md"
+  ],
+  "source_repository": "google/google-ctf",
+  "author": "google",
+  "license": "Apache-2.0",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:38:57.976696+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "How Context Switching Works",
+      "general",
+      "2020"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "switching-contexts",
+      "phase": "analysis",
+      "title": "Switching Contexts",
+      "action": "POSIX provides a few functions for working with contexts. Notable functions include: getcontext: Save a snapshot of the current thread's registers, program counter, etc. into the specified context. If this context is loaded via setcontext, execution will pick up immediately after the getcontext call. setcontext: Load the specified context, and start executing it. This means the current native thread will no longer be doing whatever it was doing before; this function does not return. Instead, the\n\nDocumented artifact:\nvoid swapcontext(ucontext_t* out, ucontext_t* in) {\n    volatile bool first_pass_done = false;\n    getcontext(out);\n    if (!first_pass_done) {\n        first_pass_done = true;\n        setcontext(in);\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return.",
+      "next_step": "Suspension",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "suspension",
+      "phase": "analysis",
+      "title": "Suspension",
+      "action": "Sometimes, the threading library has the opposite problem: it has too many pthreads and not enough userland threads to use them. When this occurs, the threading library needs to put that pthread to sleep. It does this with sigsuspend. The thread will stay suspended until the number of ready threads increases in the future (this can happen either because a new thread is created, or an existing thread is unblocked). When this occurs, one sleeping pthread will be awoken with a signal, and will swit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "handle SIGUSR1 nostop noprint\nhandle SIGUSR2 nostop noprint",
+      "next_step": "Incompatibility with pthread locking mechanisms",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "incompatibility-with-pthread-locking-mechanisms",
+      "phase": "analysis",
+      "title": "Incompatibility with pthread locking mechanisms",
+      "action": "This scheme is (somewhat) incompatible with other locking mechanisms. In particular, no other locking mechanism may be used both inside and outside of the threading library. Note that cout and cerr use locks. This means that if you add debugging prints inside the threading library, but also have prints outside the threading library, you might deadlock. Why? Well, consider the following ordering: You now have a deadlock between the guard and the stdout lock. Printing just outside the threading li\n\nDocumented artifact:\nthread 1 calls cout << \"foo\" outside the library\nthread 1 grabs the stdout lock\nthread 2 calls sem.up();\nthread 2 grabs the guard\nthread 2 calls cout << \"bar\" inside the library\nthread 2 waits on the stdout lock\nthread 1 gets preempted\nthread 1 waits on the guard",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "switching-contexts",
+      "phase": "analysis",
+      "title": "Switching Contexts",
+      "action": "POSIX provides a few functions for working with contexts. Notable functions include: getcontext: Save a snapshot of the current thread's registers, program counter, etc. into the specified context. If this context is loaded via setcontext, execution will pick up immediately after the getcontext call. setcontext: Load the specified context, and start executing it. This means the current native thread will no longer be doing whatever it was doing before; this function does not return. Instead, the\n\nDocumented artifact:\nvoid swapcontext(ucontext_t* out, ucontext_t* in) {\n    volatile bool first_pass_done = false;\n    getcontext(out);\n    if (!first_pass_done) {\n        first_pass_done = true;\n        setcontext(in);\n    }\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return.",
+      "next_step": "Suspension",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "suspension",
+      "phase": "analysis",
+      "title": "Suspension",
+      "action": "Sometimes, the threading library has the opposite problem: it has too many pthreads and not enough userland threads to use them. When this occurs, the threading library needs to put that pthread to sleep. It does this with sigsuspend. The thread will stay suspended until the number of ready threads increases in the future (this can happen either because a new thread is created, or an existing thread is unblocked). When this occurs, one sleeping pthread will be awoken with a signal, and will swit",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "handle SIGUSR1 nostop noprint\nhandle SIGUSR2 nostop noprint",
+      "next_step": "Incompatibility with pthread locking mechanisms",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "incompatibility-with-pthread-locking-mechanisms",
+      "phase": "analysis",
+      "title": "Incompatibility with pthread locking mechanisms",
+      "action": "This scheme is (somewhat) incompatible with other locking mechanisms. In particular, no other locking mechanism may be used both inside and outside of the threading library. Note that cout and cerr use locks. This means that if you add debugging prints inside the threading library, but also have prints outside the threading library, you might deadlock. Why? Well, consider the following ordering: You now have a deadlock between the guard and the stdout lock. Printing just outside the threading li\n\nDocumented artifact:\nthread 1 calls cout << \"foo\" outside the library\nthread 1 grabs the stdout lock\nthread 2 calls sem.up();\nthread 2 grabs the guard\nthread 2 calls cout << \"bar\" inside the library\nthread 2 waits on the stdout lock\nthread 1 gets preempted\nthread 1 waits on the guard",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:38:58.248367+00:00",
+  "updated_at": "2026-11-26T11:38:58.248385+00:00"
+}

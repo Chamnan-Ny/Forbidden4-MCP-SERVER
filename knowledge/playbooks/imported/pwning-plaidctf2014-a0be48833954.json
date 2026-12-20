@@ -1,0 +1,151 @@
+{
+  "id": "pwning-plaidctf2014-a0be48833954",
+  "technique_id": "TECH-4126FDDFE40DD32C",
+  "name": "ezhp",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "PlaidCTF 2014",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "include  include  include  include  define THRESHOLD (sizeof(mm_header) * 4)",
+  "concept": "include  include  include  include  define THRESHOLD (sizeof(mm_header) * 4)",
+  "objective": "Use the documented ezhp script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "ezhp",
+    "miscellaneous"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/plaidctf2014",
+    "url": "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/pwnables/ezhp/ezhp.c",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "pwnables/ezhp/ezhp.c",
+    "commit": "1bf225f52a6501dac74044b176df39538de34c43",
+    "retrieved_at": "2026-11-26T15:11:50.928183+00:00",
+    "content_sha256": "0ab32ba1681251df668cd7c5bc55bbf5472e61c2b841aeef4740d4220f39c6da",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "33924b2ba2e8aba8dc99142749182bf525438861959079b51fba6a69181d520a",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/pwnables/ezhp/ezhp.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/plaidctf2014/blob/1bf225f52a6501dac74044b176df39538de34c43/pwnables/ezhp/ezhp.c"
+  ],
+  "source_repository": "pwning/plaidctf2014",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:11:50.928232+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "ezhp",
+      "miscellaneous"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  define THRESHOLD (sizeof(mm_header) * 4)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ezhp",
+      "phase": "exploitation",
+      "title": "ezhp",
+      "action": "Run the documented ezhp script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n\n// yay for a hilariously bad memory allocator..\nstruct mm_header {\n  size_t sz;\n  struct mm_header *next;\n  struct mm_header *prev;\n  char buf[0];\n};\n\ntypedef struct mm_header mm_header;\n\nmm_header *base;\n\nvoid __attribute__((constructor)) init_heap(void) {\n  size_t base_amount = 2*sizeof(mm_header) + (1 next = base->prev = NULL;\n  base->sz = sizeof(mm_header);\n  mm_header *n = base + 1;\n  base->next = n;\n  n->prev = base;\n  n->next = NULL;\n  n->sz = (1 sz sz & 1))) {\n    curr = curr->next;\n  }\n  if (!curr) {\n    size_t base_amount = sizeof(mm_header) + (1 next = NULL;\n    curr->sz = sz;\n    mm_header *last = base;\n    while (last->next) { last = last->next; }\n    last->next = curr;\n    curr->prev = last;\n    curr->sz |= 1;\n    return &curr->buf;\n  }\n  if (curr->sz - sz > THRESHOLD) {\n    // split the block.\n    mm_header *prev = curr->prev;\n    mm_header *next = curr->next;\n    mm_header *new_block = (mm_header *)((char *)curr + sz);\n    new_block->prev = curr;\n    new_block->next = next;\n    new_block->sz = curr->sz - sz;\n    if (next) next->prev = new_block;\n    curr->next = new_block;\n    curr->sz = sz;\n    curr->sz |= 1;\n    return &curr->buf;\n  }\n  curr->sz |= 1;\n  return &curr->buf;\n}\n\nvoid deallocate(void *v) {\n  if (!v) return;\n  mm_header *curr = (mm_header *)((char *)v - sizeof(mm_header));\n  mm_header *prev = curr->prev;\n  mm_header *next = curr->next;\n  // we don't bother coalescing.\n  if (prev) prev->next = next;\n  if (next) next->prev = prev;\n  curr->next = base->next;\n  if (base->next) base->next->prev = curr;\n  base->next = curr;\n  curr->sz &= ~1;\n}\n\n#define MAX_NOTES 1024\n\nchar *notes[MAX_NOTES];\nint note_count = 0;\n\nvoid add_note() {\n  if (MAX_NOTES-1  note_count || id  note_count || id  note_count || id < 0) { return; }\n  puts(notes[id]);\n}\n\nint read_menu_option() {\n  int res;\n  puts(\"Please choose an option.\");\n  fflush(stdout);\n  scanf(\"%d%*c\", &res);\n  return res;\n}\n\nvoid print_menu() {\n  puts(\"Please enter one of the following:\");\n  puts(\"1 to add a note.\");\n  puts(\"2 to remove a note.\");\n  puts(\"3 to change a note.\");\n  puts(\"4 to print a note.\");\n  puts(\"5 to quit.\");\n  fflush(stdout);\n}\n\nint main() {\n  int opt = 0;\n  while (opt != 5) {\n    print_menu();\n    opt = read_menu_option();\n    switch (opt) {\n    case 1:\n      add_note(); break;\n    case 2:\n      remove_note(); break;\n    case 3:\n      read_into_note(); break;\n    case 4:\n      print_note(); break;\n    case 5:\n      break;\n    default:\n      exit(0); break;\n    }\n  }\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "include  include  include  include  define THRESHOLD (sizeof(mm_header) * 4)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ezhp",
+      "phase": "exploitation",
+      "title": "ezhp",
+      "action": "Run the documented ezhp script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n\n// yay for a hilariously bad memory allocator..\nstruct mm_header {\n  size_t sz;\n  struct mm_header *next;\n  struct mm_header *prev;\n  char buf[0];\n};\n\ntypedef struct mm_header mm_header;\n\nmm_header *base;\n\nvoid __attribute__((constructor)) init_heap(void) {\n  size_t base_amount = 2*sizeof(mm_header) + (1 next = base->prev = NULL;\n  base->sz = sizeof(mm_header);\n  mm_header *n = base + 1;\n  base->next = n;\n  n->prev = base;\n  n->next = NULL;\n  n->sz = (1 sz sz & 1))) {\n    curr = curr->next;\n  }\n  if (!curr) {\n    size_t base_amount = sizeof(mm_header) + (1 next = NULL;\n    curr->sz = sz;\n    mm_header *last = base;\n    while (last->next) { last = last->next; }\n    last->next = curr;\n    curr->prev = last;\n    curr->sz |= 1;\n    return &curr->buf;\n  }\n  if (curr->sz - sz > THRESHOLD) {\n    // split the block.\n    mm_header *prev = curr->prev;\n    mm_header *next = curr->next;\n    mm_header *new_block = (mm_header *)((char *)curr + sz);\n    new_block->prev = curr;\n    new_block->next = next;\n    new_block->sz = curr->sz - sz;\n    if (next) next->prev = new_block;\n    curr->next = new_block;\n    curr->sz = sz;\n    curr->sz |= 1;\n    return &curr->buf;\n  }\n  curr->sz |= 1;\n  return &curr->buf;\n}\n\nvoid deallocate(void *v) {\n  if (!v) return;\n  mm_header *curr = (mm_header *)((char *)v - sizeof(mm_header));\n  mm_header *prev = curr->prev;\n  mm_header *next = curr->next;\n  // we don't bother coalescing.\n  if (prev) prev->next = next;\n  if (next) next->prev = prev;\n  curr->next = base->next;\n  if (base->next) base->next->prev = curr;\n  base->next = curr;\n  curr->sz &= ~1;\n}\n\n#define MAX_NOTES 1024\n\nchar *notes[MAX_NOTES];\nint note_count = 0;\n\nvoid add_note() {\n  if (MAX_NOTES-1  note_count || id  note_count || id  note_count || id < 0) { return; }\n  puts(notes[id]);\n}\n\nint read_menu_option() {\n  int res;\n  puts(\"Please choose an option.\");\n  fflush(stdout);\n  scanf(\"%d%*c\", &res);\n  return res;\n}\n\nvoid print_menu() {\n  puts(\"Please enter one of the following:\");\n  puts(\"1 to add a note.\");\n  puts(\"2 to remove a note.\");\n  puts(\"3 to change a note.\");\n  puts(\"4 to print a note.\");\n  puts(\"5 to quit.\");\n  fflush(stdout);\n}\n\nint main() {\n  int opt = 0;\n  while (opt != 5) {\n    print_menu();\n    opt = read_menu_option();\n    switch (opt) {\n    case 1:\n      add_note(); break;\n    case 2:\n      remove_note(); break;\n    case 3:\n      read_into_note(); break;\n    case 4:\n      print_note(); break;\n    case 5:\n      break;\n    default:\n      exit(0); break;\n    }\n  }\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:11:51.749652+00:00",
+  "updated_at": "2026-11-26T15:11:51.749672+00:00"
+}

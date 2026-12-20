@@ -1,0 +1,145 @@
+{
+  "id": "crypto-tech-2019-randomstudy-9138067d",
+  "technique_id": "TECH-9B2C6AD9267D679F",
+  "name": "强网杯 2019 线上赛 — randomstudy",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "prng",
+  "platform": "强网杯 2019 线上赛",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Hash functions",
+    "MAC"
+  ],
+  "description": "第一个随机数生成算法在时间同步的情况下，即可bypass。\n第二个随机数生成算法采用的是Java中的线性随机数生成算法，在已有两个数的情况下，即可计算出线性关系。稍微需要注意的是随机数生成后模了一个数，在计算线性关系时需先还原。\n第三个`random.getrandbits`在已知624个已生成的数字时就可以计算出内部状态。",
+  "concept": "第一个随机数生成算法在时间同步的情况下，即可bypass。\n第二个随机数生成算法采用的是Java中的线性随机数生成算法，在已有两个数的情况下，即可计算出线性关系。稍微需要注意的是随机数生成后模了一个数，在计算线性关系时需先还原。\n第三个`random.getrandbits`在已知624个已生成的数字时就可以计算出内部状态。",
+  "objective": "Apply the randomstudy technique from 强网杯 2019 线上赛.",
+  "prerequisites": [],
+  "indicators": [
+    "randomstudy",
+    "强网杯 2019 线上赛"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+    "author": "r3kapig",
+    "license": "see repository",
+    "path": "20190528-qwb/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "89e60e2ec9657a3a391137a48dfd77f84e9a790f3d792efa7a57a72802d0c84c",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+    "updated_at": "2026-11-28T01:55:05.093682+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+  "when": {
+    "signals": [
+      "randomstudy",
+      "强网杯 2019 线上赛"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "randomstudy-walkthrough-part-1",
+      "phase": "recon",
+      "title": "randomstudy: Walkthrough part 1",
+      "action": "第一个随机数生成算法在时间同步的情况下，即可bypass。\n第二个随机数生成算法采用的是Java中的线性随机数生成算法，在已有两个数的情况下，即可计算出线性关系。稍微需要注意的是随机数生成后模了一个数，在计算线性关系时需先还原。\n第三个`random.getrandbits`在已知624个已生成的数字时就可以计算出内部状态。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Confirm the documented intermediate result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "randomstudy-run-the-reference-solver",
+      "phase": "exploitation",
+      "title": "randomstudy: Run the reference solver",
+      "action": "Adapt the reference implementation to the local challenge parameters.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from __future__ import print_function\nfrom pwn import *\nimport hashlib\nimport struct\nimport time\nimport random\nimport subprocess\nfrom ctypes import c_int32\nfrom randcrack import RandCrack\n\n# context.log_level = 'debug'\n\nio = remote('119.3.245.36', 23456)\nio.recvline()\nsha_hash = io.recvline().split('=')[1].strip()\nprint('hash', repr(sha_hash))\n\nhead_str = io.recvline().split('=')[1].strip().decode('hex')\n\ndef pow():\n    for i in range(256):\n        print('i: {}/256'.format(i))\n        for j in range(256):\n            for k in range(256):\n                tail_str = struct.pack('ccc', chr(i), chr(j), chr(k))\n                full_str = head_str + tail_str\n                sha1 = hashlib.sha256()\n                sha1.update(full_str)\n                temp_hash = sha1.hexdigest()\n                if temp_hash == sha_hash:\n                    return full_str\npow_ans = pow()\nprint(pow_ans)\nio.sendlineafter(\"[-]skr.encode('hex')=\", pow_ans.encode('hex'))\nio.sendlineafter(\"[+]teamtoken:\", \"our_token_lol\")\n\nio.recvuntil('Generating challenge 1\\n')\n\nprint(\"Challenge 1\")\nrandom.seed(int(time.time()))\nrand_it = random.randint(0,2**64)\nio.sendlineafter('[-]', str(rand_it))\n\n\nprint(\"Challenge 2\")\nio.recvuntil('Generating challenge 2\\n')\nv1 = c_int32(int(io.recvline().split(']')[1])).value\nif v1 < 0:\n    v1 += 1\nv2 = c_int32(int(io.recvline().split(']')[1])).value\nif v2 < 0:\n    v2 += 1\n\no = subprocess.check_output('foresee java nextInt -o {} {} -c 1'.format(v1, v2).split())\nv3 = int(o.strip())\n\nprint('v=', v1, v2, v3)\nio.sendlineafter('[-]', str(v3))\n\nprint(\"Challenge 3\")\nio.recvuntil('Generating challenge 3\\n')\n\ndef read_randbits():\n    io.sendlineafter('[-]', '0')\n    return int(io.recvline().split(':')[1])\n\nrc = RandCrack()\nfor i in xrange(624):\n    t = read_randbits()\n    print(t)\n    rc.submit(t)\n\ntarget = rc.predict_getrandbits(32)\nio.sendlineafter('[-]', str(target))\n\n\nio.interactive()",
+      "language": "python",
+      "tool": "",
+      "expected": "Recover the plaintext/key or produce the required forgery.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "randomstudy-walkthrough-part-1",
+      "phase": "recon",
+      "title": "randomstudy: Walkthrough part 1",
+      "action": "第一个随机数生成算法在时间同步的情况下，即可bypass。\n第二个随机数生成算法采用的是Java中的线性随机数生成算法，在已有两个数的情况下，即可计算出线性关系。稍微需要注意的是随机数生成后模了一个数，在计算线性关系时需先还原。\n第三个`random.getrandbits`在已知624个已生成的数字时就可以计算出内部状态。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Confirm the documented intermediate result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "randomstudy-run-the-reference-solver",
+      "phase": "exploitation",
+      "title": "randomstudy: Run the reference solver",
+      "action": "Adapt the reference implementation to the local challenge parameters.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from __future__ import print_function\nfrom pwn import *\nimport hashlib\nimport struct\nimport time\nimport random\nimport subprocess\nfrom ctypes import c_int32\nfrom randcrack import RandCrack\n\n# context.log_level = 'debug'\n\nio = remote('119.3.245.36', 23456)\nio.recvline()\nsha_hash = io.recvline().split('=')[1].strip()\nprint('hash', repr(sha_hash))\n\nhead_str = io.recvline().split('=')[1].strip().decode('hex')\n\ndef pow():\n    for i in range(256):\n        print('i: {}/256'.format(i))\n        for j in range(256):\n            for k in range(256):\n                tail_str = struct.pack('ccc', chr(i), chr(j), chr(k))\n                full_str = head_str + tail_str\n                sha1 = hashlib.sha256()\n                sha1.update(full_str)\n                temp_hash = sha1.hexdigest()\n                if temp_hash == sha_hash:\n                    return full_str\npow_ans = pow()\nprint(pow_ans)\nio.sendlineafter(\"[-]skr.encode('hex')=\", pow_ans.encode('hex'))\nio.sendlineafter(\"[+]teamtoken:\", \"our_token_lol\")\n\nio.recvuntil('Generating challenge 1\\n')\n\nprint(\"Challenge 1\")\nrandom.seed(int(time.time()))\nrand_it = random.randint(0,2**64)\nio.sendlineafter('[-]', str(rand_it))\n\n\nprint(\"Challenge 2\")\nio.recvuntil('Generating challenge 2\\n')\nv1 = c_int32(int(io.recvline().split(']')[1])).value\nif v1 < 0:\n    v1 += 1\nv2 = c_int32(int(io.recvline().split(']')[1])).value\nif v2 < 0:\n    v2 += 1\n\no = subprocess.check_output('foresee java nextInt -o {} {} -c 1'.format(v1, v2).split())\nv3 = int(o.strip())\n\nprint('v=', v1, v2, v3)\nio.sendlineafter('[-]', str(v3))\n\nprint(\"Challenge 3\")\nio.recvuntil('Generating challenge 3\\n')\n\ndef read_randbits():\n    io.sendlineafter('[-]', '0')\n    return int(io.recvline().split(':')[1])\n\nrc = RandCrack()\nfor i in xrange(624):\n    t = read_randbits()\n    print(t)\n    rc.submit(t)\n\ntarget = rc.predict_getrandbits(32)\nio.sendlineafter('[-]', str(target))\n\n\nio.interactive()",
+      "language": "python",
+      "tool": "",
+      "expected": "Recover the plaintext/key or produce the required forgery.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "Python"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:55:05.093732+00:00",
+  "updated_at": "2026-11-28T01:56:27.599631+00:00"
+}

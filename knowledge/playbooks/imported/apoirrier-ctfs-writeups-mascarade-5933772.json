@@ -1,0 +1,123 @@
+{
+  "id": "apoirrier-ctfs-writeups-mascarade-5933772",
+  "technique_id": "TECH-68422F5771CC202B",
+  "name": "Mascarade",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "diffie_hellman",
+  "platform": "DGHack 2021",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Rust"
+  ],
+  "description": "This belongs more in the Dev category than the Crypto one in my opinion. We get the server-side implementation of a cryptographic protocol. The cryptographic protocol is as follows: the server (Bob) prints Hello Alice! and waits for the reply Hello Bob!; It generates an ephemeral key-pair (bob_secret, bob_public) and sends bob_public; It waits for a public key alice_public. Once it is received, it creates 3 Diffie-Hellman shared values shared_ephemeral_secret = DH(bob_secret, alice_public); shared_static_secret = DH(bob_static_secret, alice_static_public); shared_static_ephemeral_secret = DH(bob_static_secret, alice_public); where the static values are hardcoded. From those shared secrets, Bob creates a key using the Blake2 KDF then sends the flag encrypted using this key using ChaCha20Poly1305.",
+  "concept": "Reproduce the documented solution for Mascarade and recover the flag.",
+  "objective": "Reproduce the documented solution for Mascarade and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "DGHACK{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "apoirrier/CTFs-writeups",
+    "url": "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/Mascarade.md",
+    "author": "apoirrier",
+    "license": "not stated",
+    "path": "DGHack2021/Crypto/Mascarade.md",
+    "commit": "ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc",
+    "retrieved_at": "2026-11-23T21:43:55.997868+00:00",
+    "content_sha256": "645455f7a49c0f732e884ac8fdae81bdf76b5bd4e45b9adc44bb52e0e87e64a8",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "143d678cbd32fe9c044e47d36f0fd8a83204264e504bd6398f4967f732d4532d",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/Mascarade.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/apoirrier/CTFs-writeups/blob/ca4b7ee66fa70e0d950b4923dc32d0c40fba4adc/DGHack2021/Crypto/Mascarade.md"
+  ],
+  "source_repository": "apoirrier/CTFs-writeups",
+  "author": "apoirrier",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-23T21:43:55.997949+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed.",
+  "when": {
+    "signals": [
+      "Mascarade",
+      "diffie_hellman",
+      "DGHack 2021"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Client-side, we need to perform the exact same operations, but with a decryption at the end instead of an encryption. Also we compute DH keys with our known parts (meaning if Bob computes with Alice public and Bob private, we do it with Alice private and Bob public). The code is more or less copy-paste from the server, with a few changes. Flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "use blake2::{Blake2b, Digest};\nuse chacha20poly1305::aead::{Aead, NewAead};\nuse chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};\nuse rand_core::OsRng;\nuse x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};\n\nuse std::{fs, sync::Arc};\nuse tokio::net::TcpListener;\nuse tokio::net::TcpStream;\nuse tokio::{\n    io::{AsyncReadExt, AsyncWriteExt},\n    task,\n};\n\nuse std::{\n    error::Error,\n    sync::atomic::{AtomicUsize, Ordering},\n};\n\nuse std::str::from_utf8;\n\nconst HELLO_BOB: &str = \"Hello Bob!\\n\";\n\n#[tokio::main]\nasync fn main() -> Result> {\n    let bob_static_secret: StaticSecret = StaticSecret::from([\n        128, 0, 20, 121, 100, 3, 92, 119, 70, 203, 20, 8, 122, 109, 231, 12, 103, 203, 231, 222,\n        127, 221, 171, 139, 176, 8, 114, 52, 61, 98, 3, 64,\n    ]);\n    let alice_static_public: PublicKey = PublicKey::from([\n        20, 2, 29, 90, 241, 67, 52, 1, 217, 46, 238, 54, 248, 8, 227, 39, 81, 48, 215, 36, 220,\n        241, 207, 33, 186, 112, 32, 254, 188, 140, 12, 10,\n    ]);\n\n    let mut stream = TcpStream::connect(\"mascarade.chall.malicecyber.com:4999\").await?;\n\n    // HELLO ALICE\n    let buffer_size = 1024;\n    let mut buffer = vec![0; buffer_size];\n    stream.read(&mut buffer).await?;\n\n    // HELLO BOB\n    stream.write_all(&HELLO_BOB.as_bytes()).await?;\n\n    // BOB pubkey\n    let mut buffer = [0; 32]; // size of a public key\n    let _ = stream.read_exact(&mut buffer).await?;\n    let bob_public = PublicKey::from(buffer);\n\n    // Alice key generation\n    let (alice_secret, alice_public) = task::spawn_blocking(move || {\n        let alice_secret = EphemeralSecret::new(OsRng);\n        let alice_public = PublicKey::from(&alice_secret);\n        (alice_secret, alice_public)\n    })\n    .await?;\n\n    // Send Alice PUBKEY\n    stream.write_all(alice_public.as_bytes()).await?;\n\n    // Receive ciphertext\n    let buffer_size = 1024;\n    let mut buffer2 = vec![0; buffer_size];\n    let size_read = stream.read(&mut buffer2).await?;\n    let ctxt = &buffer2[..size_read];\n\n    let shared_ephemeral_secret = alice_secret.diffie_hellman(&bob_public);\n    let shared_static_secret = bob_static_secret.diffie_hellman(&alice_static_public);\n    let shared_static_ephemeral_secret = bob_static_secret.diffie_hellman(&alice_public);\n\n    // derive the key\n    let shared_secret = Blake2b::new()\n        .chain(shared_ephemeral_secret.as_bytes())\n        .chain(shared_static_secret.as_bytes())\n        .chain(shared_static_ephemeral_secret.as_bytes())\n        .finalize();\n\n    // construct the cipher and encrypt\n    let cipher = ChaCha20Poly1305::new(Key::from_slice(&shared_secret[..32]));\n    let nonce = Nonce::from_slice(&[0u8; 12]); // we only use one nonce, so pick something simple\n\n    let pt = cipher\n        .decrypt(nonce, ctxt)\n        .expect(\"decryption failure!\"); // NOTE: handle this error to avoid panics!\n\n    println!(\"{:?}\", std::str::from_utf8(&pt));\n\n    Ok(())\n}",
+      "language": "rust",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Client-side, we need to perform the exact same operations, but with a decryption at the end instead of an encryption. Also we compute DH keys with our known parts (meaning if Bob computes with Alice public and Bob private, we do it with Alice private and Bob public). The code is more or less copy-paste from the server, with a few changes. Flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "use blake2::{Blake2b, Digest};\nuse chacha20poly1305::aead::{Aead, NewAead};\nuse chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};\nuse rand_core::OsRng;\nuse x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};\n\nuse std::{fs, sync::Arc};\nuse tokio::net::TcpListener;\nuse tokio::net::TcpStream;\nuse tokio::{\n    io::{AsyncReadExt, AsyncWriteExt},\n    task,\n};\n\nuse std::{\n    error::Error,\n    sync::atomic::{AtomicUsize, Ordering},\n};\n\nuse std::str::from_utf8;\n\nconst HELLO_BOB: &str = \"Hello Bob!\\n\";\n\n#[tokio::main]\nasync fn main() -> Result> {\n    let bob_static_secret: StaticSecret = StaticSecret::from([\n        128, 0, 20, 121, 100, 3, 92, 119, 70, 203, 20, 8, 122, 109, 231, 12, 103, 203, 231, 222,\n        127, 221, 171, 139, 176, 8, 114, 52, 61, 98, 3, 64,\n    ]);\n    let alice_static_public: PublicKey = PublicKey::from([\n        20, 2, 29, 90, 241, 67, 52, 1, 217, 46, 238, 54, 248, 8, 227, 39, 81, 48, 215, 36, 220,\n        241, 207, 33, 186, 112, 32, 254, 188, 140, 12, 10,\n    ]);\n\n    let mut stream = TcpStream::connect(\"mascarade.chall.malicecyber.com:4999\").await?;\n\n    // HELLO ALICE\n    let buffer_size = 1024;\n    let mut buffer = vec![0; buffer_size];\n    stream.read(&mut buffer).await?;\n\n    // HELLO BOB\n    stream.write_all(&HELLO_BOB.as_bytes()).await?;\n\n    // BOB pubkey\n    let mut buffer = [0; 32]; // size of a public key\n    let _ = stream.read_exact(&mut buffer).await?;\n    let bob_public = PublicKey::from(buffer);\n\n    // Alice key generation\n    let (alice_secret, alice_public) = task::spawn_blocking(move || {\n        let alice_secret = EphemeralSecret::new(OsRng);\n        let alice_public = PublicKey::from(&alice_secret);\n        (alice_secret, alice_public)\n    })\n    .await?;\n\n    // Send Alice PUBKEY\n    stream.write_all(alice_public.as_bytes()).await?;\n\n    // Receive ciphertext\n    let buffer_size = 1024;\n    let mut buffer2 = vec![0; buffer_size];\n    let size_read = stream.read(&mut buffer2).await?;\n    let ctxt = &buffer2[..size_read];\n\n    let shared_ephemeral_secret = alice_secret.diffie_hellman(&bob_public);\n    let shared_static_secret = bob_static_secret.diffie_hellman(&alice_static_public);\n    let shared_static_ephemeral_secret = bob_static_secret.diffie_hellman(&alice_public);\n\n    // derive the key\n    let shared_secret = Blake2b::new()\n        .chain(shared_ephemeral_secret.as_bytes())\n        .chain(shared_static_secret.as_bytes())\n        .chain(shared_static_ephemeral_secret.as_bytes())\n        .finalize();\n\n    // construct the cipher and encrypt\n    let cipher = ChaCha20Poly1305::new(Key::from_slice(&shared_secret[..32]));\n    let nonce = Nonce::from_slice(&[0u8; 12]); // we only use one nonce, so pick something simple\n\n    let pt = cipher\n        .decrypt(nonce, ctxt)\n        .expect(\"decryption failure!\"); // NOTE: handle this error to avoid panics!\n\n    println!(\"{:?}\", std::str::from_utf8(&pt));\n\n    Ok(())\n}",
+      "language": "rust",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "responder"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-23T21:43:56.004245+00:00",
+  "updated_at": "2026-11-26T18:22:46.556203+00:00"
+}

@@ -1,0 +1,126 @@
+{
+  "id": "heroctf-heroctf-v4-412c21f0cc9c",
+  "technique_id": "TECH-35C3701B0CF741D2",
+  "name": "Deadalus",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "HeroCTF V 4",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js",
+    "Python"
+  ],
+  "description": "The description of the challenge is rather long, and is available in deadalus.md Host : prog.heroctf.fr Port : 7000 Format : <REDACTED_FLAG>Author : Log_s",
+  "concept": "The description of the challenge is rather long, and is available in deadalus.md Host : prog.heroctf.fr Port : 7000 Format : <REDACTED_FLAG>Author : Log_s",
+  "objective": "Reproduce the documented solution for Deadalus and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Write up"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "Hero{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "HeroCTF/HeroCTF_v4",
+    "url": "https://github.com/HeroCTF/HeroCTF_v4/blob/33057ed37e9c119c4ac9f949c9c14c451e46af4c/Prog/deadalus/README.md",
+    "author": "HeroCTF",
+    "license": "not stated",
+    "path": "Prog/deadalus/README.md",
+    "commit": "33057ed37e9c119c4ac9f949c9c14c451e46af4c",
+    "retrieved_at": "2026-11-26T15:57:07.791120+00:00",
+    "content_sha256": "a78adbb326b9b548fee6b76396d5b9ff96aa60f5cb8d79a7fc71837ada47cad3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "88f4df3164ed14b58a70d3e7bd4ab4f2baa44fa3374a61074605ea455039bbfc",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/HeroCTF/HeroCTF_v4/blob/33057ed37e9c119c4ac9f949c9c14c451e46af4c/Prog/deadalus/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/HeroCTF/HeroCTF_v4/blob/33057ed37e9c119c4ac9f949c9c14c451e46af4c/Prog/deadalus/README.md"
+  ],
+  "source_repository": "HeroCTF/HeroCTF_v4",
+  "author": "HeroCTF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:57:07.791146+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Deadalus",
+      "general",
+      "HeroCTF V 4"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The following script allows you to solve the challenge. If the comments are not clear enough, you can contact me on discord for a more detailed explanation.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from copy import deepcopy\nfrom pwn import *\n\nhost = \"localhost\"\nport = 7002\n\ndef getNext(grid, x, y):\n    h,w = len(grid), len(grid[0])\n    # Depending on the symbole, loop until we hit the grid's border, or another symbol\n    match grid[y][x]:\n        case \"R\":\n            for p in range(1, w-x):\n                if grid[y][x+p] != \".\":\n                    return x+p, y\n        case \"L\":\n            for p in range(1, x+1):\n                if grid[y][x-p] != \".\":\n                    return x-p, y\n        case \"D\":\n            for p in range(1, h-y):\n                if grid[y+p][x] != \".\":\n                    return x, y+p\n        case \"U\":\n            for p in range(1, y+1):\n                if grid[y-p][x] != \".\":\n                    return x, y-p\n    # If no symbol has been returned, return (-1, -1) to indicate we hit a border\n    return -1, -1\n\ndef find(grid, x, y, loop=None):\n    # If it's the first call, create an empty list\n    if loop == None:\n        loop = []\n    \n    # Add current node to list\n    loop.append((x, y))\n\n    # Get the coordinates of the of the next symbole, (-1, -1) if the border was hit)\n    nx, ny = getNext(grid, x, y)\n\n    if (nx, ny) == (-1, -1): # Border was hit\n        return None\n\n    elif (nx, ny) == (loop[0][0], loop[0][1]): # Back to first node, end of recursivity\n        return sorted(loop)\n\n    elif (nx, ny) in loop: # Already encountered node, but not the first, provent infinite loop\n        return None\n\n    elif grid[ny][nx] in [\"R\", \"L\", \"U\", \"D\"]: # New node, subcall\n        return find(grid, nx, ny, loop)\n\n    else:  # Special gateways\n        loop.pop()\n        grid1 = deepcopy(grid)\n        grid2 = deepcopy(grid)\n\n        if grid[ny][nx] == \"-\": # for -\n            if grid[y][x] in [\"R\", \"L\"]: # Don't count if arriving from left or right\n                return None\n            grid1[ny][nx] = \"R\"\n            grid2[ny][nx] = \"L\"\n\n        else: # for |\n            if grid[y][x] in [\"U\", \"D\"]: # Don't count if arriving from up or down\n                return None\n            grid1[ny][nx] = \"U\"\n            grid2[ny][nx] = \"D\"\n\n        loop1 = find(grid1, x, y, deepcopy(loop))\n        loop2 = find(grid2, x, y, deepcopy(loop))\n\n        # Choose the grid to return\n        if loop1 == None and loop2 == None:\n            return None\n        elif loop1 == None:\n            return loop2\n        else:\n            return loop1\n\ndef count_loops(grid):\n    h, w = len(grid), len(grid[0])\n    loops = []\n\n    for y in range(h):\n        for x in range(w):\n            if grid[y][x] != \".\":\n                l = find(grid, x, y)\n                if l not in loops and l != None:\n                    loops.append(l)\n\n    return len(loops)\n\ndef get_grid(socket):\n    data = socket.recvuntil(b\"Answer >> \").decode()\n    print(data)\n    grid_raw = data.split(\"===\")[2].split(\"Answer >> \")[0].strip()\n    lines = grid_raw.split(\"\\n\")\n    grid = []\n    for line in lines:\n        grid.append([x for x in line])\n    return grid\n\nif __name__ == \"__main__\":\n    r = remote(host, port)\n\n    for i in range(6):\n        grid = get_grid(r)\n        nb_loops = str(count_loops(grid))\n        r.sendline(nb_loops.encode())\n        print(nb_loops)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "write-up",
+      "phase": "analysis",
+      "title": "Write up",
+      "action": "The following script allows you to solve the challenge. If the comments are not clear enough, you can contact me on discord for a more detailed explanation.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from copy import deepcopy\nfrom pwn import *\n\nhost = \"localhost\"\nport = 7002\n\ndef getNext(grid, x, y):\n    h,w = len(grid), len(grid[0])\n    # Depending on the symbole, loop until we hit the grid's border, or another symbol\n    match grid[y][x]:\n        case \"R\":\n            for p in range(1, w-x):\n                if grid[y][x+p] != \".\":\n                    return x+p, y\n        case \"L\":\n            for p in range(1, x+1):\n                if grid[y][x-p] != \".\":\n                    return x-p, y\n        case \"D\":\n            for p in range(1, h-y):\n                if grid[y+p][x] != \".\":\n                    return x, y+p\n        case \"U\":\n            for p in range(1, y+1):\n                if grid[y-p][x] != \".\":\n                    return x, y-p\n    # If no symbol has been returned, return (-1, -1) to indicate we hit a border\n    return -1, -1\n\ndef find(grid, x, y, loop=None):\n    # If it's the first call, create an empty list\n    if loop == None:\n        loop = []\n    \n    # Add current node to list\n    loop.append((x, y))\n\n    # Get the coordinates of the of the next symbole, (-1, -1) if the border was hit)\n    nx, ny = getNext(grid, x, y)\n\n    if (nx, ny) == (-1, -1): # Border was hit\n        return None\n\n    elif (nx, ny) == (loop[0][0], loop[0][1]): # Back to first node, end of recursivity\n        return sorted(loop)\n\n    elif (nx, ny) in loop: # Already encountered node, but not the first, provent infinite loop\n        return None\n\n    elif grid[ny][nx] in [\"R\", \"L\", \"U\", \"D\"]: # New node, subcall\n        return find(grid, nx, ny, loop)\n\n    else:  # Special gateways\n        loop.pop()\n        grid1 = deepcopy(grid)\n        grid2 = deepcopy(grid)\n\n        if grid[ny][nx] == \"-\": # for -\n            if grid[y][x] in [\"R\", \"L\"]: # Don't count if arriving from left or right\n                return None\n            grid1[ny][nx] = \"R\"\n            grid2[ny][nx] = \"L\"\n\n        else: # for |\n            if grid[y][x] in [\"U\", \"D\"]: # Don't count if arriving from up or down\n                return None\n            grid1[ny][nx] = \"U\"\n            grid2[ny][nx] = \"D\"\n\n        loop1 = find(grid1, x, y, deepcopy(loop))\n        loop2 = find(grid2, x, y, deepcopy(loop))\n\n        # Choose the grid to return\n        if loop1 == None and loop2 == None:\n            return None\n        elif loop1 == None:\n            return loop2\n        else:\n            return loop1\n\ndef count_loops(grid):\n    h, w = len(grid), len(grid[0])\n    loops = []\n\n    for y in range(h):\n        for x in range(w):\n            if grid[y][x] != \".\":\n                l = find(grid, x, y)\n                if l not in loops and l != None:\n                    loops.append(l)\n\n    return len(loops)\n\ndef get_grid(socket):\n    data = socket.recvuntil(b\"Answer >> \").decode()\n    print(data)\n    grid_raw = data.split(\"===\")[2].split(\"Answer >> \")[0].strip()\n    lines = grid_raw.split(\"\\n\")\n    grid = []\n    for line in lines:\n        grid.append([x for x in line])\n    return grid\n\nif __name__ == \"__main__\":\n    r = remote(host, port)\n\n    for i in range(6):\n        grid = get_grid(r)\n        nb_loops = str(count_loops(grid))\n        r.sendline(nb_loops.encode())\n        print(nb_loops)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:57:08.426751+00:00",
+  "updated_at": "2026-11-26T15:57:08.426766+00:00"
+}

@@ -1,0 +1,479 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "splunk-volt-typhoon-lolbins-investigation",
+  "technique_id": "TECH-CA24D3FB281F653D",
+  "name": "Splunk Volt Typhoon LOLBins Investigation",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "apt_investigation",
+  "platform": "TryHackMe Volt Typhoon / Splunk",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Splunk",
+    "Windows event logs",
+    "PowerShell logs",
+    "WMIC",
+    "base64"
+  ],
+  "description": "A repeatable SPL workflow for a Volt Typhoon-style intrusion: start with ADSelfService Plus logs for password changes and new admin enrollment, pivot to WMIC for LOLBins execution (drive enumeration, ntdsutil IFM, 7z archive, certutil web shell decode), then PowerShell for MRU cleanup, registry credential discovery, encoded mimikatz, netsh portproxy, and wevtutil log clearing.",
+  "concept": "Reconstruct a Volt Typhoon-style APT chain from Splunk logs and answer IR questions.",
+  "objective": "Reconstruct a Volt Typhoon-style APT chain from Splunk logs and answer IR questions.",
+  "prerequisites": [],
+  "indicators": [
+    "ADSS Password Change followed by Enrollment of a new admin",
+    "WMIC /node: commands",
+    "ntdsutil ifm create full",
+    "7z a -p<password> -t7z",
+    "certutil -decode to .aspx",
+    "Remove-ItemProperty ... MRU",
+    "reg query for OpenSSH, putty, realvnc",
+    "-exec bypass ... -E <base64>",
+    "netsh interface portproxy add v4tov4",
+    "wevtutil cl Application Security Setup System"
+  ],
+  "flag_method": {
+    "method": "Answers/flag are reconstructed from the APT chain; no single fixed flag format.",
+    "location": "Splunk events across adss, wmic, and powershell sourcetypes",
+    "format": "n/a"
+  },
+  "lessons_learned": [
+    "Use earliest_time=0 for historical CTF log bundles.",
+    "ADSS logs expose the initial password change and the subsequent Enrollment of the attacker's admin account.",
+    "WMIC logs are pipe-delimited; parse _raw or the command field rather than assuming CommandLine is extracted.",
+    "Base64 PowerShell -E/-enc hides the mimikatz download/execute chain; decode it.",
+    "The archive may be renamed with a benign extension (e.g., .gif) after creation.",
+    "wevtutil qe is used for logon/Kerberos enumeration (4624/4625/4769); wevtutil cl clears Application/Security/Setup/System."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on the Volt Typhoon Splunk target: identified the ADSS compromise, new admin, WMIC drive/ntdsutil/7z commands, certutil web shell, registry/mimikatz activity, netsh proxy, and wevtutil log clearing.",
+    "evidence": "SPL queries returned the full chain: password change -> Enrollment -> WMIC LOLBins -> certutil .aspx -> reg query/mimikatz -> netsh portproxy -> wevtutil cl.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:31:57.961372+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on the Volt Typhoon Splunk target: identified the ADSS compromise, new admin, WMIC drive/ntdsutil/7z commands, certutil web shell, registry/mimikatz activity, netsh proxy, and wevtutil log clearing. SPL queries returned the full chain: password change -> Enrollment -> WMIC LOLBins -> certutil .aspx -> reg query/mimikatz -> netsh portproxy -> wevtutil cl.",
+  "when": {
+    "signals": [
+      "Splunk bundle with adss, wmic, powershell sourcetypes",
+      "ADSelfService Plus compromise scenario",
+      "questions about execution, persistence, credential access, C2, cleanup"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": "windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "orient",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory indexes and sourcetypes",
+      "action": "Start with a broad count and set the time range to all time/epoch 0 because the log bundle is historical.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=* | stats count by index, sourcetype | sort - count",
+      "commands": [
+        {
+          "shell": "index=* | stats count by index, sourcetype | sort - count",
+          "description": "",
+          "expected": "Sourcetypes such as adss, wmic, and powershell in index=main."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Sourcetypes such as adss, wmic, and powershell in index=main.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no results, set earliest_time=0 and latest_time=now.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "initial-access",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the ADSelfService compromise",
+      "action": "Filter ADSS events for the victim and password actions, then look for the next Enrollment event.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=adss username=\"<victim>\" action_name=\"Password Change\" | table _time timestamp ip_address action_name status | sort _time",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=adss username=\"<victim>\" action_name=\"Password Change\" | table _time timestamp ip_address action_name status | sort _time",
+          "description": "",
+          "expected": "A completed Password Change timestamp; the next Enrollment reveals the new admin account."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A completed Password Change timestamp; the next Enrollment reveals the new admin account.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Remove the username filter and inspect rare Enrollment events around the timestamp.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "execution",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Pivot to WMIC LOLBins",
+      "action": "Search WMIC raw events for drive enumeration, ntdsutil IFM, archive creation, and web shell decoding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=wmic (logicaldisk OR ntdsutil OR 7z OR certutil) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=wmic (logicaldisk OR ntdsutil OR 7z OR certutil) | head 50",
+          "description": "",
+          "expected": "Commands show target nodes, ntdsutil ifm create full, 7z password archive, and certutil decode to a web shell."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Commands show target nodes, ntdsutil ifm create full, 7z password archive, and certutil decode to a web shell.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "WMIC events are pipe-delimited; search _raw or the 5th field if CommandLine is not extracted.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "persistence",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Confirm the web shell location",
+      "action": "Look for certutil decode writes and copy/move commands to web roots.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=powershell (certutil OR Copy-Item) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=powershell (certutil OR Copy-Item) | head 50",
+          "description": "",
+          "expected": "A decoded .aspx shell under a Temp directory and a copy to another server's web root with a disguised name."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A decoded .aspx shell under a Temp directory and a copy to another server's web root with a disguised name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for .aspx, .jspx, and web root paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "credentials",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Trace credential discovery and mimikatz",
+      "action": "Search reg query for credential stores and PowerShell -E/-enc for encoded commands; decode the base64 payload.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=powershell (reg query OR \"-exec\" OR \"-E \" OR EncodedCommand) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=powershell (reg query OR \"-exec\" OR \"-E \" OR EncodedCommand) | head 50",
+          "description": "",
+          "expected": "Registry queries for OpenSSH/putty/realvnc and a base64 payload that decodes to the download/execute command."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Registry queries for OpenSSH/putty/realvnc and a base64 payload that decodes to the download/execute command.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode every long base64 blob and grep for Invoke-WebRequest, Start-Process, mimikatz.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "c2-cleanup",
+      "order": 6,
+      "phase": "exploitation",
+      "title": "Find the C2 proxy and log clearing",
+      "action": "Search netsh portproxy and wevtutil commands to recover the connect address/port and cleared log types.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main (netsh portproxy OR wevtutil) | head 50",
+      "commands": [
+        {
+          "shell": "index=main (netsh portproxy OR wevtutil) | head 50",
+          "description": "",
+          "expected": "netsh ... connectaddress=<IP> connectport=<port> and wevtutil cl Application Security Setup System."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "netsh ... connectaddress=<IP> connectport=<port> and wevtutil cl Application Security Setup System.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for v4tov4, connectport, and wevtutil cl separately.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "orient",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory indexes and sourcetypes",
+      "action": "Start with a broad count and set the time range to all time/epoch 0 because the log bundle is historical.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=* | stats count by index, sourcetype | sort - count",
+      "commands": [
+        {
+          "shell": "index=* | stats count by index, sourcetype | sort - count",
+          "description": "",
+          "expected": "Sourcetypes such as adss, wmic, and powershell in index=main."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Sourcetypes such as adss, wmic, and powershell in index=main.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no results, set earliest_time=0 and latest_time=now.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "initial-access",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the ADSelfService compromise",
+      "action": "Filter ADSS events for the victim and password actions, then look for the next Enrollment event.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=adss username=\"<victim>\" action_name=\"Password Change\" | table _time timestamp ip_address action_name status | sort _time",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=adss username=\"<victim>\" action_name=\"Password Change\" | table _time timestamp ip_address action_name status | sort _time",
+          "description": "",
+          "expected": "A completed Password Change timestamp; the next Enrollment reveals the new admin account."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A completed Password Change timestamp; the next Enrollment reveals the new admin account.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Remove the username filter and inspect rare Enrollment events around the timestamp.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "execution",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Pivot to WMIC LOLBins",
+      "action": "Search WMIC raw events for drive enumeration, ntdsutil IFM, archive creation, and web shell decoding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=wmic (logicaldisk OR ntdsutil OR 7z OR certutil) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=wmic (logicaldisk OR ntdsutil OR 7z OR certutil) | head 50",
+          "description": "",
+          "expected": "Commands show target nodes, ntdsutil ifm create full, 7z password archive, and certutil decode to a web shell."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Commands show target nodes, ntdsutil ifm create full, 7z password archive, and certutil decode to a web shell.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "WMIC events are pipe-delimited; search _raw or the 5th field if CommandLine is not extracted.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "persistence",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Confirm the web shell location",
+      "action": "Look for certutil decode writes and copy/move commands to web roots.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=powershell (certutil OR Copy-Item) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=powershell (certutil OR Copy-Item) | head 50",
+          "description": "",
+          "expected": "A decoded .aspx shell under a Temp directory and a copy to another server's web root with a disguised name."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A decoded .aspx shell under a Temp directory and a copy to another server's web root with a disguised name.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for .aspx, .jspx, and web root paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "credentials",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Trace credential discovery and mimikatz",
+      "action": "Search reg query for credential stores and PowerShell -E/-enc for encoded commands; decode the base64 payload.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main sourcetype=powershell (reg query OR \"-exec\" OR \"-E \" OR EncodedCommand) | head 50",
+      "commands": [
+        {
+          "shell": "index=main sourcetype=powershell (reg query OR \"-exec\" OR \"-E \" OR EncodedCommand) | head 50",
+          "description": "",
+          "expected": "Registry queries for OpenSSH/putty/realvnc and a base64 payload that decodes to the download/execute command."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Registry queries for OpenSSH/putty/realvnc and a base64 payload that decodes to the download/execute command.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Decode every long base64 blob and grep for Invoke-WebRequest, Start-Process, mimikatz.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "c2-cleanup",
+      "order": 6,
+      "phase": "exploitation",
+      "title": "Find the C2 proxy and log clearing",
+      "action": "Search netsh portproxy and wevtutil commands to recover the connect address/port and cleared log types.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "index=main (netsh portproxy OR wevtutil) | head 50",
+      "commands": [
+        {
+          "shell": "index=main (netsh portproxy OR wevtutil) | head 50",
+          "description": "",
+          "expected": "netsh ... connectaddress=<IP> connectport=<port> and wevtutil cl Application Security Setup System."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "netsh ... connectaddress=<IP> connectport=<port> and wevtutil cl Application Security Setup System.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for v4tov4, connectport, and wevtutil cl separately.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "Splunk",
+    "python3",
+    "base64",
+    "CyberChef"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:31:57.961691+00:00",
+  "updated_at": "2026-12-02T15:31:57.989610+00:00"
+}

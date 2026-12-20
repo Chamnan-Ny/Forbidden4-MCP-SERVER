@@ -1,0 +1,201 @@
+{
+  "id": "hax1ng-fortid-ctf-2026-182813aa4533",
+  "technique_id": "TECH-6982DCEBBA4C792D",
+  "name": "Rip & Tear",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    "Git"
+  ],
+  "description": "The handout is a patch for Chocolate Doom (chocolate-doom.patch) and a gameplay.mkv recording of someone playing the patched build. The flag never appears on screen and is not written anywhere in the patch — it has to be recovered from how the game *behaves* in the video. The gameplay.mkv recording (~161 MB) is not committed here; it was provided by the challenge. The solver below expects it in the working directory.",
+  "concept": "Reproduce the documented solution for Rip & Tear and recover the flag.",
+  "objective": "Reproduce the documented solution for Rip & Tear and recover the flag.",
+  "prerequisites": [
+    "Install: python3 -m pip install numpy opencv-python"
+  ],
+  "indicators": [
+    "Initial analysis",
+    "The core trick — Doom's screen \"melt\" leaks the RNG",
+    "Running it"
+  ],
+  "flag_method": {
+    "method": "The write-up states: the flag is exactly **32 bytes**, and",
+    "location": "solution text",
+    "format": "FortID{...}"
+  },
+  "lessons_learned": [
+    "A 32-byte flag has exactly as many bits as Doom's 256-entry RNG table — the",
+    "XOR with a single bit only perturbs a value's low bit, and % 16 / % 3 in",
+    "You didn't have to beat Doom; you had to measure how Doom *melted*. Reconstruct",
+    "Side channels love visual effects: anything derived from \"random\" and drawn to"
+  ],
+  "source": {
+    "repository": "hax1ng/fortid-ctf-2026",
+    "url": "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/misc/rip-and-tear/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "misc/rip-and-tear/README.md",
+    "commit": "974ccc47ea3deba589d771499d692bb5cba86c5e",
+    "retrieved_at": "2026-11-25T15:07:36.244100+00:00",
+    "content_sha256": "1367cd4f2922495410f67c03771bc9f6decb4039817006ce1e87527ec3c95d55",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "b10b768ec7680f6c5efb04ee5d1669cafc07850a2123db8e42511271254bb166",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/misc/rip-and-tear/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/misc/rip-and-tear/README.md"
+  ],
+  "source_repository": "hax1ng/fortid-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:36.244173+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Rip & Tear",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "The patch adds one initialiser to src/doom/m_random.c: Two numbers jump out: the flag is exactly 32 bytes, and Doom's random table (rndtable) has exactly 256 entries. Since 32 × 8 = 256, every table entry stores exactly one flag bit, MSB first (entries 0–7 = F, 8–15 = o, …). The XOR only ever flips the lowest bit of a random value. So the question becomes: *how does the recording leak individual random values?*",
+      "purpose": "",
+      "precondition": "Install: python3 -m pip install numpy opencv-python",
+      "command": "",
+      "code": "static const char* FLAG = \"FortID{}\";   // 32 bytes, asserted\n\nfor (i = 0; i > bitIndex) & 1;\n    rndtable[i] ^= flagBit;          // XOR one flag bit into each table entry\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "The core trick — Doom's screen \"melt\" leaks the RNG",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-core-trick-doom-s-screen-melt-leaks-the-rng",
+      "phase": "analysis",
+      "title": "The core trick — Doom's screen \"melt\" leaks the RNG",
+      "action": "Doom's between-screens transition (src/doom/f_wipe.c) is the famous melting effect, and it is driven straight off M_Random(): Each y[i] is a vertical strip's starting delay, visible as how far that column has fallen mid-wipe. The random value shows through its % 16 (first column) or % 3 (every other column), and flipping its lowest bit usually changes that remainder — which tells us whether the hidden flag bit was 0 or 1. Chocolate Doom packs two neighbouring pixels into one dpixel_t, so a 320-p",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "y[0] = -(M_Random() % 16);                 // first column's start delay\nfor (i = 1; i  0)        y[i] = 0;\n    else if (y[i] == -16) y[i] = -15;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "shows through its % 16 (first column) or % 3 (every other column), and flipping its lowest bit usually changes that remainder — which tells us whether the hidden flag bit was 0 or 1.",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Perform the documented Running it step.",
+      "purpose": "",
+      "precondition": "",
+      "command": "git clone https://github.com/chocolate-doom/chocolate-doom src_repo\npython3 -m pip install numpy opencv-python\npython3 solve.py          # expects gameplay.mkv and src_repo/ in the cwd",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial analysis",
+      "action": "The patch adds one initialiser to src/doom/m_random.c: Two numbers jump out: the flag is exactly 32 bytes, and Doom's random table (rndtable) has exactly 256 entries. Since 32 × 8 = 256, every table entry stores exactly one flag bit, MSB first (entries 0–7 = F, 8–15 = o, …). The XOR only ever flips the lowest bit of a random value. So the question becomes: *how does the recording leak individual random values?*",
+      "purpose": "",
+      "precondition": "Install: python3 -m pip install numpy opencv-python",
+      "command": "",
+      "code": "static const char* FLAG = \"FortID{}\";   // 32 bytes, asserted\n\nfor (i = 0; i > bitIndex) & 1;\n    rndtable[i] ^= flagBit;          // XOR one flag bit into each table entry\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "The core trick — Doom's screen \"melt\" leaks the RNG",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-core-trick-doom-s-screen-melt-leaks-the-rng",
+      "phase": "analysis",
+      "title": "The core trick — Doom's screen \"melt\" leaks the RNG",
+      "action": "Doom's between-screens transition (src/doom/f_wipe.c) is the famous melting effect, and it is driven straight off M_Random(): Each y[i] is a vertical strip's starting delay, visible as how far that column has fallen mid-wipe. The random value shows through its % 16 (first column) or % 3 (every other column), and flipping its lowest bit usually changes that remainder — which tells us whether the hidden flag bit was 0 or 1. Chocolate Doom packs two neighbouring pixels into one dpixel_t, so a 320-p",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "y[0] = -(M_Random() % 16);                 // first column's start delay\nfor (i = 1; i  0)        y[i] = 0;\n    else if (y[i] == -16) y[i] = -15;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "shows through its % 16 (first column) or % 3 (every other column), and flipping its lowest bit usually changes that remainder — which tells us whether the hidden flag bit was 0 or 1.",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Perform the documented Running it step.",
+      "purpose": "",
+      "precondition": "",
+      "command": "git clone https://github.com/chocolate-doom/chocolate-doom src_repo\npython3 -m pip install numpy opencv-python\npython3 solve.py          # expects gameplay.mkv and src_repo/ in the cwd",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:36.319228+00:00",
+  "updated_at": "2026-11-25T16:19:43.283570+00:00"
+}

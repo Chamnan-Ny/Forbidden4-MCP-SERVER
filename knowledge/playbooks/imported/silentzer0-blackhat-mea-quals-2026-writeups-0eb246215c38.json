@@ -1,0 +1,151 @@
+{
+  "id": "silentzer0-blackhat-mea-quals-2026-writeups-0eb246215c38",
+  "technique_id": "TECH-6B72A60AE49B34BB",
+  "name": "launcher",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "define _GNU_SOURCE include  include  include  include  include  include",
+  "concept": "define _GNU_SOURCE include  include  include  include  include  include",
+  "objective": "Use the documented launcher script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "launcher",
+    "binary_exploitation"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "silentzer0/BlackHat-MEA-Quals-2026-Writeups",
+    "url": "https://github.com/silentzer0/BlackHat-MEA-Quals-2026-Writeups/blob/5d4a24c41fa92d292ebdf54de5c030b1b0e54f78/pwn/baiby-pwn/challenge-files/launcher.c",
+    "author": "silentzer0",
+    "license": "not stated",
+    "path": "pwn/baiby-pwn/challenge-files/launcher.c",
+    "commit": "5d4a24c41fa92d292ebdf54de5c030b1b0e54f78",
+    "retrieved_at": "2026-11-26T18:02:34.456640+00:00",
+    "content_sha256": "11bd361751ce8b7fc04d5eeebf50e5c99a39d8a01ae404a673b8f177e94678b2",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8eda306f3d96555ebf1a998a6bfaddcba2a995388eca1590d157cd8028ce09c8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/silentzer0/BlackHat-MEA-Quals-2026-Writeups/blob/5d4a24c41fa92d292ebdf54de5c030b1b0e54f78/pwn/baiby-pwn/challenge-files/launcher.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/silentzer0/BlackHat-MEA-Quals-2026-Writeups/blob/5d4a24c41fa92d292ebdf54de5c030b1b0e54f78/pwn/baiby-pwn/challenge-files/launcher.c"
+  ],
+  "source_repository": "silentzer0/BlackHat-MEA-Quals-2026-Writeups",
+  "author": "silentzer0",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:02:34.456653+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "launcher",
+      "binary_exploitation"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _GNU_SOURCE include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "launcher",
+      "phase": "exploitation",
+      "title": "launcher",
+      "action": "Run the documented launcher script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _GNU_SOURCE\n\n#include \n#include \n#include \n#include \n#include \n#include \n\nextern char **environ;\n\nstatic const char chal_path[] = \"/app/baiby-pwn\";\nstatic const char loader_path[] = \"/lib64/ld-linux-x86-64.so.2\";\n\nstatic void die(const char *msg) {\n  perror(msg);\n  _exit(1);\n}\n\nstatic void allow_exec(int ruleset_fd, const char *path) {\n  int fd = open(path, O_PATH | O_CLOEXEC);\n  if (fd < 0) {\n    die(path);\n  }\n\n  struct landlock_path_beneath_attr rule = {\n      .allowed_access = LANDLOCK_ACCESS_FS_EXECUTE,\n      .parent_fd = fd,\n  };\n\n  if (syscall(SYS_landlock_add_rule, ruleset_fd, LANDLOCK_RULE_PATH_BENEATH,\n              &rule, 0) < 0) {\n    die(\"landlock_add_rule\");\n  }\n\n  close(fd);\n}\n\nint main(int argc, char **argv) {\n  (void)argc;\n\n  struct landlock_ruleset_attr ruleset = {\n      .handled_access_fs = LANDLOCK_ACCESS_FS_EXECUTE,\n  };\n\n  int ruleset_fd =\n      syscall(SYS_landlock_create_ruleset, &ruleset, sizeof(ruleset), 0);\n  if (ruleset_fd < 0) {\n    die(\"landlock_create_ruleset\");\n  }\n\n  allow_exec(ruleset_fd, chal_path);\n  allow_exec(ruleset_fd, loader_path);\n\n  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0) {\n    die(\"prctl(PR_SET_NO_NEW_PRIVS)\");\n  }\n\n  if (syscall(SYS_landlock_restrict_self, ruleset_fd, 0) < 0) {\n    die(\"landlock_restrict_self\");\n  }\n\n  close(ruleset_fd);\n\n  argv[0] = (char *)chal_path;\n  execve(chal_path, argv, environ);\n  die(\"execve\");\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _GNU_SOURCE include  include  include  include  include  include",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "launcher",
+      "phase": "exploitation",
+      "title": "launcher",
+      "action": "Run the documented launcher script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _GNU_SOURCE\n\n#include \n#include \n#include \n#include \n#include \n#include \n\nextern char **environ;\n\nstatic const char chal_path[] = \"/app/baiby-pwn\";\nstatic const char loader_path[] = \"/lib64/ld-linux-x86-64.so.2\";\n\nstatic void die(const char *msg) {\n  perror(msg);\n  _exit(1);\n}\n\nstatic void allow_exec(int ruleset_fd, const char *path) {\n  int fd = open(path, O_PATH | O_CLOEXEC);\n  if (fd < 0) {\n    die(path);\n  }\n\n  struct landlock_path_beneath_attr rule = {\n      .allowed_access = LANDLOCK_ACCESS_FS_EXECUTE,\n      .parent_fd = fd,\n  };\n\n  if (syscall(SYS_landlock_add_rule, ruleset_fd, LANDLOCK_RULE_PATH_BENEATH,\n              &rule, 0) < 0) {\n    die(\"landlock_add_rule\");\n  }\n\n  close(fd);\n}\n\nint main(int argc, char **argv) {\n  (void)argc;\n\n  struct landlock_ruleset_attr ruleset = {\n      .handled_access_fs = LANDLOCK_ACCESS_FS_EXECUTE,\n  };\n\n  int ruleset_fd =\n      syscall(SYS_landlock_create_ruleset, &ruleset, sizeof(ruleset), 0);\n  if (ruleset_fd < 0) {\n    die(\"landlock_create_ruleset\");\n  }\n\n  allow_exec(ruleset_fd, chal_path);\n  allow_exec(ruleset_fd, loader_path);\n\n  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0) {\n    die(\"prctl(PR_SET_NO_NEW_PRIVS)\");\n  }\n\n  if (syscall(SYS_landlock_restrict_self, ruleset_fd, 0) < 0) {\n    die(\"landlock_restrict_self\");\n  }\n\n  close(ruleset_fd);\n\n  argv[0] = (char *)chal_path;\n  execve(chal_path, argv, environ);\n  die(\"execve\");\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:02:35.221536+00:00",
+  "updated_at": "2026-11-26T18:02:35.221553+00:00"
+}

@@ -1,0 +1,265 @@
+{
+  "id": "xdsec-minilctf-2026-92edd1280f7a",
+  "technique_id": "TECH-832A37B71EE2DB63",
+  "name": "ezbox — Official Writeup",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "python_bytecode",
+  "platform": "MiniLCTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "一个终端推箱子游戏，10 层汉诺塔 + 递归方块。完成所有关卡获得 flag。 附件：ezbox（Linux ELF，PyInstaller 打包）",
+  "concept": "一个终端推箱子游戏，10 层汉诺塔 + 递归方块。完成所有关卡获得 flag。 附件：ezbox（Linux ELF，PyInstaller 打包）",
+  "objective": "Reproduce the documented solution for ezbox — Official Writeup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. 解包 & 反编译",
+    "3. 编写游戏 AI",
+    "1. 理解密钥派生",
+    "2. 生成 1024 个上下文并计算哈希"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "miniL{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "XDSEC/miniLCTF_2026",
+    "url": "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/ezbox/writeup.md",
+    "author": "XDSEC",
+    "license": "not stated",
+    "path": "OfficialWriteups/reverse/ezbox/writeup.md",
+    "commit": "9982ed2b9bae0d1808f1735c46ec65df9c0409a6",
+    "retrieved_at": "2026-11-27T12:53:54.925910+00:00",
+    "content_sha256": "6274492e6ef14888fc581b8097b1e4e77fc2729ba7d26b9ba8b74eb35f49774f",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "58f842c6944ca55bb5b6b04847f367e4c2736c2276b4c12949b562f5ebb18205",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 5,
+      "passed": 4,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-2>, line 9)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/ezbox/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/XDSEC/miniLCTF_2026/blob/9982ed2b9bae0d1808f1735c46ec65df9c0409a6/OfficialWriteups/reverse/ezbox/writeup.md"
+  ],
+  "source_repository": "XDSEC/miniLCTF_2026",
+  "author": "XDSEC",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 4/5 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:53:54.925990+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "ezbox — Official Writeup",
+      "python_bytecode",
+      "MiniLCTF 2026"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1",
+      "phase": "analysis",
+      "title": "1. 解包 & 反编译",
+      "action": "解包后目录里包含所有 .pyc 和 _core.so，Python 可以直接 import .pyc，无需修复反编译代码。用 pylingual 只是为了读懂游戏逻辑。注意 Python 版本要与打包环境一致（3.12）。",
+      "purpose": "",
+      "precondition": "",
+      "command": "# 1. 解包\npyinstxtractor ezbox\n\n# 2. 上传 .pyc 到 https://www.pylingual.io/ 反编译\n# 得到 main.py, game.py, levels.py, flag.py 源码",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. 编写游戏 AI",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-ai",
+      "phase": "analysis",
+      "title": "3. 编写游戏 AI",
+      "action": "核心思路：对于每个关卡，按顺序（从上到下）处理方块： 1. 走到方块左侧（x=1 列，没有实体挡路） 2. 往右推 → 进入（未完成时）或推动（已完成时） 3. 进入后递归处理子关卡 4. 退出后把方块推到目标（x=15） 5. 最终走向 = 完成关卡 cd 进解包目录后运行。完整脚本见源文件 solve.py。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from game import Game\nfrom flag import try_get_flag\nfrom levels import load_level_file, RECURSIVE_BLOCKS\n\ndef walk_to(game, tx, ty):\n    \"\"\"走到 (tx, ty)，通过 x=1 空列规避实体\"\"\"\n    px, py = game.player_pos\n    while px > 1: game.move(-1, 0); px = game.player_pos[0]\n    while px  ty: game.move(0, -1); py = game.player_pos[1]\n    while px < tx: game.move(1, 0); px = game.player_pos[0]\n\ndef solve_level(level_id, game, context):\n    terrain, entities, player_pos = load_level_file(level_id)\n    game.load_level(level_id, terrain, entities, player_pos,\n                    level_id, context=context)\n\n    if level_id == 'h0':\n        game.move(1,0); game.move(0,1); game.move(1,0)\n        game.move(0,1); game.move(0,1)\n        if game.check_completion(): game.complete_level()\n        return\n\n    blocks = sorted([(p, e) for p, e in entities.items() if e != 'p'],\n                    key=lambda x: (x[0][1], x[0][0]))\n\n    for (bx, by), bid in blocks:\n        if bid in RECURSIVE_BLOCKS and not game.is_block_completed(bid):\n            walk_to(game, 1, by)\n            result = game.move(1, 0)\n            if result and result.startswith('enter:'):\n                game.enter_block(bid)\n                solve_level(f'h{bid}', game, f'{context}/{bid}')\n                game.exit_block()\n\n        cur = next((p for p, e in game.entities.items() if e == bid), None)\n        if not cur: continue\n        cx, cy = cur\n        walk_to(game, cx - 1, cy)\n        for _ in range(15 - cx): game.move(1, 0)\n\n    eq = next((p for p, c in terrain.items() if c == '='), None)\n    if eq:\n        walk_to(game, 1, eq[1])\n        while game.player_pos[0] < eq[0] - 1: game.move(1, 0)\n        game.move(1, 0)\n    if game.check_completion(): game.complete_level()\n\ngame = Game()\nsolve_level('h10', game, 'h10')\nprint(try_get_flag(game.completed_hashes, game.total_steps))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "1. 理解密钥派生",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-2",
+      "phase": "analysis",
+      "title": "1. 理解密钥派生",
+      "action": "反编译 flag.py 后看到： 密钥 = 把所有 1024 个上下文哈希按字典序串联 → SHA256 → 前 16 字节。 每个上下文哈希 = SHA256(\"h10/1/0|2,3;3,4\") 这种形式，只依赖该上下文对应关卡的 _ 和 = 位置。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def derive_key(completed_hashes):\n    combined = ''.join(completed_hashes[lp] for lp in sorted(completed_hashes))\n    return hashlib.sha256(combined.encode()).digest()[:16]\n\ndef hash_level_state(level_path, goals_str):\n    data = f\"{level_path}|{goals_str}\"\n    return hashlib.sha256(data.encode()).hexdigest()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "2. 生成 1024 个上下文并计算哈希",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-1024",
+      "phase": "analysis",
+      "title": "2. 生成 1024 个上下文并计算哈希",
+      "action": "levels.py 里的 collect_all_context_paths() 可以列出全部 1024 个上下文。每个上下文的关卡文件取其最后一段（h10/1/0 → h0）。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from levels import load_level_file, collect_all_context_paths\nfrom flag import hash_level_state, derive_key\n\ndef file_for_context(ctx):\n    \"\"\"h10/1/0 → h0, h10 → h10\"\"\"\n    last = ctx.rsplit('/', 1)[-1]\n    return last if last.startswith('h') else f'h{last}'\n\ncontexts = collect_all_context_paths()\nhashes = {}\nfor ctx in sorted(contexts):\n    file_id = file_for_context(ctx)\n    terrain, _, _ = load_level_file(file_id)\n    goals = sorted(f'{x},{y}' for (x,y), c in terrain.items() if c in '=_')\n    hashes[ctx] = hash_level_state(ctx, ';'.join(goals))\n\nkey = derive_key(hashes)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. 解密 flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-flag",
+      "phase": "flag_recovery",
+      "title": "3. 解密 flag",
+      "action": "flag 加密字节在 _core.so 里。可以用 IDA 提取，也可以直接用 Python 的 _core.decrypt(key) 调用（反正已经 import 进来了）： cd 进解包目录后运行。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from _core import decrypt\nprint(decrypt(key))\n# <REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1",
+      "phase": "analysis",
+      "title": "1. 解包 & 反编译",
+      "action": "解包后目录里包含所有 .pyc 和 _core.so，Python 可以直接 import .pyc，无需修复反编译代码。用 pylingual 只是为了读懂游戏逻辑。注意 Python 版本要与打包环境一致（3.12）。",
+      "purpose": "",
+      "precondition": "",
+      "command": "# 1. 解包\npyinstxtractor ezbox\n\n# 2. 上传 .pyc 到 https://www.pylingual.io/ 反编译\n# 得到 main.py, game.py, levels.py, flag.py 源码",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. 编写游戏 AI",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-ai",
+      "phase": "analysis",
+      "title": "3. 编写游戏 AI",
+      "action": "核心思路：对于每个关卡，按顺序（从上到下）处理方块： 1. 走到方块左侧（x=1 列，没有实体挡路） 2. 往右推 → 进入（未完成时）或推动（已完成时） 3. 进入后递归处理子关卡 4. 退出后把方块推到目标（x=15） 5. 最终走向 = 完成关卡 cd 进解包目录后运行。完整脚本见源文件 solve.py。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from game import Game\nfrom flag import try_get_flag\nfrom levels import load_level_file, RECURSIVE_BLOCKS\n\ndef walk_to(game, tx, ty):\n    \"\"\"走到 (tx, ty)，通过 x=1 空列规避实体\"\"\"\n    px, py = game.player_pos\n    while px > 1: game.move(-1, 0); px = game.player_pos[0]\n    while px  ty: game.move(0, -1); py = game.player_pos[1]\n    while px < tx: game.move(1, 0); px = game.player_pos[0]\n\ndef solve_level(level_id, game, context):\n    terrain, entities, player_pos = load_level_file(level_id)\n    game.load_level(level_id, terrain, entities, player_pos,\n                    level_id, context=context)\n\n    if level_id == 'h0':\n        game.move(1,0); game.move(0,1); game.move(1,0)\n        game.move(0,1); game.move(0,1)\n        if game.check_completion(): game.complete_level()\n        return\n\n    blocks = sorted([(p, e) for p, e in entities.items() if e != 'p'],\n                    key=lambda x: (x[0][1], x[0][0]))\n\n    for (bx, by), bid in blocks:\n        if bid in RECURSIVE_BLOCKS and not game.is_block_completed(bid):\n            walk_to(game, 1, by)\n            result = game.move(1, 0)\n            if result and result.startswith('enter:'):\n                game.enter_block(bid)\n                solve_level(f'h{bid}', game, f'{context}/{bid}')\n                game.exit_block()\n\n        cur = next((p for p, e in game.entities.items() if e == bid), None)\n        if not cur: continue\n        cx, cy = cur\n        walk_to(game, cx - 1, cy)\n        for _ in range(15 - cx): game.move(1, 0)\n\n    eq = next((p for p, c in terrain.items() if c == '='), None)\n    if eq:\n        walk_to(game, 1, eq[1])\n        while game.player_pos[0] < eq[0] - 1: game.move(1, 0)\n        game.move(1, 0)\n    if game.check_completion(): game.complete_level()\n\ngame = Game()\nsolve_level('h10', game, 'h10')\nprint(try_get_flag(game.completed_hashes, game.total_steps))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "1. 理解密钥派生",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "1-2",
+      "phase": "analysis",
+      "title": "1. 理解密钥派生",
+      "action": "反编译 flag.py 后看到： 密钥 = 把所有 1024 个上下文哈希按字典序串联 → SHA256 → 前 16 字节。 每个上下文哈希 = SHA256(\"h10/1/0|2,3;3,4\") 这种形式，只依赖该上下文对应关卡的 _ 和 = 位置。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def derive_key(completed_hashes):\n    combined = ''.join(completed_hashes[lp] for lp in sorted(completed_hashes))\n    return hashlib.sha256(combined.encode()).digest()[:16]\n\ndef hash_level_state(level_path, goals_str):\n    data = f\"{level_path}|{goals_str}\"\n    return hashlib.sha256(data.encode()).hexdigest()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "2. 生成 1024 个上下文并计算哈希",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "2-1024",
+      "phase": "analysis",
+      "title": "2. 生成 1024 个上下文并计算哈希",
+      "action": "levels.py 里的 collect_all_context_paths() 可以列出全部 1024 个上下文。每个上下文的关卡文件取其最后一段（h10/1/0 → h0）。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from levels import load_level_file, collect_all_context_paths\nfrom flag import hash_level_state, derive_key\n\ndef file_for_context(ctx):\n    \"\"\"h10/1/0 → h0, h10 → h10\"\"\"\n    last = ctx.rsplit('/', 1)[-1]\n    return last if last.startswith('h') else f'h{last}'\n\ncontexts = collect_all_context_paths()\nhashes = {}\nfor ctx in sorted(contexts):\n    file_id = file_for_context(ctx)\n    terrain, _, _ = load_level_file(file_id)\n    goals = sorted(f'{x},{y}' for (x,y), c in terrain.items() if c in '=_')\n    hashes[ctx] = hash_level_state(ctx, ';'.join(goals))\n\nkey = derive_key(hashes)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. 解密 flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-flag",
+      "phase": "flag_recovery",
+      "title": "3. 解密 flag",
+      "action": "flag 加密字节在 _core.so 里。可以用 IDA 提取，也可以直接用 Python 的 _core.decrypt(key) 调用（反正已经 import 进来了）： cd 进解包目录后运行。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from _core import decrypt\nprint(decrypt(key))\n# <REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:53:56.525391+00:00",
+  "updated_at": "2026-11-27T12:53:56.525409+00:00"
+}

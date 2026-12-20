@@ -1,0 +1,191 @@
+{
+  "id": "dazbot13-boopt-hackerlab-benin-2026-wu-951d49a75547",
+  "technique_id": "TECH-6FBC9AFD85F2F8AD",
+  "name": "The Fall of JANUS : Q3 · New Blood (100 pts)",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Hackerlab Benin 2026 Wu",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python",
+    "Apache"
+  ],
+  "description": "Le compte backup est créé par l'attaquant via le webshell. SAM et le log TerminalServices-LocalSessionManager donnent les timestamps. Flag : <REDACTED_FLAG>",
+  "concept": "Le compte backup est créé par l'attaquant via le webshell. SAM et le log TerminalServices-LocalSessionManager donnent les timestamps. Flag : <REDACTED_FLAG>",
+  "objective": "Reproduce the documented solution for The Fall of JANUS : Q3 · New Blood (100 pts) and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "SAM",
+    "Terminal Services : première session",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "Note timezone : le serveur est en W. Central Africa Standard Time (UTC+1, pas de DST). Les horodatages Windows (SAM, EVTX) sont stockés en UTC, à convertir en local pour matcher la convention utilisée par l'énoncé (déjà en +01:00 dans les logs Apache).",
+    "location": "Flag",
+    "format": "HLB2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+    "url": "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/03-new-blood.md",
+    "author": "DazBot13-boopt",
+    "license": "not stated",
+    "path": "janus/03-new-blood.md",
+    "commit": "facce28709e521f4750037cadaaef9d6356eb723",
+    "retrieved_at": "2026-11-27T13:03:32.045519+00:00",
+    "content_sha256": "72f63bb713c27ca7c47aa2d43d71b98d7207e9541c577580cdd1909b7e1e4407",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "19633ce377cf1cd287d3bebe04c990c8fc41c3229cb1ca37ba5fe28fe3d40c1b",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/03-new-blood.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DazBot13-boopt/hackerlab-benin-2026-wu/blob/facce28709e521f4750037cadaaef9d6356eb723/janus/03-new-blood.md"
+  ],
+  "source_repository": "DazBot13-boopt/hackerlab-benin-2026-wu",
+  "author": "DazBot13-boopt",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:03:32.045558+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "The Fall of JANUS : Q3 · New Blood (100 pts)",
+      "general",
+      "Hackerlab Benin 2026 Wu"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "sam",
+      "phase": "analysis",
+      "title": "SAM",
+      "action": "Après déchiffrement de C/Windows/System32/config/SAM.enc, lecture via regipy : RID 000003E9 = backup : pw_last_set = 2026-11-08 16:55:56 UTC → 17:55:56 CET = heure de création last_logon = 2026-11-08 18:47:49 UTC → dernière ouverture, pas la première",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from regipy.registry import RegistryHive\nh = RegistryHive(\"SAM\")\nusers = h.get_key(r\"\\SAM\\Domains\\Account\\Users\")\nfor sk in users.iter_subkeys():\n    if sk.name == \"Names\": continue\n    for v in sk.iter_values():\n        if v.name == \"F\":\n            pw_last_set = struct.unpack(\"<Q\", v.value[24:32])[0]\n            last_logon  = struct.unpack(\"<Q\", v.value[8:16])[0]\n            print(sk.name, ft(pw_last_set), ft(last_logon))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Terminal Services : première session",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "terminal-services-premi-re-session",
+      "phase": "analysis",
+      "title": "Terminal Services : première session",
+      "action": "Pour la première ouverture on relit Microsoft-Windows-TerminalServices-LocalSessionManager%4Operational.evtx (déchiffré) : EID 21 = *Session logon succeeded* → première connexion à 17:21:27 UTC = 18:21:27 CET.\n\nDocumented artifact:\nEID=21  t=2026-11-08 17:21:27 UTC  user=DESKTOP-DR7GDH8\\backup  addr=LOCAL\nEID=22  t=2026-11-08 17:21:28 UTC  user=DESKTOP-DR7GDH8\\backup  addr=LOCAL",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Note timezone : le serveur est en W. Central Africa Standard Time (UTC+1, pas de DST). Les horodatages Windows (SAM, EVTX) sont stockés en UTC, à convertir en local pour matcher la convention utilisée par l'énoncé (déjà en +01:00 dans les logs Apache).\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "sam",
+      "phase": "analysis",
+      "title": "SAM",
+      "action": "Après déchiffrement de C/Windows/System32/config/SAM.enc, lecture via regipy : RID 000003E9 = backup : pw_last_set = 2026-11-08 16:55:56 UTC → 17:55:56 CET = heure de création last_logon = 2026-11-08 18:47:49 UTC → dernière ouverture, pas la première",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from regipy.registry import RegistryHive\nh = RegistryHive(\"SAM\")\nusers = h.get_key(r\"\\SAM\\Domains\\Account\\Users\")\nfor sk in users.iter_subkeys():\n    if sk.name == \"Names\": continue\n    for v in sk.iter_values():\n        if v.name == \"F\":\n            pw_last_set = struct.unpack(\"<Q\", v.value[24:32])[0]\n            last_logon  = struct.unpack(\"<Q\", v.value[8:16])[0]\n            print(sk.name, ft(pw_last_set), ft(last_logon))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Terminal Services : première session",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "terminal-services-premi-re-session",
+      "phase": "analysis",
+      "title": "Terminal Services : première session",
+      "action": "Pour la première ouverture on relit Microsoft-Windows-TerminalServices-LocalSessionManager%4Operational.evtx (déchiffré) : EID 21 = *Session logon succeeded* → première connexion à 17:21:27 UTC = 18:21:27 CET.\n\nDocumented artifact:\nEID=21  t=2026-11-08 17:21:27 UTC  user=DESKTOP-DR7GDH8\\backup  addr=LOCAL\nEID=22  t=2026-11-08 17:21:28 UTC  user=DESKTOP-DR7GDH8\\backup  addr=LOCAL",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "Note timezone : le serveur est en W. Central Africa Standard Time (UTC+1, pas de DST). Les horodatages Windows (SAM, EVTX) sont stockés en UTC, à convertir en local pour matcher la convention utilisée par l'énoncé (déjà en +01:00 dans les logs Apache).\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:03:33.553658+00:00",
+  "updated_at": "2026-11-27T13:03:33.553676+00:00"
+}

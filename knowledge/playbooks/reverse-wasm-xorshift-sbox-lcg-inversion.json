@@ -1,0 +1,342 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "WASM module with exported memory/init/check functions",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "memory",
+      "description": "Initialized permutation table and target bytes dumped after module initialization",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 25,
+    "notes": "Fast once WAT is mapped; most time is confirming the chained state and rotation direction."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-wasm-xorshift-sbox-lcg-inversion",
+  "technique_id": "TECH-D688D1981C7D3051",
+  "name": "WASM gate inversion — runtime xorshift permutation with chained LCG byte checks",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "wasm",
+  "platform": "Browser WebAssembly passphrase gate (exported gate_init/gate_buf/check)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "WebAssembly",
+    "WAT",
+    "JavaScript",
+    "Node.js",
+    "xorshift32",
+    "LCG"
+  ],
+  "description": "A WASM module initializes a shuffled 256-byte permutation at runtime using xorshift32 and Fisher-Yates swaps, then validates each plaintext byte by indexing the permutation with a chained LCG/XOR-derived value, rotating the result, and comparing it to target bytes in linear memory. Because every operation is a bijection over byte values, the accepted input can be recovered sequentially without brute force by instantiating the module, dumping initialized memory, and algebraically inverting each step.",
+  "concept": "Recover the exact plaintext accepted by a runtime-initialized WASM byte checker using exported memory and algebraic inversion.",
+  "objective": "Recover the exact plaintext accepted by a runtime-initialized WASM byte checker using exported memory and algebraic inversion.",
+  "prerequisites": [],
+  "indicators": [
+    "gate.js loads a .wasm module, calls gate_init(), writes input into gate_buf(), and calls check(length)",
+    "gate_init fills a 256-byte identity table and shuffles it with xorshift32 (shifts 13, 17, 5) using Fisher-Yates swaps",
+    "check(length) requires an exact length and accumulates byte mismatches against a data-segment target",
+    "WAT shows a 256-entry byte table in linear memory and a loop with load8_u, xor, rem/and, and shifts"
+  ],
+  "flag_method": {
+    "method": "Instantiate the module, dump the runtime-shuffled table and target, invert the per-byte equation sequentially, and validate with the exported check function.",
+    "location": "Accepted input is recovered from the WASM linear-memory constraint check; it is not stored plaintext.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Dump the permutation from initialized runtime memory after gate_init instead of reusing raw .rodata or reimplementing the PRNG.",
+    "xorshift32 fingerprints include three shifts of 13, 17, and 5 followed by modulo/table-index swaps over a 0..255 permutation.",
+    "When a checker accumulates mismatches into a bitwise OR, there is no early-exit timing leak; invert the byte transform algebraically or solve with symbolic execution.",
+    "Verify the next-state assignment in WAT: it may be the LCG state XOR input byte rather than the permuted lookup value.",
+    "Use ROR8 to undo ROL8 and mask every intermediate to 8 bits; test both positive and negative candidates against the real WASM check."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-19"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a 42-byte browser gate: dumped runtime memory after gate_init, inverted the xorshift-shuffled permutation plus chained LCG/XOR/ROL check in Node, confirmed check(correct)=1 and check(wrong)=0, and confirmed the served page success message via Playwright.",
+    "evidence": "WAT disassembly, runtime memory dump, algebraic inverse script, Node check result, and browser end-to-end result.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-19T13:03:36.196186+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a 42-byte browser gate: dumped runtime memory after gate_init, inverted the xorshift-shuffled permutation plus chained LCG/XOR/ROL check in Node, confirmed check(correct)=1 and check(wrong)=0, and confirmed the served page success message via Playwright. WAT disassembly, runtime memory dump, algebraic inverse script, Node check result, and browser end-to-end result.",
+  "when": {
+    "signals": [
+      "WASM module with exported init/check/memory functions",
+      "runtime-generated permutation or S-box",
+      "per-position byte transformation combining PRNG, XOR, and table lookup"
+    ],
+    "services": [],
+    "os": "Any (Node.js / browser)",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "map-js-and-wat",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map JavaScript bridge and WASM memory layout",
+      "action": "Inspect the page script to identify exported init, buffer, and check functions, then disassemble the WASM to WAT. Record memory offsets for input, target bytes, permutation table, and initialized flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "wasm2wat module.wasm -o module.wat && sed -n '1,260p' module.wat",
+      "commands": [
+        {
+          "shell": "wasm2wat module.wasm -o module.wat && sed -n '1,260p' module.wat",
+          "description": "",
+          "expected": "Clear exported functions, fixed input length, data-segment target, and initialization routine."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Clear exported functions, fixed input length, data-segment target, and initialization routine.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use wasm-objdump -x -d or Ghidra/wasm-decompile if wasm2wat is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dump-runtime-memory",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Instantiate WASM and dump initialized tables",
+      "action": "Run the module in Node, call the init export, then read the shuffled permutation and target bytes directly from linear memory rather than reimplementing the PRNG by hand.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const fs=require('fs');\n(async()=>{\n const {instance}=await WebAssembly.instantiate(fs.readFileSync('module.wasm'));\n const e=instance.exports; e.gate_init();\n const m=new Uint8Array(e.memory.buffer);\n console.log(Buffer.from(m.slice(TARGET_OFFSET,TARGET_OFFSET+LEN)).toString('hex'));\n console.log(Buffer.from(m.slice(TABLE_OFFSET,TABLE_OFFSET+256)).toString('hex'));\n})();",
+      "language": "python",
+      "tool": "",
+      "expected": "A 256-byte permutation (all values 0..255 unique) and N target bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If exports are missing, instantiate with the same imports used by the page and call the init function through the module start path.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-and-invert-equation",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive and invert the per-byte equation",
+      "action": "Read the WAT loop carefully to determine the PRNG update, table index, bit rotation, comparison target, and next-state rule. Invert each operation: undo rotation with ROR, inverse the table with table[value]=index, and XOR back the PRNG-derived index mask.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const inv=new Array(256); table.forEach((v,i)=>inv[v]=i);\nlet out=[], s=SEED|0;\nfor(let i=0;i<N;i++){\n  const lcg=(Math.imul(s,A)+C)|0;\n  const r=i&7;\n  const t=target[i];\n  const unrot=r?(((t>>>r)|(t<<(8-r)))&0xff):t;\n  const c=inv[unrot] ^ ((lcg>>>SHIFT)&0xff);\n  out.push(c);\n  s=(lcg^c)|0; /* verify next-state rule from WAT */\n}\nconsole.log(Buffer.from(out).toString());",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the exact required byte length, with every inverse step matching the forward target.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck whether the next state uses the LCG value, the permuted value, or their XOR; also confirm whether rotation is ROL or ROR and whether the table is indexed before or after XOR.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-wasm-and-browser",
+      "order": 4,
+      "phase": "verification",
+      "title": "Verify with the real WASM export and served page",
+      "action": "Write the candidate into the input buffer and call check(length); then serve the folder and submit it through the real browser UI.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1",
+      "commands": [
+        {
+          "shell": "python3 -m http.server 8000 --bind 127.0.0.1",
+          "description": "",
+          "expected": "check(candidate) returns 1, check(wrong) returns 0, and the served page displays the success message."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "check(candidate) returns 1, check(wrong) returns 0, and the served page displays the success message.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If check fails, inspect the emitted bytes against target one index at a time and confirm code-point length equals the UTF-8 byte length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "map-js-and-wat",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map JavaScript bridge and WASM memory layout",
+      "action": "Inspect the page script to identify exported init, buffer, and check functions, then disassemble the WASM to WAT. Record memory offsets for input, target bytes, permutation table, and initialized flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "wasm2wat module.wasm -o module.wat && sed -n '1,260p' module.wat",
+      "commands": [
+        {
+          "shell": "wasm2wat module.wasm -o module.wat && sed -n '1,260p' module.wat",
+          "description": "",
+          "expected": "Clear exported functions, fixed input length, data-segment target, and initialization routine."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Clear exported functions, fixed input length, data-segment target, and initialization routine.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use wasm-objdump -x -d or Ghidra/wasm-decompile if wasm2wat is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "dump-runtime-memory",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Instantiate WASM and dump initialized tables",
+      "action": "Run the module in Node, call the init export, then read the shuffled permutation and target bytes directly from linear memory rather than reimplementing the PRNG by hand.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const fs=require('fs');\n(async()=>{\n const {instance}=await WebAssembly.instantiate(fs.readFileSync('module.wasm'));\n const e=instance.exports; e.gate_init();\n const m=new Uint8Array(e.memory.buffer);\n console.log(Buffer.from(m.slice(TARGET_OFFSET,TARGET_OFFSET+LEN)).toString('hex'));\n console.log(Buffer.from(m.slice(TABLE_OFFSET,TABLE_OFFSET+256)).toString('hex'));\n})();",
+      "language": "python",
+      "tool": "",
+      "expected": "A 256-byte permutation (all values 0..255 unique) and N target bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If exports are missing, instantiate with the same imports used by the page and call the init function through the module start path.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-and-invert-equation",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Derive and invert the per-byte equation",
+      "action": "Read the WAT loop carefully to determine the PRNG update, table index, bit rotation, comparison target, and next-state rule. Invert each operation: undo rotation with ROR, inverse the table with table[value]=index, and XOR back the PRNG-derived index mask.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "const inv=new Array(256); table.forEach((v,i)=>inv[v]=i);\nlet out=[], s=SEED|0;\nfor(let i=0;i<N;i++){\n  const lcg=(Math.imul(s,A)+C)|0;\n  const r=i&7;\n  const t=target[i];\n  const unrot=r?(((t>>>r)|(t<<(8-r)))&0xff):t;\n  const c=inv[unrot] ^ ((lcg>>>SHIFT)&0xff);\n  out.push(c);\n  s=(lcg^c)|0; /* verify next-state rule from WAT */\n}\nconsole.log(Buffer.from(out).toString());",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the exact required byte length, with every inverse step matching the forward target.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Recheck whether the next state uses the LCG value, the permuted value, or their XOR; also confirm whether rotation is ROL or ROR and whether the table is indexed before or after XOR.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-wasm-and-browser",
+      "order": 4,
+      "phase": "verification",
+      "title": "Verify with the real WASM export and served page",
+      "action": "Write the candidate into the input buffer and call check(length); then serve the folder and submit it through the real browser UI.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1",
+      "commands": [
+        {
+          "shell": "python3 -m http.server 8000 --bind 127.0.0.1",
+          "description": "",
+          "expected": "check(candidate) returns 1, check(wrong) returns 0, and the served page displays the success message."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "check(candidate) returns 1, check(wrong) returns 0, and the served page displays the success message.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If check fails, inspect the emitted bytes against target one index at a time and confirm code-point length equals the UTF-8 byte length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "wasm2wat",
+    "wasm-objdump",
+    "node",
+    "python3",
+    "wasm-interp"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-19T13:03:36.197072+00:00",
+  "updated_at": "2026-12-19T13:03:39.415157+00:00"
+}

@@ -1,0 +1,190 @@
+{
+  "id": "r3kapig-writeup-e5ed211f642d",
+  "technique_id": "TECH-C9A79782EF80E011",
+  "name": "BroadcastTest",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "20200507 De 1 TaCTF BroadcastTest",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Java"
+  ],
+  "description": "We reverse the apk and find out that we only have 4 classes: MainActivity$Message, Receiver1-3. and MainActivity$Message implement from Parcelable class. Receiver1 is exported. It receive global broadcast and send the bundle to Receiver2. Receiver2 and Recevier3 isn't exported, so they can only receive broadcasts from this apk. The procedure is 1. Receiver1 receive the data from broadcast, and decode it by base64, then marshall it to a bundle, and send it as a broadcast to Receiver2. 2. Receiver2 check the \"command\", assert value != 'getflag', then send it to Receiver3. 3. Receiver3 check the \"command\", assert value == 'getflag. I search the parcel and bundle then find this article and CVE-2",
+  "concept": "We reverse the apk and find out that we only have 4 classes: MainActivity$Message, Receiver1-3. and MainActivity$Message implement from Parcelable class. Receiver1 is exported. It receive global broadcast and send the bundle to Receiver2. Receiver2 and Recevier3 isn't exported, so they can only receive broadcasts from this apk. The procedure is 1. Receiver1 receive the data from broadcast, and decode it by base64, then marshall it to a bundle, and send it as a broadcast to Receiver2. 2. Receiver2 check the \"command\", assert value != 'getflag', then send it to Receiver3. 3. Receiver3 check the \"command\", assert value == 'getflag. I search the parcel and bundle then find this article and CVE-2",
+  "objective": "Reproduce the documented solution for BroadcastTest and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "theory",
+    "theory (command 2)",
+    "theory (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20200507-De1taCTF-BroadcastTest/README.md",
+    "author": "r3kapig",
+    "license": "not stated",
+    "path": "20200507-De1taCTF-BroadcastTest/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-26T11:05:51.530088+00:00",
+    "content_sha256": "73be07a24bd9bf80f175196cef52b74e09a74b0ed293fc1c68c401b4051b15a3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "1dea4617ffc3e47251d268375806081015e9781fe40336005908aeb619ff8186",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20200507-De1taCTF-BroadcastTest/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20200507-De1taCTF-BroadcastTest/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:05:51.530134+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "BroadcastTest",
+      "encoding",
+      "20200507 De 1 TaCTF BroadcastTest"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "theory",
+      "phase": "analysis",
+      "title": "theory",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\n\n`writeString`will put '\\0' to the end of string. \nPAD_SIZE will make the length of unit be the multipiles of 4.\n\n### Exploit\n`MainActivity$Message` is a class implementing from `Parceable`.\nThere are two type-difference:\n1.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "theory-command-2",
+      "phase": "analysis",
+      "title": "theory (command 2)",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\nThrough test I found that the first type-difference which in byte and int will not create influence, because of PAD_SIZE.\nSo the second type-difference will cover 4 bytes after `Message` object every times `readFromParcel` and `writeToParcel`.\n\nThe intent of this challenge is to hide a key-value pair `'command'='getflag'`, and expose it when it reads again.\n\nThe order of bundle is 'length of key, content of key, type of value, length of value, content of value'.\n\nIt means that the writing will cover `length of key` and make the first 4 bytes of origin `content of key` the new `length of key`.\n\nSo we can construct this payload:\n\n|Message|len_key|content_key|type_value|len_value|content_value|\n|--|--|--|--|--|--|\n|pad|15 00 00 00|07 00 00 00 \"command\" 00 00 00 00 00 00 07 00 00 00 \"getflag\" 00 00| 00 00 00 00|03 00 00 00| \"pad\" |\n|pad 15 00 00 00|07 00 00 00| \"command\" 00 00|00 00 00 00|07 00 00 00|\"getflag\" 00 00|\n\nThe format of string is UTF-16, two bytes every c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "theory-command-3",
+      "phase": "analysis",
+      "title": "theory (command 3)",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\nBut marshaling shows that fake_key contains 3 zero char after 'getflag'. It costs 6 bytes.\nI search it and find that `writeString` method will put '\\0' to the end of string, then pad size.\n\nBut if I remove the zero, `writeString(\"\\7\\0command\\0\\0\\0\\7\\0getflag\")`, the end zero will be at the end. It costs 44 bytes without padding.\nThe structure is \n\n|Message|len_key|content_key|type_value|len_value|content_value|len_key2|content_key2|type_value2|len_value2|content_value2|\n|--|--|--|--|--|--|--|--|--|--|--|\n|pad|15 00 00 00|07 00 00 00 \"command\" 00 00 00 00 00 00 07 00 00 00 \"getflag\" 00 00| 00 00 00 00|01 00 00 00| \"1\" | 07 00 00 00 | \"command\" | 00 00 00 00| 00 00 00 00 | null|\n|pad 15 00 00 00|07 00 00 00| \"command\" 00 00|00 00 00 00|07 00 00 00|\"getflag\" 00 00 | 00 00 00 00 | 01 00 00 00 | \"1\" | 07 00 00 00 | \"command\"|\n\nWe can find the `type_value2` is error.\nSo we need to construct `fake_value1=\"\"`.\n\n|Message|len_key|content_key|type_value|len_value|content_va",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "theory",
+      "phase": "analysis",
+      "title": "theory",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\n\n`writeString`will put '\\0' to the end of string. \nPAD_SIZE will make the length of unit be the multipiles of 4.\n\n### Exploit\n`MainActivity$Message` is a class implementing from `Parceable`.\nThere are two type-difference:\n1.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "theory-command-2",
+      "phase": "analysis",
+      "title": "theory (command 2)",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\nThrough test I found that the first type-difference which in byte and int will not create influence, because of PAD_SIZE.\nSo the second type-difference will cover 4 bytes after `Message` object every times `readFromParcel` and `writeToParcel`.\n\nThe intent of this challenge is to hide a key-value pair `'command'='getflag'`, and expose it when it reads again.\n\nThe order of bundle is 'length of key, content of key, type of value, length of value, content of value'.\n\nIt means that the writing will cover `length of key` and make the first 4 bytes of origin `content of key` the new `length of key`.\n\nSo we can construct this payload:\n\n|Message|len_key|content_key|type_value|len_value|content_value|\n|--|--|--|--|--|--|\n|pad|15 00 00 00|07 00 00 00 \"command\" 00 00 00 00 00 00 07 00 00 00 \"getflag\" 00 00| 00 00 00 00|03 00 00 00| \"pad\" |\n|pad 15 00 00 00|07 00 00 00| \"command\" 00 00|00 00 00 00|07 00 00 00|\"getflag\" 00 00|\n\nThe format of string is UTF-16, two bytes every c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "theory-command-3",
+      "phase": "analysis",
+      "title": "theory (command 3)",
+      "action": "Android can marshal an object by implementing from Parceable. The class must implement writeToParcel and readFromParcel method to describe how to marshal and unmarshal. Parcelable object needs to be taken by Bundle, which is a hashmap. Bundle can be put key-value by PutExtra(key, value). The type of value can be int, Boolean, String or Parcelable object etc. // Keep in sync with frameworks/native/include/private/binder/ParcelValTypes.h. private static final int VAL_NULL = -1; private static fina\n\nDocumented artifact:\nBut marshaling shows that fake_key contains 3 zero char after 'getflag'. It costs 6 bytes.\nI search it and find that `writeString` method will put '\\0' to the end of string, then pad size.\n\nBut if I remove the zero, `writeString(\"\\7\\0command\\0\\0\\0\\7\\0getflag\")`, the end zero will be at the end. It costs 44 bytes without padding.\nThe structure is \n\n|Message|len_key|content_key|type_value|len_value|content_value|len_key2|content_key2|type_value2|len_value2|content_value2|\n|--|--|--|--|--|--|--|--|--|--|--|\n|pad|15 00 00 00|07 00 00 00 \"command\" 00 00 00 00 00 00 07 00 00 00 \"getflag\" 00 00| 00 00 00 00|01 00 00 00| \"1\" | 07 00 00 00 | \"command\" | 00 00 00 00| 00 00 00 00 | null|\n|pad 15 00 00 00|07 00 00 00| \"command\" 00 00|00 00 00 00|07 00 00 00|\"getflag\" 00 00 | 00 00 00 00 | 01 00 00 00 | \"1\" | 07 00 00 00 | \"command\"|\n\nWe can find the `type_value2` is error.\nSo we need to construct `fake_value1=\"\"`.\n\n|Message|len_key|content_key|type_value|len_value|content_va",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "It will write len of total, magic number, and key-value pairs. \nFrom `BaseBundle.writeToParcelInner`:\n...\n`pacel.writeArrayMapInternal` will write the number of hashmap, then key and value.\n...\n`writeValue` will write the type and value. If the type is Parceable, writing will call `writeParcelable` method, which call `writeToParcel` in `Parcelable` object.\n...\nWe can use this code to get the bytes from marshal.\n...\n2.\n...\n### Other\nI use this payload1 in match:\n...\nFor validating my suppose, I use payload3:\n...\nSo I think the value of hash is important to pwn the vulnerability.\nThe value of hash of key is `-1841832101`, so we just need to find a key with lower hash.\n...\n[This](./gen_payload.zip) is a project of AndroidStudio which can generate the exploit payload.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:05:51.709294+00:00",
+  "updated_at": "2026-11-26T11:05:51.709306+00:00"
+}

@@ -1,0 +1,320 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "custom protocol",
+    "P2P",
+    "multiplex",
+    "pcap reassembly"
+  ],
+  "related_techniques": [
+    "pcap-analysis",
+    "zlib"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Raw stream and framing",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Ordered segments and decompressed payload",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered flag or file",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Stream extracted",
+      "Segments ordered and decompressed",
+      "Flag reconstructed"
+    ],
+    "artifacts": [
+      "reassembled.bin",
+      "mapping script"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "zlib decompress fails",
+      "likely_cause": "Wrong segment boundaries or raw deflate",
+      "alternative": "Try zlib.decompressobj, raw deflate, or per-segment decompression",
+      "next_technique": "pcap-analysis"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Protocol framing is the only real variable."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-custom-p2p-pcap-reassembly",
+  "technique_id": "TECH-E8FB93BB21A2FD63",
+  "name": "Custom P2P/multiplex PCAP reassembly",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "Custom TCP protocol in a PCAP",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "TCP",
+    "PCAP",
+    "zlib",
+    "custom protocol"
+  ],
+  "description": "A custom P2P/multiplex protocol splits a payload into indexed segments, often as flag[n]=<hex> or framed chunks. Extract the stream, sort by index, concatenate, hex-decode, and zlib-decompress; then map recovered chunk hashes to characters to rebuild the flag.",
+  "concept": "Custom protocols still leave ordered fragments; index sorting plus decompression reconstructs the payload without a protocol dissector.",
+  "objective": "Reassemble a file or flag from a custom multiplexed TCP stream.",
+  "prerequisites": [],
+  "indicators": [
+    "PCAP with a custom protocol",
+    "Segments labeled flag[n] or chunk ids",
+    "Hex or zlib-compressed payloads",
+    "No standard dissector"
+  ],
+  "flag_method": {
+    "method": "Read the reconstructed payload or mapped characters.",
+    "location": "Reassembled stream/file.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Custom protocols often keep a simple index in each frame.",
+    "Sort before concatenating; captures are rarely in order.",
+    "Hex + zlib is a common CTF framing."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Synthetic fixture 2026-12-02: five shuffled flag[n]=zlib-hex segments were parsed, ordered, decompressed, and MD5-mapped to characters; output matched FLAG{p2p_reassembly_works}. Original PCAP not reproduced.",
+    "evidence": "synthetic reassembly output matched expected string; md5-to-char map verified",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:57:48.764052+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Synthetic fixture 2026-12-02: five shuffled flag[n]=zlib-hex segments were parsed, ordered, decompressed, and MD5-mapped to characters; output matched FLAG{p2p_reassembly_works}. Original PCAP not reproduced. synthetic reassembly output matched expected string; md5-to-char map verified",
+  "when": {
+    "signals": [
+      "custom protocol",
+      "multiplex",
+      "P2P",
+      "indexed segments"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "stream",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract the raw stream",
+      "action": "Follow the TCP stream or export the payload bytes, then inspect the framing.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {attachment} -q -z follow,tcp,raw,0 | head -40",
+      "commands": [
+        {
+          "shell": "tshark -r {attachment} -q -z follow,tcp,raw,0 | head -40",
+          "description": "",
+          "expected": "Repeating framed records with an index and hex/blob payload."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Repeating framed records with an index and hex/blob payload.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use scapy to reassemble TCP segments in order.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "order",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Sort and concatenate by index",
+      "action": "Parse the index from each record, sort, and join the payload hex.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re, zlib\nraw = open('stream.txt').read()\nparts = re.findall(r'flag\\[(\\d+)\\]=([0-9a-fA-F]+)', raw)\nordered = sorted(((int(i), bytes.fromhex(h)) for i, h in parts), key=lambda x: x[0])\nout = b''.join(zlib.decompress(b) for _, b in ordered)\nopen('reassembled.bin','wb').write(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "A decompressed payload (image, text, or chunk set).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the regex/framing to the actual header format; check zlib vs raw deflate.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 3,
+      "phase": "verification",
+      "title": "Map recovered chunks to characters",
+      "action": "Hash each recovered chunk and map the digest to a character, then assemble the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nmapping = {hashlib.md5(bytes([c])).hexdigest(): chr(c) for c in range(32, 127)}\nflag = ''.join(mapping[hashlib.md5(chunk).hexdigest()] for chunk in chunks)\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "The reconstructed flag or file.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try SHA-1/SHA-256 and a sorted chunk order if MD5 does not match.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "stream",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract the raw stream",
+      "action": "Follow the TCP stream or export the payload bytes, then inspect the framing.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {attachment} -q -z follow,tcp,raw,0 | head -40",
+      "commands": [
+        {
+          "shell": "tshark -r {attachment} -q -z follow,tcp,raw,0 | head -40",
+          "description": "",
+          "expected": "Repeating framed records with an index and hex/blob payload."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Repeating framed records with an index and hex/blob payload.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use scapy to reassemble TCP segments in order.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "order",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Sort and concatenate by index",
+      "action": "Parse the index from each record, sort, and join the payload hex.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import re, zlib\nraw = open('stream.txt').read()\nparts = re.findall(r'flag\\[(\\d+)\\]=([0-9a-fA-F]+)', raw)\nordered = sorted(((int(i), bytes.fromhex(h)) for i, h in parts), key=lambda x: x[0])\nout = b''.join(zlib.decompress(b) for _, b in ordered)\nopen('reassembled.bin','wb').write(out)",
+      "language": "python",
+      "tool": "",
+      "expected": "A decompressed payload (image, text, or chunk set).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the regex/framing to the actual header format; check zlib vs raw deflate.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 3,
+      "phase": "verification",
+      "title": "Map recovered chunks to characters",
+      "action": "Hash each recovered chunk and map the digest to a character, then assemble the flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nmapping = {hashlib.md5(bytes([c])).hexdigest(): chr(c) for c in range(32, 127)}\nflag = ''.join(mapping[hashlib.md5(chunk).hexdigest()] for chunk in chunks)\nprint(flag)",
+      "language": "python",
+      "tool": "",
+      "expected": "The reconstructed flag or file.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try SHA-1/SHA-256 and a sorted chunk order if MD5 does not match.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "scapy",
+    "python3",
+    "zlib"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.391471+00:00",
+  "updated_at": "2026-12-02T15:57:48.765096+00:00"
+}

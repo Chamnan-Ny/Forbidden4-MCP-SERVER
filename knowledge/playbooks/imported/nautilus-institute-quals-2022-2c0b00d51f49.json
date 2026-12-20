@@ -1,0 +1,169 @@
+{
+  "id": "nautilus-institute-quals-2022-2c0b00d51f49",
+  "technique_id": "TECH-DB08D48312698CC9",
+  "name": "Crypto Chall",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "Quals 2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https",
+    "docker"
+  ],
+  "technologies": [
+    "Python",
+    ".NET",
+    "Docker"
+  ],
+  "description": "Given: x86-64 stripped (and fno-rtti) C++ binary. Compiled without optimizations. High Level Summary: The bug is a type confusion: the C++ smart pointer, shared_ptr, which does reference counting, doesn't increment the reference count when it's passed by reference to a C++ lambda. If that closure persists after the last reference to the shared_ptr is decremented, its memory will be freed which, if abused correctly, can result in a type confusion. But you're very constrained in how you can read from and write to that freed memory. You have to reverse engineer RSA operations to leak an VTable address and then find a valid public exponent for an RSA key that will calculate a modular inverse equ",
+  "concept": "Given: x86-64 stripped (and fno-rtti) C++ binary. Compiled without optimizations. High Level Summary: The bug is a type confusion: the C++ smart pointer, shared_ptr, which does reference counting, doesn't increment the reference count when it's passed by reference to a C++ lambda. If that closure persists after the last reference to the shared_ptr is decremented, its memory will be freed which, if abused correctly, can result in a type confusion. But you're very constrained in how you can read from and write to that freed memory. You have to reverse engineer RSA operations to leak an VTable address and then find a valid public exponent for an RSA key that will calculate a modular inverse equ",
+  "objective": "Reproduce the documented solution for Crypto Chall and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Bug",
+    "Exploit"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Nautilus-Institute/quals-2022",
+    "url": "https://github.com/Nautilus-Institute/quals-2022/blob/b71ad8a555dea27498fa5173c0489333ddfb9359/cryptochall/README.md",
+    "author": "Nautilus-Institute",
+    "license": "MIT",
+    "path": "cryptochall/README.md",
+    "commit": "b71ad8a555dea27498fa5173c0489333ddfb9359",
+    "retrieved_at": "2026-11-26T14:59:17.398112+00:00",
+    "content_sha256": "1bc023ffe00973e8c91aa6c0cf5782b118b8b5fd68b72e8475529a1488206e6c",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "17dd541f97220a054080d1586c5d6d5de54b322ccaa35da3ec67b7a2745a3ee7",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Nautilus-Institute/quals-2022/blob/b71ad8a555dea27498fa5173c0489333ddfb9359/cryptochall/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nautilus-Institute/quals-2022/blob/b71ad8a555dea27498fa5173c0489333ddfb9359/cryptochall/README.md"
+  ],
+  "source_repository": "Nautilus-Institute/quals-2022",
+  "author": "Nautilus-Institute",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T14:59:17.398203+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Crypto Chall",
+      "rsa",
+      "Quals 2022"
+    ],
+    "services": [
+      "https",
+      "docker"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "bug",
+      "phase": "analysis",
+      "title": "Bug",
+      "action": "p and q are passed by reference to the lambda and their ref pointers are not incremented. When p and q go out of scope in main, their heap pointers are freed even though references to the p and q shared_ptr stack objects remains. As long as those don't get clobbered, the heap pointers will remain and the chunks pointed to will be popped off the tcache freed list when new chunks are allocated. totient_ is called if you use the same key to decrypt 10 times. This is what the source code looked like",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "unsigned int RSA::createKey(shared_ptr e, shared_ptr p, shared_ptr q){\n    ...\n    totient_ =  [&](shared_ptr ee) {\n              *p -= 1;\n              *q -= 1;\n              BigInt euler = (*p)*(*q);\n              BigInt tmp;\n              while (*q != 0) {\n                tmp = *q;\n                *q = *p % *q;\n                *p = tmp;\n              }\n              *p = euler / *p;\n              *p = inv(*ee, *p);\n              return *p;\n        };\n    ...\n }",
+      "language": "cpp",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "1. Allocate RSA obj 2. Allocate MES obj -> p This is the same size as a BigInt obj, has VTable pointer at top, followed by a b64 symbol lookup char[] and followed by a very helpful value of 0x16 which wil be interpreted by BigInt as the number of digits 3. Allocate a ROT14 obj -> BigInt(14) -> q ROT14 chunk is smaller than BigInt but contains a BigInt object of value 14, which goes in q. 4. Decrypt 10 times, which allows you to call totient_ function: 6. Use MES vtable address to find address of\n\nDocumented artifact:\np = 0x48474645444342410000 \n    q = 0xd\n    d = e ^ (-1) mod λ(p - 1, q - 1)\n    d is returned",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "bug",
+      "phase": "analysis",
+      "title": "Bug",
+      "action": "p and q are passed by reference to the lambda and their ref pointers are not incremented. When p and q go out of scope in main, their heap pointers are freed even though references to the p and q shared_ptr stack objects remains. As long as those don't get clobbered, the heap pointers will remain and the chunks pointed to will be popped off the tcache freed list when new chunks are allocated. totient_ is called if you use the same key to decrypt 10 times. This is what the source code looked like",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "unsigned int RSA::createKey(shared_ptr e, shared_ptr p, shared_ptr q){\n    ...\n    totient_ =  [&](shared_ptr ee) {\n              *p -= 1;\n              *q -= 1;\n              BigInt euler = (*p)*(*q);\n              BigInt tmp;\n              while (*q != 0) {\n                tmp = *q;\n                *q = *p % *q;\n                *p = tmp;\n              }\n              *p = euler / *p;\n              *p = inv(*ee, *p);\n              return *p;\n        };\n    ...\n }",
+      "language": "cpp",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "1. Allocate RSA obj 2. Allocate MES obj -> p This is the same size as a BigInt obj, has VTable pointer at top, followed by a b64 symbol lookup char[] and followed by a very helpful value of 0x16 which wil be interpreted by BigInt as the number of digits 3. Allocate a ROT14 obj -> BigInt(14) -> q ROT14 chunk is smaller than BigInt but contains a BigInt object of value 14, which goes in q. 4. Decrypt 10 times, which allows you to call totient_ function: 6. Use MES vtable address to find address of\n\nDocumented artifact:\np = 0x48474645444342410000 \n    q = 0xd\n    d = e ^ (-1) mod λ(p - 1, q - 1)\n    d is returned",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "socat",
+    "python",
+    "pwntools",
+    "file",
+    "docker",
+    "sage"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T14:59:18.175281+00:00",
+  "updated_at": "2026-11-26T14:59:18.175298+00:00"
+}

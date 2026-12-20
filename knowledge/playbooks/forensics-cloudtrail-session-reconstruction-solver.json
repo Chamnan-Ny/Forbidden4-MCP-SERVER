@@ -1,0 +1,680 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "CloudTrail forensics",
+    "AWS incident reconstruction",
+    "AssumeRole pivot",
+    "S3 access log REST.GET.OBJECT"
+  ],
+  "related_techniques": [
+    "forensics-tech-cloud-forensics-aws-azure-gcp-incident-triage-0a840d64"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "CloudTrail lookup-events JSON export",
+      "required": true,
+      "source": "aws cloudtrail lookup-events"
+    },
+    {
+      "kind": "artifact",
+      "description": "S3 server access logs for the scoped bucket",
+      "required": false,
+      "source": "log-delivery bucket"
+    },
+    {
+      "kind": "output",
+      "description": "Ordered attacker event timeline with IPs and identities",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [
+    {
+      "kind": "tool",
+      "description": "jq is installed",
+      "command": "jq --version",
+      "expected": "jq-1.x"
+    },
+    {
+      "kind": "tool",
+      "description": "aws CLI is installed",
+      "command": "aws --version",
+      "expected": "aws-cli/2.x"
+    }
+  ],
+  "tool_details": [
+    {
+      "name": "aws cli",
+      "version": "",
+      "install": "",
+      "docs": "https://docs.aws.amazon.com/cli/",
+      "required": true
+    },
+    {
+      "name": "jq",
+      "version": "",
+      "install": "",
+      "docs": "https://jqlang.github.io/jq/",
+      "required": true
+    }
+  ],
+  "expected_results": {
+    "success_criteria": [
+      "One attacker IP identified by a unique destructive call",
+      "Full ordered session with the AssumeRole pivot",
+      "Exfiltrated object and S3 operation identified"
+    ],
+    "artifacts": [
+      "events.json",
+      "ordered timeline",
+      "S3 access-log line"
+    ],
+    "confidence": "high when a rare destructive call exists and access logs are available"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Multiple IPs own destructive calls",
+      "likely_cause": "Shared role or distributed attack",
+      "alternative": "Pivot on the AssumeRole chain and caller ARN instead of a single IP",
+      "next_technique": "STS session reconstruction"
+    },
+    {
+      "symptom": "No S3 access logs",
+      "likely_cause": "Bucket logging disabled",
+      "alternative": "Report the CloudTrail GetObject event and its requestParameters",
+      "next_technique": "CloudTrail data-event analysis"
+    }
+  ],
+  "difficulty_rationale": "Requires the listed tooling and a correctly scoped lab target; steps are mechanical once prerequisites are met.",
+  "estimated_time": {
+    "min_minutes": 30,
+    "max_minutes": 90,
+    "notes": "Depends on event volume and whether S3 access logs are available."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "forensics-cloudtrail-session-reconstruction-solver",
+  "technique_id": "TECH-5227D1068AD25AC5",
+  "name": "CloudTrail - reconstruct an attacker session from a cold event dump",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "cloud",
+  "platform": "AWS CloudTrail / cloud incident forensics",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "AWS CloudTrail",
+    "S3 server access logs",
+    "IAM",
+    "STS AssumeRole",
+    "SQS"
+  ],
+  "description": "Turn a large CloudTrail lookup-events dump into a readable attacker timeline: split internal from external traffic, anchor on the rarest destructive API call, reconstruct the IAM-to-AssumedRole pivot, and cross-reference S3 access logs for the exfiltration operation.",
+  "concept": "CloudTrail event triage by source IP and identity, rare-event anchoring on PurgeQueue, AssumeRole pivot reconstruction, and S3 server access log cross-reference for REST.GET.OBJECT.",
+  "objective": "Identify the attacker IP, reconstruct the full session in order, and identify the exfiltrated object and access-log operation.",
+  "prerequisites": [
+    "aws CLI with read-only access to the scoped account",
+    "jq",
+    "CloudTrail lookup-events export"
+  ],
+  "indicators": [
+    "One source IP owns the only PurgeQueue call",
+    "userIdentity.userName null for AssumedRole events",
+    "Denied GetSecretValue calls followed by one success",
+    "CloudTrail GetObject and S3 REST.GET.OBJECT for the same key"
+  ],
+  "flag_method": {
+    "method": "Answer the scoped forensic questions from the reconstructed timeline and access-log fields",
+    "location": "CloudTrail JSON and S3 access logs",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Volume alone is a poor attacker indicator; internal shift traffic can dominate the dataset.",
+    "A unique destructive call is a stronger anchor than the busiest external IP.",
+    "A null userIdentity.userName often marks an AssumedRole session, which is itself a pivot signal.",
+    "CloudTrail eventName and S3 access-log operation are different vocabularies for the same call."
+  ],
+  "negative_results": [
+    "Sorting by event count alone misidentifies the busiest external recon IP as the attacker."
+  ],
+  "source": {
+    "repository": "hackthebox/cyber-apocalypse-ctf-2026",
+    "url": "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/cloud/Empty%20Chairs/README.md",
+    "author": "Hack The Box / challenge author",
+    "license": "see repository",
+    "path": "cloud/Empty Chairs/README.md",
+    "commit": "9f0a3510866870cff3447ad1a21645c1c911d753",
+    "retrieved_at": "2026-11-28",
+    "source_urls": [
+      "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/cloud/Empty%20Chairs/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/cloud/Empty%20Chairs/README.md"
+  ],
+  "source_repository": "hackthebox/cyber-apocalypse-ctf-2026",
+  "author": "Hack The Box / challenge author",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public source document. Not independently executed in this environment.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "source_document",
+    "reviewer": "",
+    "updated_at": "2026-11-28T08:19:39.425326+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public source document. Not independently executed in this environment.",
+  "when": {
+    "signals": [
+      "cloudtrail lookup-events JSON",
+      "thousands of events",
+      "mixed internal and external source IPs",
+      "AssumeRole or PurgeQueue in the dataset",
+      "S3 access logs available separately"
+    ],
+    "not_for": [
+      "No CloudTrail export and no access to the account",
+      "Single-event challenges with no timeline"
+    ],
+    "services": [
+      "cloudtrail",
+      "s3",
+      "iam",
+      "sqs",
+      "kms",
+      "sns",
+      "dynamodb"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "export-events",
+      "order": 1,
+      "phase": "collection",
+      "title": "Export the event dump",
+      "action": "Pull every recorded event and confirm the volume before filtering.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "aws cli",
+        "jq"
+      ],
+      "command": "aws cloudtrail lookup-events --output json > events.json; jq '.Events | length' events.json",
+      "commands": [
+        {
+          "shell": "aws cloudtrail lookup-events --output json > events.json; jq '.Events | length' events.json",
+          "description": "",
+          "expected": "Event count in the thousands"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Event count in the thousands",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the supplied events.json if API access is not available.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "condensed-timeline",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build a condensed timeline",
+      "action": "Flatten CloudTrailEvent JSON and print time, event, source IP, identity, and error code, excluding loopback.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress != \"127.0.0.1\") | [.eventTime, .eventName, (.sourceIPAddress // \"?\"), (.userIdentity.userName // (.userIdentity.sessionContext.sessionIssuer.userName // \"?\")), (.errorCode // \"\")] | join(\"  \")' events.json | sort | head -50",
+      "commands": [
+        {
+          "shell": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress != \"127.0.0.1\") | [.eventTime, .eventName, (.sourceIPAddress // \"?\"), (.userIdentity.userName // (.userIdentity.sessionContext.sessionIssuer.userName // \"?\")), (.errorCode // \"\")] | join(\"  \")' events.json | sort | head -50",
+          "description": "",
+          "expected": "Chronological event lines with internal and external IPs"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Chronological event lines with internal and external IPs",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the loopback filter if the investigator uses another address.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "split-internal-external",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Count by source IP and identity",
+      "action": "Separate the high-volume internal shift traffic from external addresses and identify identities that span both.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort",
+        "uniq"
+      ],
+      "command": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | .sourceIPAddress' events.json | sort | uniq -c | sort -rn",
+      "commands": [
+        {
+          "shell": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | .sourceIPAddress' events.json | sort | uniq -c | sort -rn",
+          "description": "",
+          "expected": "Internal 10.x addresses dominate; a small set of external IPs stands out"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Internal 10.x addresses dominate; a small set of external IPs stands out",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Then group by userIdentity.userName to see which identity owns the external IPs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "anchor-rare-destructive-event",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Anchor on the rarest destructive API call",
+      "action": "Find the destructive call that occurs exactly once and use its source IP as the attacker anchor.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.eventName == \"PurgeQueue\")] | first | .sourceIPAddress' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.eventName == \"PurgeQueue\")] | first | .sourceIPAddress' events.json",
+          "description": "",
+          "expected": "Single attacker IP owning PurgeQueue"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Single attacker IP owning PurgeQueue",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no PurgeQueue exists, anchor on DeleteTrail, StopLogging, DeleteBucket, or the rarest state-changing call.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-session",
+      "order": 5,
+      "phase": "analysis",
+      "title": "Reconstruct the attacker session in order",
+      "action": "Filter to the anchor IP, sort by time, and read the identity pivot from IAMUser to AssumedRole.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress == \"<ATTACKER_IP>\")] | sort_by(.eventTime)[] | [.eventTime, .eventName, (.userIdentity.sessionContext.sessionIssuer.userName // .userIdentity.userName // \"?\"), (.errorCode // \"ok\")] | join(\"  \")' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress == \"<ATTACKER_IP>\")] | sort_by(.eventTime)[] | [.eventTime, .eventName, (.userIdentity.sessionContext.sessionIssuer.userName // .userIdentity.userName // \"?\"), (.errorCode // \"ok\")] | join(\"  \")' events.json",
+          "description": "",
+          "expected": "Ordered session including denied reads, AssumeRole, queue operations, Decrypt, Publish, GetObject, and PurgeQueue"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Ordered session including denied reads, AssumeRole, queue operations, Decrypt, Publish, GetObject, and PurgeQueue",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Include requestParameters for the target queue, bucket, and key.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "cross-reference-s3-logs",
+      "order": 6,
+      "phase": "analysis",
+      "title": "Cross-reference the exfiltration in S3 access logs",
+      "action": "List and sync the scoped access-log bucket, then grep for the exact object key and attacker IP to recover the S3 operation field.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "aws cli",
+        "grep"
+      ],
+      "command": "aws s3 sync s3://<LOG_BUCKET>/<PREFIX>/ /tmp/access-logs/; grep <OBJECT_KEY> /tmp/access-logs/* | grep <ATTACKER_IP>",
+      "commands": [
+        {
+          "shell": "aws s3 sync s3://<LOG_BUCKET>/<PREFIX>/ /tmp/access-logs/; grep <OBJECT_KEY> /tmp/access-logs/* | grep <ATTACKER_IP>",
+          "description": "",
+          "expected": "S3 access-log line with REST.GET.OBJECT and the caller ARN"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "S3 access-log line with REST.GET.OBJECT and the caller ARN",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs are not accessible, report the CloudTrail GetObject event and note the missing access-log layer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 180,
+      "risk": "low"
+    },
+    {
+      "id": "establish-boundary",
+      "order": 7,
+      "phase": "verification",
+      "title": "Establish the pre-attack boundary",
+      "action": "Find the last legitimate internal use of the affected resource before the attacker session starts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress | startswith(\"10.\")) | select(.eventName == \"ReceiveMessage\") | select((.requestParameters.queueUrl // .requestParameters.QueueUrl // \"\") | contains(\"<QUEUE_NAME>\"))] | sort_by(.eventTime) | last | [.eventTime, .sourceIPAddress] | join(\"  \")' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress | startswith(\"10.\")) | select(.eventName == \"ReceiveMessage\") | select((.requestParameters.queueUrl // .requestParameters.QueueUrl // \"\") | contains(\"<QUEUE_NAME>\"))] | sort_by(.eventTime) | last | [.eventTime, .sourceIPAddress] | join(\"  \")' events.json",
+          "description": "",
+          "expected": "Last internal drain timestamp preceding the first attacker call"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Last internal drain timestamp preceding the first attacker call",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Widen the internal prefix if the environment uses a different private range.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "export-events",
+      "order": 1,
+      "phase": "collection",
+      "title": "Export the event dump",
+      "action": "Pull every recorded event and confirm the volume before filtering.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "aws cli",
+        "jq"
+      ],
+      "command": "aws cloudtrail lookup-events --output json > events.json; jq '.Events | length' events.json",
+      "commands": [
+        {
+          "shell": "aws cloudtrail lookup-events --output json > events.json; jq '.Events | length' events.json",
+          "description": "",
+          "expected": "Event count in the thousands"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Event count in the thousands",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the supplied events.json if API access is not available.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "condensed-timeline",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build a condensed timeline",
+      "action": "Flatten CloudTrailEvent JSON and print time, event, source IP, identity, and error code, excluding loopback.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress != \"127.0.0.1\") | [.eventTime, .eventName, (.sourceIPAddress // \"?\"), (.userIdentity.userName // (.userIdentity.sessionContext.sessionIssuer.userName // \"?\")), (.errorCode // \"\")] | join(\"  \")' events.json | sort | head -50",
+      "commands": [
+        {
+          "shell": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress != \"127.0.0.1\") | [.eventTime, .eventName, (.sourceIPAddress // \"?\"), (.userIdentity.userName // (.userIdentity.sessionContext.sessionIssuer.userName // \"?\")), (.errorCode // \"\")] | join(\"  \")' events.json | sort | head -50",
+          "description": "",
+          "expected": "Chronological event lines with internal and external IPs"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Chronological event lines with internal and external IPs",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust the loopback filter if the investigator uses another address.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "split-internal-external",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Count by source IP and identity",
+      "action": "Separate the high-volume internal shift traffic from external addresses and identify identities that span both.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort",
+        "uniq"
+      ],
+      "command": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | .sourceIPAddress' events.json | sort | uniq -c | sort -rn",
+      "commands": [
+        {
+          "shell": "jq -r '.Events[] | (.CloudTrailEvent | fromjson) | .sourceIPAddress' events.json | sort | uniq -c | sort -rn",
+          "description": "",
+          "expected": "Internal 10.x addresses dominate; a small set of external IPs stands out"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Internal 10.x addresses dominate; a small set of external IPs stands out",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Then group by userIdentity.userName to see which identity owns the external IPs.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "anchor-rare-destructive-event",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Anchor on the rarest destructive API call",
+      "action": "Find the destructive call that occurs exactly once and use its source IP as the attacker anchor.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.eventName == \"PurgeQueue\")] | first | .sourceIPAddress' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.eventName == \"PurgeQueue\")] | first | .sourceIPAddress' events.json",
+          "description": "",
+          "expected": "Single attacker IP owning PurgeQueue"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Single attacker IP owning PurgeQueue",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no PurgeQueue exists, anchor on DeleteTrail, StopLogging, DeleteBucket, or the rarest state-changing call.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-session",
+      "order": 5,
+      "phase": "analysis",
+      "title": "Reconstruct the attacker session in order",
+      "action": "Filter to the anchor IP, sort by time, and read the identity pivot from IAMUser to AssumedRole.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress == \"<ATTACKER_IP>\")] | sort_by(.eventTime)[] | [.eventTime, .eventName, (.userIdentity.sessionContext.sessionIssuer.userName // .userIdentity.userName // \"?\"), (.errorCode // \"ok\")] | join(\"  \")' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress == \"<ATTACKER_IP>\")] | sort_by(.eventTime)[] | [.eventTime, .eventName, (.userIdentity.sessionContext.sessionIssuer.userName // .userIdentity.userName // \"?\"), (.errorCode // \"ok\")] | join(\"  \")' events.json",
+          "description": "",
+          "expected": "Ordered session including denied reads, AssumeRole, queue operations, Decrypt, Publish, GetObject, and PurgeQueue"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Ordered session including denied reads, AssumeRole, queue operations, Decrypt, Publish, GetObject, and PurgeQueue",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Include requestParameters for the target queue, bucket, and key.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "cross-reference-s3-logs",
+      "order": 6,
+      "phase": "analysis",
+      "title": "Cross-reference the exfiltration in S3 access logs",
+      "action": "List and sync the scoped access-log bucket, then grep for the exact object key and attacker IP to recover the S3 operation field.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "aws cli",
+        "grep"
+      ],
+      "command": "aws s3 sync s3://<LOG_BUCKET>/<PREFIX>/ /tmp/access-logs/; grep <OBJECT_KEY> /tmp/access-logs/* | grep <ATTACKER_IP>",
+      "commands": [
+        {
+          "shell": "aws s3 sync s3://<LOG_BUCKET>/<PREFIX>/ /tmp/access-logs/; grep <OBJECT_KEY> /tmp/access-logs/* | grep <ATTACKER_IP>",
+          "description": "",
+          "expected": "S3 access-log line with REST.GET.OBJECT and the caller ARN"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "S3 access-log line with REST.GET.OBJECT and the caller ARN",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If logs are not accessible, report the CloudTrail GetObject event and note the missing access-log layer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 180,
+      "risk": "low"
+    },
+    {
+      "id": "establish-boundary",
+      "order": 7,
+      "phase": "verification",
+      "title": "Establish the pre-attack boundary",
+      "action": "Find the last legitimate internal use of the affected resource before the attacker session starts.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        "jq",
+        "sort"
+      ],
+      "command": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress | startswith(\"10.\")) | select(.eventName == \"ReceiveMessage\") | select((.requestParameters.queueUrl // .requestParameters.QueueUrl // \"\") | contains(\"<QUEUE_NAME>\"))] | sort_by(.eventTime) | last | [.eventTime, .sourceIPAddress] | join(\"  \")' events.json",
+      "commands": [
+        {
+          "shell": "jq -r '[.Events[] | (.CloudTrailEvent | fromjson) | select(.sourceIPAddress | startswith(\"10.\")) | select(.eventName == \"ReceiveMessage\") | select((.requestParameters.queueUrl // .requestParameters.QueueUrl // \"\") | contains(\"<QUEUE_NAME>\"))] | sort_by(.eventTime) | last | [.eventTime, .sourceIPAddress] | join(\"  \")' events.json",
+          "description": "",
+          "expected": "Last internal drain timestamp preceding the first attacker call"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Last internal drain timestamp preceding the first attacker call",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Widen the internal prefix if the environment uses a different private range.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "aws cli",
+    "jq",
+    "grep",
+    "sort",
+    "uniq"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://github.com/hackthebox/cyber-apocalypse-ctf-2026/blob/9f0a3510866870cff3447ad1a21645c1c911d753/cloud/Empty%20Chairs/README.md",
+      "name": "CloudTrail - reconstruct an attacker session from a cold event dump",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-28T00:00:00Z",
+      "note": "New solver-grade technique imported from public source; confirm accuracy and test in an authorized lab before promoting."
+    }
+  ],
+  "created_at": "2026-11-28T08:19:39.425718+00:00",
+  "updated_at": "2026-11-28T08:23:35.592879+00:00"
+}

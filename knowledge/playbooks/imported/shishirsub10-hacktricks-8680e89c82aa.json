@@ -1,0 +1,273 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "shishirsub10-hacktricks-8680e89c82aa",
+  "technique_id": "TECH-8585C6C11FA9AAA6",
+  "name": "House of Roman",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "heap_exploitation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Spring",
+    "AWS",
+    "Git"
+  ],
+  "description": "RCE by abusing relative pointers",
+  "concept": "RCE by abusing relative pointers",
+  "objective": "RCE by abusing relative pointers",
+  "prerequisites": [
+    "Edit fastbin and unsorted bin pointers 12 bits of randomness must be brute forced (0.02% chance) of working"
+  ],
+  "indicators": [
+    "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook",
+    "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook (command 2)",
+    "Part 2: Unsorted\\_bin attack"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "shishirsub10/hacktricks",
+    "url": "https://github.com/shishirsub10/hacktricks/blob/fcad8c5032a6cd8acbc7efe7ec98c91c36953915/binary-exploitation/libc-heap/house-of-roman.md",
+    "author": "shishirsub10",
+    "license": "custom/see LICENSE",
+    "path": "binary-exploitation/libc-heap/house-of-roman.md",
+    "commit": "fcad8c5032a6cd8acbc7efe7ec98c91c36953915",
+    "retrieved_at": "2026-12-03T12:56:27.609689+00:00",
+    "content_sha256": "c20bdc8c770f3abbebd3e9c978c1bd83ef2e166c3c1323421c0721b915a57455",
+    "usage_note": "Derived methodology; source repository license: custom/see LICENSE.",
+    "playbook_sha256": "f54b6229431a93bddef7cd50ed0713bfc1783c3e541cba6f592186882d4b0dec",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/shishirsub10/hacktricks/blob/fcad8c5032a6cd8acbc7efe7ec98c91c36953915/binary-exploitation/libc-heap/house-of-roman.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/shishirsub10/hacktricks/blob/fcad8c5032a6cd8acbc7efe7ec98c91c36953915/binary-exploitation/libc-heap/house-of-roman.md"
+  ],
+  "source_repository": "shishirsub10/hacktricks",
+  "author": "shishirsub10",
+  "license": "custom/see LICENSE",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-03T12:56:27.609768+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "House of Roman",
+      "heap_exploitation",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "part-1-fastbin-chunk-points-to-malloc-hook",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook",
+      "action": "Create several chunks: fastbin_victim (0x60, offset 0): UAF chunk later to edit the heap pointer later to point to the LibC value. chunk2 (0x80, offset 0x70): For good alignment main_arena_use (0x80, offset 0x100) relative_offset_heap (0x60, offset 0x190): relative offset on the 'main\\_arena\\_use' chunk Then free(main_arena_use) which will place this chunk in the unsorted list and will get a pointer to main_arena + 0x68 in both the fd and bk pointers. Now it's allocated a new chunk fake_libc_chu",
+      "purpose": "",
+      "precondition": "Edit fastbin and unsorted bin pointers 12 bits of randomness must be brute forced (0.02% chance) of working",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "/*\nCurrent heap layout: \n\t0x0:   fastbin_victim       - size 0x70 \n\t0x70:  alignment_filler     - size 0x90\n\t0x100: fake_libc_chunk      - size 0x70 (contains a fd ptr to main_arena + 0x68)\n\t0x170: leftover_main        - size 0x20\n\t0x190: relative_offset_heap - size 0x70 \n\n\tbin layout: \n\t\t\tfastbin:  fastbin_victim -> relative_offset_heap\n\t\t\tunsorted: leftover_main\n*/",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "Part 2: Unsorted\\_bin attack",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "part-1-fastbin-chunk-points-to-malloc-hook-command-2",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook (command 2)",
+      "action": "Create several chunks: fastbin_victim (0x60, offset 0): UAF chunk later to edit the heap pointer later to point to the LibC value. chunk2 (0x80, offset 0x70): For good alignment main_arena_use (0x80, offset 0x100) relative_offset_heap (0x60, offset 0x190): relative offset on the 'main\\_arena\\_use' chunk Then free(main_arena_use) which will place this chunk in the unsorted list and will get a pointer to main_arena + 0x68 in both the fd and bk pointers. Now it's allocated a new chunk fake_libc_chu",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "malloc(0x60);\nmalloc(0x60);\nuint8_t* malloc_hook_chunk = malloc(0x60);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "Part 2: Unsorted\\_bin attack",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "part-2-unsorted-bin-attack",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Part 2: Unsorted\\_bin attack",
+      "action": "For more info you can check: {% content-ref url=\"unsorted-bin-attack.md\" %} unsorted-bin-attack.md {% endcontent-ref %} But basically it allows to write main_arena + 0x68 to any location by specified in chunk->bk. And for the attack we choose malloc_hook. Then, after overwriting it we will use a relative overwrite) to point to a one_gadget. For this we start getting a chunk and putting it into the unsorted bin: Use an UAF in this chunk to point unsorted_bin_ptr->bk to the address of malloc_hook",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "uint8_t* unsorted_bin_ptr = malloc(0x80);\t\nmalloc(0x30); // Don't want to consolidate\n\nputs(\"Put chunk into unsorted_bin\\n\");\n// Free the chunk to create the UAF\nfree(unsorted_bin_ptr);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "part-1-fastbin-chunk-points-to-malloc-hook",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook",
+      "action": "Create several chunks: fastbin_victim (0x60, offset 0): UAF chunk later to edit the heap pointer later to point to the LibC value. chunk2 (0x80, offset 0x70): For good alignment main_arena_use (0x80, offset 0x100) relative_offset_heap (0x60, offset 0x190): relative offset on the 'main\\_arena\\_use' chunk Then free(main_arena_use) which will place this chunk in the unsorted list and will get a pointer to main_arena + 0x68 in both the fd and bk pointers. Now it's allocated a new chunk fake_libc_chu",
+      "purpose": "",
+      "precondition": "Edit fastbin and unsorted bin pointers 12 bits of randomness must be brute forced (0.02% chance) of working",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "/*\nCurrent heap layout: \n\t0x0:   fastbin_victim       - size 0x70 \n\t0x70:  alignment_filler     - size 0x90\n\t0x100: fake_libc_chunk      - size 0x70 (contains a fd ptr to main_arena + 0x68)\n\t0x170: leftover_main        - size 0x20\n\t0x190: relative_offset_heap - size 0x70 \n\n\tbin layout: \n\t\t\tfastbin:  fastbin_victim -> relative_offset_heap\n\t\t\tunsorted: leftover_main\n*/",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "Part 2: Unsorted\\_bin attack",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "part-1-fastbin-chunk-points-to-malloc-hook-command-2",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Part 1: Fastbin Chunk points to \\_\\_malloc\\_hook (command 2)",
+      "action": "Create several chunks: fastbin_victim (0x60, offset 0): UAF chunk later to edit the heap pointer later to point to the LibC value. chunk2 (0x80, offset 0x70): For good alignment main_arena_use (0x80, offset 0x100) relative_offset_heap (0x60, offset 0x190): relative offset on the 'main\\_arena\\_use' chunk Then free(main_arena_use) which will place this chunk in the unsorted list and will get a pointer to main_arena + 0x68 in both the fd and bk pointers. Now it's allocated a new chunk fake_libc_chu",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "malloc(0x60);\nmalloc(0x60);\nuint8_t* malloc_hook_chunk = malloc(0x60);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "Part 2: Unsorted\\_bin attack",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "part-2-unsorted-bin-attack",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Part 2: Unsorted\\_bin attack",
+      "action": "For more info you can check: {% content-ref url=\"unsorted-bin-attack.md\" %} unsorted-bin-attack.md {% endcontent-ref %} But basically it allows to write main_arena + 0x68 to any location by specified in chunk->bk. And for the attack we choose malloc_hook. Then, after overwriting it we will use a relative overwrite) to point to a one_gadget. For this we start getting a chunk and putting it into the unsorted bin: Use an UAF in this chunk to point unsorted_bin_ptr->bk to the address of malloc_hook",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "uint8_t* unsorted_bin_ptr = malloc(0x80);\t\nmalloc(0x30); // Don't want to consolidate\n\nputs(\"Put chunk into unsorted_bin\\n\");\n// Free the chunk to create the UAF\nfree(unsorted_bin_ptr);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-03T12:56:31.971649+00:00",
+  "updated_at": "2026-12-03T12:56:31.971670+00:00"
+}

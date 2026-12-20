@@ -1,0 +1,275 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "One or more audio files, ideally MP3 at 44.1 kHz",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 3,
+    "max_minutes": 15,
+    "notes": "Most time goes to rendering and reading the glyphs."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "mp3-spectrogram-text-carrier-ranking",
+  "technique_id": "TECH-6A948ACA9D1013E6",
+  "name": "MP3 spectrogram text — rank tracks by ultrasonic band energy, then render the carrier",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "audio_steganography",
+  "platform": "TUCTF 2026 capture the wrapped (generalized)",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "MP3",
+    "PCM",
+    "STFT"
+  ],
+  "description": "Text drawn into the frequency domain of an audio track is inaudible but legible in a spectrogram. When a challenge ships several tracks, compute high-band energy per file to find the one carrying the drawing instead of eyeballing every overview spectrogram. MP3 at 44.1 kHz retains drawn strokes up to roughly 21.5 kHz, especially at 320 kbps, though the top edge is smeared.",
+  "concept": "Identify which audio track carries spectrogram text and read the flag from the high-frequency band.",
+  "objective": "Identify which audio track carries spectrogram text and read the flag from the high-frequency band.",
+  "prerequisites": [],
+  "indicators": [
+    "Several audio tracks served together; only one carries the payload",
+    "strings on the MP3 contain a printable character-set blob from a spectrogram-text generator",
+    "Overview spectrogram shows a rectangular high-frequency block over a short time range"
+  ],
+  "flag_method": {
+    "method": "Read the text painted into the high-frequency spectrogram band",
+    "location": "Frequency domain, roughly 20.4–21.6 kHz, over a contiguous few-second window",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "With a set of tracks, rank high-band energy numerically; eyeballing downsampled overview spectrograms can hide the payload.",
+    "FFmpeg showspectrumpic start/stop alone does not select a time range; trim with atrim first or the crop lands on the wrong audio.",
+    "MP3 smears the top few hundred Hz; the text remains legible if the band is rendered with a short STFT window and contrast stretch."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-13"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on TUCTF 2026 capture the wrapped: five MP3 tracks, only one carried a drawn flag; carrier ranked at -80.6 dB vs about -147 dB for the rest. Flag redacted.",
+    "evidence": "STFT nperseg=2048 over 20.3–21.6 kHz produced legible glyphs; the four decoy tracks had no sustained energy in that band.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-14T03:22:56.400988+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on TUCTF 2026 capture the wrapped: five MP3 tracks, only one carried a drawn flag; carrier ranked at -80.6 dB vs about -147 dB for the rest. Flag redacted. STFT nperseg=2048 over 20.3–21.6 kHz produced legible glyphs; the four decoy tracks had no sustained energy in that band.",
+  "when": {
+    "signals": [
+      "audio stego",
+      "multiple mp3 tracks",
+      "text in spectrogram",
+      "ultrasonic band",
+      "Spotify Wrapped parody"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "triage-and-decode",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage every track and decode to PCM",
+      "action": "Record codec, bitrate, sample rate and duration for each track, then decode to mono 44.1 kHz WAV. Text drawn near Nyquist needs the full band, so do not resample down.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in *.mp3; do ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=nw=1 \"$f\"; ffmpeg -v error -y -i \"$f\" -ac 1 -ar 44100 \"${f%.mp3}.wav\"; done",
+      "commands": [
+        {
+          "shell": "for f in *.mp3; do ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=nw=1 \"$f\"; ffmpeg -v error -y -i \"$f\" -ac 1 -ar 44100 \"${f%.mp3}.wav\"; done",
+          "description": "",
+          "expected": "All tracks decode; note which one has the highest bitrate (320 kbps preserves the drawn band best)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "All tracks decode; note which one has the highest bitrate (320 kbps preserves the drawn band best).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If ffmpeg is missing, use sox or mpg123 -w.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "rank-high-band-energy",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Rank tracks by sustained 20.4–21.6 kHz energy",
+      "action": "A drawn text band is a strong, sustained energy block in a narrow high-frequency range. Compute an STFT per track, average power over the band, slide a 5 s window, and compare the peak window across files. The carrier stands out by tens of dB.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import numpy as np, wave\nfrom scipy import signal\nfor name in TRACKS:\n    w=wave.open(name+'.wav','rb'); fs=w.getframerate()\n    x=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768\n    f,t,S=signal.spectrogram(x,fs=fs,nperseg=2048,noverlap=1536,window='hann',mode='magnitude')\n    band=(f>=20400)&(f<=21600)\n    E=10*np.log10((S[band]**2).mean(axis=0)+1e-20)\n    k=max(1,int(round(5/(t[1]-t[0]))))\n    c=np.convolve(E,np.ones(k)/k,mode='valid')\n    j=int(np.argmax(c))\n    print(name, round(float(c[j]),1), 'dB at', round(float(t[j]),1), 's')",
+      "language": "python",
+      "tool": "",
+      "expected": "One track peaks far above the others (e.g. -80 dB vs -147 dB) and its peak time marks the text window.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no track stands out, sweep other bands (10–20 kHz) or check for tone-sequence rather than drawn text.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "render-zoomed-band",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Render the winning band at high resolution",
+      "action": "Plot the high band for the peak time window with a short STFT window and tight colormap limits. Invert the magnitude so energy becomes dark text on white for easier reading.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import numpy as np, wave, matplotlib\nmatplotlib.use('Agg'); import matplotlib.pyplot as plt\nw=wave.open('TRACK.wav','rb'); fs=w.getframerate()\nx=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768\nf,t,S=signal.spectrogram(x,fs=fs,nperseg=2048,noverlap=1536,window='hann',mode='magnitude')\nD=20*np.log10(S+1e-12)\nm=(f>=20300)&(f<=21600); tt=(t>=T0)&(t<=T1)\nD=D[np.ix_(m,tt)]\nfig,ax=plt.subplots(figsize=(26,7),dpi=130)\nax.pcolormesh(t[tt],f[m],D,shading='auto',cmap='inferno',vmin=np.percentile(D,30),vmax=np.percentile(D,99.5))\nfig.tight_layout(); fig.savefig('band.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "Distinct glyphs spelling the payload are visible and can be transcribed character by character.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Raise gain, narrow the frequency range, or use ffmpeg showspectrumpic with atrim plus start/stop.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage-and-decode",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage every track and decode to PCM",
+      "action": "Record codec, bitrate, sample rate and duration for each track, then decode to mono 44.1 kHz WAV. Text drawn near Nyquist needs the full band, so do not resample down.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in *.mp3; do ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=nw=1 \"$f\"; ffmpeg -v error -y -i \"$f\" -ac 1 -ar 44100 \"${f%.mp3}.wav\"; done",
+      "commands": [
+        {
+          "shell": "for f in *.mp3; do ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=nw=1 \"$f\"; ffmpeg -v error -y -i \"$f\" -ac 1 -ar 44100 \"${f%.mp3}.wav\"; done",
+          "description": "",
+          "expected": "All tracks decode; note which one has the highest bitrate (320 kbps preserves the drawn band best)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "All tracks decode; note which one has the highest bitrate (320 kbps preserves the drawn band best).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If ffmpeg is missing, use sox or mpg123 -w.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "rank-high-band-energy",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Rank tracks by sustained 20.4–21.6 kHz energy",
+      "action": "A drawn text band is a strong, sustained energy block in a narrow high-frequency range. Compute an STFT per track, average power over the band, slide a 5 s window, and compare the peak window across files. The carrier stands out by tens of dB.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import numpy as np, wave\nfrom scipy import signal\nfor name in TRACKS:\n    w=wave.open(name+'.wav','rb'); fs=w.getframerate()\n    x=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768\n    f,t,S=signal.spectrogram(x,fs=fs,nperseg=2048,noverlap=1536,window='hann',mode='magnitude')\n    band=(f>=20400)&(f<=21600)\n    E=10*np.log10((S[band]**2).mean(axis=0)+1e-20)\n    k=max(1,int(round(5/(t[1]-t[0]))))\n    c=np.convolve(E,np.ones(k)/k,mode='valid')\n    j=int(np.argmax(c))\n    print(name, round(float(c[j]),1), 'dB at', round(float(t[j]),1), 's')",
+      "language": "python",
+      "tool": "",
+      "expected": "One track peaks far above the others (e.g. -80 dB vs -147 dB) and its peak time marks the text window.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no track stands out, sweep other bands (10–20 kHz) or check for tone-sequence rather than drawn text.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "render-zoomed-band",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Render the winning band at high resolution",
+      "action": "Plot the high band for the peak time window with a short STFT window and tight colormap limits. Invert the magnitude so energy becomes dark text on white for easier reading.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import numpy as np, wave, matplotlib\nmatplotlib.use('Agg'); import matplotlib.pyplot as plt\nw=wave.open('TRACK.wav','rb'); fs=w.getframerate()\nx=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768\nf,t,S=signal.spectrogram(x,fs=fs,nperseg=2048,noverlap=1536,window='hann',mode='magnitude')\nD=20*np.log10(S+1e-12)\nm=(f>=20300)&(f<=21600); tt=(t>=T0)&(t<=T1)\nD=D[np.ix_(m,tt)]\nfig,ax=plt.subplots(figsize=(26,7),dpi=130)\nax.pcolormesh(t[tt],f[m],D,shading='auto',cmap='inferno',vmin=np.percentile(D,30),vmax=np.percentile(D,99.5))\nfig.tight_layout(); fig.savefig('band.png')",
+      "language": "python",
+      "tool": "",
+      "expected": "Distinct glyphs spelling the payload are visible and can be transcribed character by character.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Raise gain, narrow the frequency range, or use ffmpeg showspectrumpic with atrim plus start/stop.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "ffmpeg",
+    "python3",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "ImageMagick"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-14T03:22:56.401649+00:00",
+  "updated_at": "2026-12-14T03:23:06.208875+00:00"
+}

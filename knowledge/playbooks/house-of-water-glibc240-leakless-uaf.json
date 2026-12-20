@@ -1,0 +1,478 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "house-of-water-glibc240-leakless-uaf",
+  "technique_id": "TECH-51D18FEF89FBF677",
+  "name": "House of Water — leakless UAF exploitation on glibc 2.40",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "heap_exploitation",
+  "platform": "Linux heap menu service with UAF, glibc 2.40, full mitigations and no output/leak primitive",
+  "difficulty": "insane",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "glibc 2.40",
+    "tcache",
+    "safe-linking",
+    "FSOP",
+    "House of Water"
+  ],
+  "description": "House of Water is a leakless FSOP technique for glibc 2.32-2.40-era heaps. It forges a heap-local fake _IO_FILE_plus, _IO_wide_data and vtable chain, then uses tcache poisoning with safe-linking-aware partial overwrites to redirect a FILE operation into the fake structure. Because the bootstrap stays heap-local, ASLR only needs a small brute force instead of a libc leak.",
+  "concept": "Turn a UAF with no read primitive into code execution on a glibc 2.40 heap.",
+  "objective": "Turn a UAF with no read primitive into code execution on a glibc 2.40 heap.",
+  "prerequisites": [],
+  "indicators": [
+    "create/update/delete heap menu with a use-after-free and no print/read primitive",
+    "glibc 2.40 with tcache safe-linking",
+    "PIE, full RELRO, canary and NX enabled",
+    "no libc leak available from the application"
+  ],
+  "flag_method": {
+    "method": "Read user.txt in the container and root.txt on the host.",
+    "location": "Container working directory and host /root.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "House of Water avoids a libc leak by keeping the initial FILE/wide-data/vtable chain in the heap.",
+    "Safe-linking requires the fd value to be XORed with (chunk_addr >> 12); partial overwrites still need the low-bit key.",
+    "A per-connection ASLR target may require repeated attempts or a small brute force.",
+    "A privileged container often allows a direct host-disk mount, bypassing the kernel-module route."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "public",
+    "url": "https://zensec.sh/TryHackMe/Advent-of-Cyber-2025/Schema-Catcher",
+    "author": "zensec; cross-checked with jaxafed and neo-virex writeups",
+    "retrieved_at": "2026-12-03",
+    "source_urls": [
+      "https://zensec.sh/TryHackMe/Advent-of-Cyber-2025/Schema-Catcher"
+    ]
+  },
+  "source_urls": [
+    "https://zensec.sh/TryHackMe/Advent-of-Cyber-2025/Schema-Catcher"
+  ],
+  "source_repository": "public",
+  "author": "zensec; cross-checked with jaxafed and neo-virex writeups",
+  "license": "",
+  "verification": {
+    "status": "needs_review",
+    "tested": false,
+    "notes": "Technique documented in public TryHackMe Scheme Catcher writeups for the same glibc 2.40 target; the target's first two flags were verified directly in this session, but the House of Water exploit was not independently re-executed.",
+    "evidence": "Public writeups list the same target Flag 2 (THM{byp4ss_and_pack_is_pwn_you_n33d}) and describe House of Water plus the privileged-container host mount.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-03T15:53:42.095945+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Technique documented in public TryHackMe Scheme Catcher writeups for the same glibc 2.40 target; the target's first two flags were verified directly in this session, but the House of Water exploit was not independently re-executed. Public writeups list the same target Flag 2 (THM{byp4ss_and_pack_is_pwn_you_n33d}) and describe House of Water plus the privileged-container host mount.",
+  "when": {
+    "signals": [
+      "heap UAF",
+      "no leak",
+      "glibc 2.40",
+      "safe-linking",
+      "FSOP needed"
+    ],
+    "services": [
+      "tcp"
+    ],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "confirm",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm glibc 2.40, mitigations and UAF",
+      "action": "Check the provided libc and binary mitigations. Confirm the menu frees chunks without nulling the pointer and that update can write to freed chunks. Look for any output/read primitive; if none exists, plan a leakless technique.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "checksec --file=server; strings libc.so.6 | grep 'GNU C Library'; ./ld-linux-x86-64.so.2 --version",
+      "commands": [
+        {
+          "shell": "checksec --file=server; strings libc.so.6 | grep 'GNU C Library'; ./ld-linux-x86-64.so.2 --version",
+          "description": "",
+          "expected": "glibc 2.40, full RELRO/PIE/canary/NX, UAF confirmed."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "glibc 2.40, full RELRO/PIE/canary/NX, UAF confirmed.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a leak exists, use a conventional tcache/unsorted-bin leak first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "groom",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Groom the heap and build overlapping chunks",
+      "action": "Fill the relevant tcache bins, create a large playground chunk, free it, and use the UAF to corrupt its size/metadata. Allocate overlapping chunks so a later allocation can be placed over a chosen heap region.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # heap grooming phase",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # heap grooming phase",
+          "description": "",
+          "expected": "Overlapping chunks and a controlled fake chunk in the heap."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Overlapping chunks and a controlled fake chunk in the heap.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust chunk sizes to the target's glibc tcache bin layout; verify with gdb.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "forge-file",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Forge heap-local FILE, wide-data and vtable",
+      "action": "Place a fake _IO_FILE_plus, a fake _IO_wide_data and a fake vtable in the heap. House of Water uses a heap-local chain so no libc address is needed for the bootstrap; the final call target can be a heap/partial pointer or a brute-forced libc address.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # forge House of Water structures",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # forge House of Water structures",
+          "description": "",
+          "expected": "A valid fake FILE chain in the heap."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A valid fake FILE chain in the heap.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the public House of Water templates for the target glibc version; validate field offsets against the provided libc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "poison",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Poison tcache with safe-linking-aware partial overwrites",
+      "action": "Use the UAF to overwrite a freed chunk's fd with a partially controlled pointer. Account for safe-linking (fd = target ^ (chunk_addr >> 12)); brute-force the small heap/libc low-bit space if necessary. Allocate to land on the fake FILE.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # tcache poison and trigger",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # tcache poison and trigger",
+          "description": "",
+          "expected": "malloc returns the fake FILE/vtable region."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "malloc returns the fake FILE/vtable region.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try a small range of heap/libc low bits; run multiple attempts because ASLR is per connection.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "trigger",
+      "order": 5,
+      "phase": "post_exploitation",
+      "title": "Trigger FSOP and obtain a shell",
+      "action": "Invoke a stdio operation that flushes/uses the corrupted FILE. The fake vtable/wide-data chain calls the chosen function and spawns a shell.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py",
+      "commands": [
+        {
+          "shell": "python3 solve.py",
+          "description": "",
+          "expected": "uid=0(root) shell in the container."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "uid=0(root) shell in the container.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If FSOP fails, verify the vtable check bypass and the _wide_data offsets for glibc 2.40.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "host",
+      "order": 6,
+      "phase": "post_exploitation",
+      "title": "Read user flag and pivot to host root",
+      "action": "In the container, read user.txt and the SSH key. Either exploit the vulnerable kernel module on the host or, if the container is privileged, mount the host disk and read /root/root.txt.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "cat user.txt; cat id_rsa.pub; mount /dev/nvme0n1p1 /mnt; cat /mnt/root/root.txt",
+      "commands": [
+        {
+          "shell": "cat user.txt; cat id_rsa.pub; mount /dev/nvme0n1p1 /mnt; cat /mnt/root/root.txt",
+          "description": "",
+          "expected": "User and root flags."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "User and root flags.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the intended kernel-module exploit if the container is not privileged.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "confirm",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm glibc 2.40, mitigations and UAF",
+      "action": "Check the provided libc and binary mitigations. Confirm the menu frees chunks without nulling the pointer and that update can write to freed chunks. Look for any output/read primitive; if none exists, plan a leakless technique.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "checksec --file=server; strings libc.so.6 | grep 'GNU C Library'; ./ld-linux-x86-64.so.2 --version",
+      "commands": [
+        {
+          "shell": "checksec --file=server; strings libc.so.6 | grep 'GNU C Library'; ./ld-linux-x86-64.so.2 --version",
+          "description": "",
+          "expected": "glibc 2.40, full RELRO/PIE/canary/NX, UAF confirmed."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "glibc 2.40, full RELRO/PIE/canary/NX, UAF confirmed.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a leak exists, use a conventional tcache/unsorted-bin leak first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "groom",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Groom the heap and build overlapping chunks",
+      "action": "Fill the relevant tcache bins, create a large playground chunk, free it, and use the UAF to corrupt its size/metadata. Allocate overlapping chunks so a later allocation can be placed over a chosen heap region.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # heap grooming phase",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # heap grooming phase",
+          "description": "",
+          "expected": "Overlapping chunks and a controlled fake chunk in the heap."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Overlapping chunks and a controlled fake chunk in the heap.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Adjust chunk sizes to the target's glibc tcache bin layout; verify with gdb.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "forge-file",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Forge heap-local FILE, wide-data and vtable",
+      "action": "Place a fake _IO_FILE_plus, a fake _IO_wide_data and a fake vtable in the heap. House of Water uses a heap-local chain so no libc address is needed for the bootstrap; the final call target can be a heap/partial pointer or a brute-forced libc address.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # forge House of Water structures",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # forge House of Water structures",
+          "description": "",
+          "expected": "A valid fake FILE chain in the heap."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A valid fake FILE chain in the heap.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the public House of Water templates for the target glibc version; validate field offsets against the provided libc.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "poison",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Poison tcache with safe-linking-aware partial overwrites",
+      "action": "Use the UAF to overwrite a freed chunk's fd with a partially controlled pointer. Account for safe-linking (fd = target ^ (chunk_addr >> 12)); brute-force the small heap/libc low-bit space if necessary. Allocate to land on the fake FILE.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py  # tcache poison and trigger",
+      "commands": [
+        {
+          "shell": "python3 solve.py  # tcache poison and trigger",
+          "description": "",
+          "expected": "malloc returns the fake FILE/vtable region."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "malloc returns the fake FILE/vtable region.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try a small range of heap/libc low bits; run multiple attempts because ASLR is per connection.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "trigger",
+      "order": 5,
+      "phase": "post_exploitation",
+      "title": "Trigger FSOP and obtain a shell",
+      "action": "Invoke a stdio operation that flushes/uses the corrupted FILE. The fake vtable/wide-data chain calls the chosen function and spawns a shell.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "python3 solve.py",
+      "commands": [
+        {
+          "shell": "python3 solve.py",
+          "description": "",
+          "expected": "uid=0(root) shell in the container."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "uid=0(root) shell in the container.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If FSOP fails, verify the vtable check bypass and the _wide_data offsets for glibc 2.40.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "host",
+      "order": 6,
+      "phase": "post_exploitation",
+      "title": "Read user flag and pivot to host root",
+      "action": "In the container, read user.txt and the SSH key. Either exploit the vulnerable kernel module on the host or, if the container is privileged, mount the host disk and read /root/root.txt.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "cat user.txt; cat id_rsa.pub; mount /dev/nvme0n1p1 /mnt; cat /mnt/root/root.txt",
+      "commands": [
+        {
+          "shell": "cat user.txt; cat id_rsa.pub; mount /dev/nvme0n1p1 /mnt; cat /mnt/root/root.txt",
+          "description": "",
+          "expected": "User and root flags."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "User and root flags.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the intended kernel-module exploit if the container is not privileged.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "pwntools",
+    "gdb",
+    "one_gadget"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-03T15:53:42.097607+00:00",
+  "updated_at": "2026-12-03T15:53:42.097865+00:00"
+}

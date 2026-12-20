@@ -1,0 +1,236 @@
+{
+  "id": "hax1ng-r3ctf-2026-writeups-97fd8097b6a4",
+  "technique_id": "TECH-FF66436D0ACF8342",
+  "name": "BabyCOM — R3CTF 2026 Writeup",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "ssh"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A Windows service running as SYSTEM (the all‑powerful account) hands out the contents of a config file to anyone who asks — including a lowly hacker user — if you give it the \"wrong version number\". The catch: the config file is boring (1.0.0), and the *real* prize (the flag) lives on a raw disk that only SYSTEM can read. The intended trick is not to plant a symlink (you can't — the folder is locked) and not to pop a full SYSTEM shell with ROP. Instead you abuse a tiny timing bug (a \"race condition\") between two of the service's functions to trick it into doing a single out‑of‑bounds memory write. You use that one write to reach into the service's own memory and change the string C:\\ProgramD",
+  "concept": "A Windows service running as SYSTEM (the all‑powerful account) hands out the contents of a config file to anyone who asks — including a lowly hacker user — if you give it the \"wrong version number\". The catch: the config file is boring (1.0.0), and the *real* prize (the flag) lives on a raw disk that only SYSTEM can read. The intended trick is not to plant a symlink (you can't — the folder is locked) and not to pop a full SYSTEM shell with ROP. Instead you abuse a tiny timing bug (a \"race condition\") between two of the service's functions to trick it into doing a single out‑of‑bounds memory write. You use that one write to reach into the service's own memory and change the string C:\\ProgramD",
+  "objective": "Reproduce the documented solution for BabyCOM — R3CTF 2026 Writeup and recover the flag.",
+  "prerequisites": [
+    "We're given a handful of files: vaultsvc.exe — a Windows service (runs in the background as LocalSystem). vaultsvc_ps.dll — a \"proxy/stub\" DLL, the plumbing that lets other programs call the service. vaultsvc.idl / .tlb — the contract: the list of functions the service exposes. babycom.qcow2 — a full disk image of the target machine (for offline poking). The service speaks COM (Component Object Mo"
+  ],
+  "indicators": [
+    "3. The obvious path — and why it's a dead end",
+    "4. The real bug — a race condition in the \"vault\" functions",
+    "6. Putting it together",
+    "7. The flag"
+  ],
+  "flag_method": {
+    "method": "The name is the author confirming our approach: the intended solution extracts the flag without code execution — no ROP, no shellcode, no SYSTEM shell. Just one surgical out‑of‑bounds write that turns the service's own \"read a config file\" feature into \"read the secret disk for me.\"",
+    "location": "7. The flag",
+    "format": "r3ctf{...}"
+  },
+  "lessons_learned": [
+    "Root cause in one sentence: a check‑then‑use race (CommitVault validates a size, does slow I/O, then copies — all before locking; ResizeVault changes that size with no lock at all), turning a size‑validated copy into an attacker‑controlled arbitrary write."
+  ],
+  "negative_results": [
+    "Creating a file symlink needs a special privilege (SeCreateSymbolicLinkPrivilege) that our hacker",
+    "The folder C:\\ProgramData\\Vault is locked down to SYSTEM + Administrators only (verified by",
+    "The junction/\\RPC Control trick (the usual way around the privilege requirement) needs a folder in"
+  ],
+  "source": {
+    "repository": "hax1ng/r3ctf-2026-writeups",
+    "url": "https://github.com/hax1ng/r3ctf-2026-writeups/blob/9fba9f3c4edbdf007c3b05ae0144795728fbf69e/pwn/BabyCOM.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "pwn/BabyCOM.md",
+    "commit": "9fba9f3c4edbdf007c3b05ae0144795728fbf69e",
+    "retrieved_at": "2026-11-27T10:18:44.785943+00:00",
+    "content_sha256": "1736a2b5b2d918ade0e0e0d69acdf4a8dba992299bcd0ef6c72a865b84e31baf",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "881ee8e1ff4c563a609cc05cdcf0c428ffeb2f580d894b042c415cf1e2444df4",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hax1ng/r3ctf-2026-writeups/blob/9fba9f3c4edbdf007c3b05ae0144795728fbf69e/pwn/BabyCOM.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/r3ctf-2026-writeups/blob/9fba9f3c4edbdf007c3b05ae0144795728fbf69e/pwn/BabyCOM.md"
+  ],
+  "source_repository": "hax1ng/r3ctf-2026-writeups",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:18:44.786005+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "BabyCOM — R3CTF 2026 Writeup",
+      "buffer_overflow",
+      "Unknown"
+    ],
+    "services": [
+      "ssh"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "3-the-obvious-path-and-why-it-s-a-dead-end",
+      "phase": "analysis",
+      "title": "3. The obvious path — and why it's a dead end",
+      "action": "The classic Windows move is a symlink: replace Version.txt with a link that points at \\\\.\\PhysicalDrive1. But: Creating a file symlink needs a special privilege (SeCreateSymbolicLinkPrivilege) that our hacker user doesn't have. The folder C:\\ProgramData\\Vault is locked down to SYSTEM + Administrators only (verified by reading the disk image's NTFS permissions offline with the dissect toolkit, and again live on the box). hacker can't create, delete, rename, or even list files in it. The junction/\n\nDocumented artifact:\nwhoami /priv   ->  only SeChangeNotifyPrivilege, SeIncreaseWorkingSetPrivilege  (basically nothing)\nicacls C:\\ProgramData\\Vault  ->  Access is denied\nopen \\\\.\\PhysicalDrive1      ->  Access is denied",
+      "purpose": "",
+      "precondition": "We're given a handful of files: vaultsvc.exe — a Windows service (runs in the background as LocalSystem). vaultsvc_ps.dll — a \"proxy/stub\" DLL, the plumbing that lets other programs call the service. vaultsvc.idl / .tlb — the contract: the list of functions the service exposes. babycom.qcow2 — a full disk image of the target machine (for offline poking). The service speaks COM (Component Object Mo",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. The real bug — a race condition in the \"vault\" functions",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-the-real-bug-a-race-condition-in-the-vault-functions",
+      "phase": "analysis",
+      "title": "4. The real bug — a race condition in the \"vault\" functions",
+      "action": "Time to look at the vault‑building functions. They track sizes by hand across multiple calls, which is a classic breeding ground for bugs. The vault lives in a global table; each slot has: a declaredLen (the promised size, set by StageVault, changeable by ResizeVault) a currentOffset (how much data you've appended) a data buffer CommitVault is where it goes wrong. Simplified, it does this in order: Two problems jump out: 1. The safety check (step 1) and the copy (step 3) are far apart, with slow\n\nDocumented artifact:\n1. read declaredLen; if declaredLen > 128  ->  reject          (the safety check)\n2. open + write a temp \"stage\" file on disk                    (SLOW — disk I/O)\n3. memcpy(declaredLen bytes) into a 264-byte buffer on the stack (the copy)\n4. ... only NOW does it grab the lock ...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "6. Putting it together",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-putting-it-together",
+      "phase": "analysis",
+      "title": "6. Putting it together",
+      "action": "The exploit (written in C#, driven over SSH as hacker) does: 1. Leak the module base via QueryVaultInfo. 2. Loop: 1. Recover the current XOR key (commit a known byte, read it back). 2. Craft the payload: [0x00..0x80] = \"\\\\.\\PhysicalDrive1\" (UTF‑16) XOR key; [0x80..0x88] = the address of the path string (base + 0x26000). 3. StageVault(len=1) + AppendVaultData(payload). 4. Fire up several background threads spamming ResizeVault(slot, 0x100). 5. Call CommitVault — and hope a ResizeVault lands in th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[+] leaked module base = 0x7FF7DC6B0000\n[+] path string addr   = 0x7FF7DC6D6000\n[+][+][+] FLAG @ iter 0 key=0xC0 : <REDACTED_FLAG>",
+      "next_step": "7. The flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "7-the-flag",
+      "phase": "flag_recovery",
+      "title": "7. The flag",
+      "action": "The name is the author confirming our approach: the intended solution extracts the flag without code execution — no ROP, no shellcode, no SYSTEM shell. Just one surgical out‑of‑bounds write that turns the service's own \"read a config file\" feature into \"read the secret disk for me.\"\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "3-the-obvious-path-and-why-it-s-a-dead-end",
+      "phase": "analysis",
+      "title": "3. The obvious path — and why it's a dead end",
+      "action": "The classic Windows move is a symlink: replace Version.txt with a link that points at \\\\.\\PhysicalDrive1. But: Creating a file symlink needs a special privilege (SeCreateSymbolicLinkPrivilege) that our hacker user doesn't have. The folder C:\\ProgramData\\Vault is locked down to SYSTEM + Administrators only (verified by reading the disk image's NTFS permissions offline with the dissect toolkit, and again live on the box). hacker can't create, delete, rename, or even list files in it. The junction/\n\nDocumented artifact:\nwhoami /priv   ->  only SeChangeNotifyPrivilege, SeIncreaseWorkingSetPrivilege  (basically nothing)\nicacls C:\\ProgramData\\Vault  ->  Access is denied\nopen \\\\.\\PhysicalDrive1      ->  Access is denied",
+      "purpose": "",
+      "precondition": "We're given a handful of files: vaultsvc.exe — a Windows service (runs in the background as LocalSystem). vaultsvc_ps.dll — a \"proxy/stub\" DLL, the plumbing that lets other programs call the service. vaultsvc.idl / .tlb — the contract: the list of functions the service exposes. babycom.qcow2 — a full disk image of the target machine (for offline poking). The service speaks COM (Component Object Mo",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "4. The real bug — a race condition in the \"vault\" functions",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "4-the-real-bug-a-race-condition-in-the-vault-functions",
+      "phase": "analysis",
+      "title": "4. The real bug — a race condition in the \"vault\" functions",
+      "action": "Time to look at the vault‑building functions. They track sizes by hand across multiple calls, which is a classic breeding ground for bugs. The vault lives in a global table; each slot has: a declaredLen (the promised size, set by StageVault, changeable by ResizeVault) a currentOffset (how much data you've appended) a data buffer CommitVault is where it goes wrong. Simplified, it does this in order: Two problems jump out: 1. The safety check (step 1) and the copy (step 3) are far apart, with slow\n\nDocumented artifact:\n1. read declaredLen; if declaredLen > 128  ->  reject          (the safety check)\n2. open + write a temp \"stage\" file on disk                    (SLOW — disk I/O)\n3. memcpy(declaredLen bytes) into a 264-byte buffer on the stack (the copy)\n4. ... only NOW does it grab the lock ...",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "6. Putting it together",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-putting-it-together",
+      "phase": "analysis",
+      "title": "6. Putting it together",
+      "action": "The exploit (written in C#, driven over SSH as hacker) does: 1. Leak the module base via QueryVaultInfo. 2. Loop: 1. Recover the current XOR key (commit a known byte, read it back). 2. Craft the payload: [0x00..0x80] = \"\\\\.\\PhysicalDrive1\" (UTF‑16) XOR key; [0x80..0x88] = the address of the path string (base + 0x26000). 3. StageVault(len=1) + AppendVaultData(payload). 4. Fire up several background threads spamming ResizeVault(slot, 0x100). 5. Call CommitVault — and hope a ResizeVault lands in th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[+] leaked module base = 0x7FF7DC6B0000\n[+] path string addr   = 0x7FF7DC6D6000\n[+][+][+] FLAG @ iter 0 key=0xC0 : <REDACTED_FLAG>",
+      "next_step": "7. The flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "7-the-flag",
+      "phase": "flag_recovery",
+      "title": "7. The flag",
+      "action": "The name is the author confirming our approach: the intended solution extracts the flag without code execution — no ROP, no shellcode, no SYSTEM shell. Just one surgical out‑of‑bounds write that turns the service's own \"read a config file\" feature into \"read the secret disk for me.\"\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:18:46.160095+00:00",
+  "updated_at": "2026-11-27T10:18:46.160112+00:00"
+}

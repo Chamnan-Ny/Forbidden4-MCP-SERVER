@@ -1,0 +1,330 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "splunk-free-license-web-session-api-access",
+  "technique_id": "TECH-FC9D9CF8AF744EC0",
+  "name": "Splunk Free-License Web Session API Access",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "splunk",
+  "platform": "Splunk Free / CTF",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Splunk",
+    "Playwright/Chromium",
+    "HTTP cookies",
+    "REST API"
+  ],
+  "description": "Splunk Free disables remote login and basic authentication on the management port, so direct REST calls return 401. The web UI still establishes a free-license browser session and issues a splunkd_8000 cookie. Load the Search app in a headless browser, reuse that cookie against the web-proxied REST export endpoint, and run SPL queries without the disabled login flow.",
+  "concept": "Query a Splunk Free instance through its web session when management-port authentication is disabled.",
+  "objective": "Query a Splunk Free instance through its web session when management-port authentication is disabled.",
+  "prerequisites": [],
+  "indicators": [
+    "401 with 'Remote login disabled because you are using a free license'",
+    "port 8000 web UI reachable, port 8089 open but basic auth fails",
+    "login page has no username/password fields",
+    "Search app loads in a browser and sets splunkd_8000"
+  ],
+  "flag_method": {
+    "method": "Not a flag technique; it enables SPL investigation when the management API is locked.",
+    "location": "Splunk web session and export API",
+    "format": "n/a"
+  },
+  "lessons_learned": [
+    "The Splunk Free web session cookie is a valid API credential even when basic auth and /services/auth/login are disabled.",
+    "Use earliest_time=0 for old CTF log bundles; relative ranges miss historical data.",
+    "The export endpoint streams JSON lines; parse each line's result object.",
+    "Playwright makes the free-license session setup reproducible."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated live on the Volt Typhoon Splunk target: management API returned the free-license 401, the headless browser loaded the Search app, and the cookie-based export query returned adss/wmic/powershell counts.",
+    "evidence": "HTTP 401 on 8089; browser cookies splunkd_8000; export query returned index=main sourcetype counts.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:31:57.934921+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated live on the Volt Typhoon Splunk target: management API returned the free-license 401, the headless browser loaded the Search app, and the cookie-based export query returned adss/wmic/powershell counts. HTTP 401 on 8089; browser cookies splunkd_8000; export query returned index=main sourcetype counts.",
+  "when": {
+    "signals": [
+      "Splunk free license blocks remote login",
+      "basic auth and /services/auth/login return 401",
+      "browser UI still works"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "confirm-free",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the free-license restriction",
+      "action": "Try the management API with basic auth and read the warning. If it says remote login is disabled by the free license, switch to the web session path.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -k -i -u USER:PASS https://TARGET:8089/services/data/indexes?output_mode=json",
+      "commands": [
+        {
+          "shell": "curl -k -i -u USER:PASS https://TARGET:8089/services/data/indexes?output_mode=json",
+          "description": "",
+          "expected": "HTTP 401 and a free-license/remote-login warning."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP 401 and a free-license/remote-login warning.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If basic auth works, use the normal REST API instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "browser-session",
+      "order": 2,
+      "phase": "setup",
+      "title": "Establish a browser session",
+      "action": "Open the Search app in headless Chromium so the free-license UI creates its session cookies. Export the cookies for reuse.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from playwright.sync_api import sync_playwright\nwith sync_playwright() as p:\n    b=p.chromium.launch(headless=True,args=['--no-sandbox'])\n    ctx=b.new_context(ignore_https_errors=True)\n    page=ctx.new_page()\n    page.goto('http://TARGET:8000/en-US/app/search/search', wait_until='load')\n    page.wait_for_timeout(5000)\n    cookies=ctx.cookies()",
+      "language": "python",
+      "tool": "",
+      "expected": "Cookies include splunkd_8000, splunkweb_csrf_token_8000, and session_id_8000.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a normal browser and copy the cookies from the developer tools.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "export-query",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Query through the web-proxied export endpoint",
+      "action": "Send SPL to /en-US/splunkd/__raw/services/search/jobs/export with the browser cookies. Parse the JSON-lines response and read the result objects.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import requests\ns=requests.Session()\nfor c in cookies: s.cookies.set(c['name'],c['value'],domain=c.get('domain'),path=c.get('path','/'))\nr=s.get('http://TARGET:8000/en-US/splunkd/__raw/services/search/jobs/export',\n  params={'search':'search index=* | stats count by index, sourcetype','output_mode':'json','earliest_time':'0','latest_time':'now'}, timeout=60)\nfor line in r.text.splitlines():\n    d=json.loads(line)\n    if 'result' in d: print(d['result'])",
+      "language": "python",
+      "tool": "",
+      "expected": "JSON result rows with index/sourcetype counts or event fields.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If 401, refresh the browser session and cookies; if empty, set earliest_time=0.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "historical-range",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Use an absolute or epoch time range for old logs",
+      "action": "CTF log bundles are often months or years old. Relative ranges such as -30d miss them; use earliest_time=0 or an explicit start date.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "earliest_time=0 latest_time=now",
+      "commands": [
+        {
+          "shell": "earliest_time=0 latest_time=now",
+          "description": "",
+          "expected": "Historical events are returned."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Historical events are returned.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set earliest_time to the first known event date.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "confirm-free",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the free-license restriction",
+      "action": "Try the management API with basic auth and read the warning. If it says remote login is disabled by the free license, switch to the web session path.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -k -i -u USER:PASS https://TARGET:8089/services/data/indexes?output_mode=json",
+      "commands": [
+        {
+          "shell": "curl -k -i -u USER:PASS https://TARGET:8089/services/data/indexes?output_mode=json",
+          "description": "",
+          "expected": "HTTP 401 and a free-license/remote-login warning."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP 401 and a free-license/remote-login warning.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If basic auth works, use the normal REST API instead.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "browser-session",
+      "order": 2,
+      "phase": "setup",
+      "title": "Establish a browser session",
+      "action": "Open the Search app in headless Chromium so the free-license UI creates its session cookies. Export the cookies for reuse.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from playwright.sync_api import sync_playwright\nwith sync_playwright() as p:\n    b=p.chromium.launch(headless=True,args=['--no-sandbox'])\n    ctx=b.new_context(ignore_https_errors=True)\n    page=ctx.new_page()\n    page.goto('http://TARGET:8000/en-US/app/search/search', wait_until='load')\n    page.wait_for_timeout(5000)\n    cookies=ctx.cookies()",
+      "language": "python",
+      "tool": "",
+      "expected": "Cookies include splunkd_8000, splunkweb_csrf_token_8000, and session_id_8000.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a normal browser and copy the cookies from the developer tools.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "export-query",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Query through the web-proxied export endpoint",
+      "action": "Send SPL to /en-US/splunkd/__raw/services/search/jobs/export with the browser cookies. Parse the JSON-lines response and read the result objects.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import requests\ns=requests.Session()\nfor c in cookies: s.cookies.set(c['name'],c['value'],domain=c.get('domain'),path=c.get('path','/'))\nr=s.get('http://TARGET:8000/en-US/splunkd/__raw/services/search/jobs/export',\n  params={'search':'search index=* | stats count by index, sourcetype','output_mode':'json','earliest_time':'0','latest_time':'now'}, timeout=60)\nfor line in r.text.splitlines():\n    d=json.loads(line)\n    if 'result' in d: print(d['result'])",
+      "language": "python",
+      "tool": "",
+      "expected": "JSON result rows with index/sourcetype counts or event fields.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If 401, refresh the browser session and cookies; if empty, set earliest_time=0.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "historical-range",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Use an absolute or epoch time range for old logs",
+      "action": "CTF log bundles are often months or years old. Relative ranges such as -30d miss them; use earliest_time=0 or an explicit start date.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "earliest_time=0 latest_time=now",
+      "commands": [
+        {
+          "shell": "earliest_time=0 latest_time=now",
+          "description": "",
+          "expected": "Historical events are returned."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Historical events are returned.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set earliest_time to the first known event date.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "playwright",
+    "python3 requests",
+    "curl"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:31:57.936033+00:00",
+  "updated_at": "2026-12-02T15:31:57.977577+00:00"
+}

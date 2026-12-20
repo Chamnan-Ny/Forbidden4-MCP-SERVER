@@ -1,0 +1,153 @@
+{
+  "id": "wuerthphoenix-wpctf2025-ad69eda7e473",
+  "technique_id": "TECH-88D23EF233FCEA95",
+  "name": "server",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "general",
+  "platform": "Wpctf 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "* Read from env ADMIN_TOKEN if set, otherwise generate random",
+  "concept": "* Read from env ADMIN_TOKEN if set, otherwise generate random",
+  "objective": "Use the documented server script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "server",
+    "binary_exploitation"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "WuerthPhoenix/wpctf2025",
+    "url": "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/medium/pwnlemetry/src/server.c",
+    "author": "WuerthPhoenix",
+    "license": "not stated",
+    "path": "challenges/pwn/medium/pwnlemetry/src/server.c",
+    "commit": "8dfbc16c6dcc43976fcd225208d5e466def5781a",
+    "retrieved_at": "2026-11-27T12:52:10.167388+00:00",
+    "content_sha256": "29d4d41dd2732b5ee9f06827eb405603c6683fcc8014b2f6062c6c89ed5d95f3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "af931c066bec6d9b2e82352c3b048cc329a7b0ee7e571348537d505ab2c8fcf5",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/medium/pwnlemetry/src/server.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/WuerthPhoenix/wpctf2025/blob/8dfbc16c6dcc43976fcd225208d5e466def5781a/challenges/pwn/medium/pwnlemetry/src/server.c"
+  ],
+  "source_repository": "WuerthPhoenix/wpctf2025",
+  "author": "WuerthPhoenix",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T12:52:10.167486+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "server",
+      "binary_exploitation"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* Read from env ADMIN_TOKEN if set, otherwise generate random",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "server",
+      "phase": "exploitation",
+      "title": "server",
+      "action": "Run the documented server script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"server.h\"\n#include \"utils.h\"\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\nstruct Host {\n  char name[NAME_SZ]; // vulnerable buffer\n  void (*print_fn)(char *,\n                   struct Host *); // function pointer we allow overwrite of\n  char token[TOKEN_SZ];            // registration token (hex)\n  double cpu;                      // data points\n  double ram;                      // data points\n};\n\nstatic struct Host *monitors[MAX_MON];\nstatic int mon_count = 0;\nstatic char admin_token[ADMIN_TOKEN_SZ];\n\n/*\n * Read from env ADMIN_TOKEN if set, otherwise generate random\n */\nstatic void read_admin_token(char *buf) {\n  char *env = getenv(\"ADMIN_TOKEN\");\n  if (env && strlen(env) name, h->cpu,\n           h->ram);\n}\n\n/*\n * Find host by name, return index or -1 if not found\n */\nstatic int find_host_by_name(const char *name) {\n  for (int i = 0; i name[0] != '\\0' &&\n        strcmp(monitors[i]->name, name) == 0)\n      return i;\n  }\n  return -1;\n}\n\n/*\n * Add a new host monitor\n */\nstatic void add_host(const char *name, const char *tok) {\n  if (mon_count >= MAX_MON)\n    return;\n  struct Host *h = malloc(sizeof(struct Host));\n  if (!h)\n    return;\n  memset(h, 0, sizeof(*h));\n  strncpy(h->name, name, NAME_SZ - 1);\n  h->name[NAME_SZ - 1] = 0;\n  h->print_fn = get_host_view;\n  if (tok)\n    strncpy(h->token, tok, TOKEN_SZ - 1);\n  h->cpu = 0.0;\n  h->ram = 0.0;\n  monitors[mon_count++] = h;\n}\n\n/*\n * Process a single command line from client_fd (line includes '\\n').\n */\nstatic void process_command(int client_fd, const char *line) {\n  // Make local copy because strtok modifies string\n  char buf[MAX_LINE];\n  strncpy(buf, line, sizeof(buf) - 1);\n  buf[sizeof(buf) - 1] = '\\0';\n  // remove trailing newline\n  size_t L = strlen(buf);\n  if (L && buf[L - 1] == '\\n')\n    buf[L - 1] = '\\0';\n\n  char *cmd = strtok(buf, \" \");\n  if (!cmd) {\n    send_line_fd(client_fd, \"ERR\\n\");\n    return;\n  }\n  printf(\"Handling '[%s]'\\n\", cmd);\n\n  if (strcasecmp(cmd, \"REGISTER\") == 0) {\n    /* REGISTER \\n  then read hlen bytes (hostname) */\n    char *hlen_s = strtok(NULL, \" \");\n    if (!hlen_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    long hlen = atol(hlen_s);\n    if (hlen = NAME_SZ) {\n      send_line_fd(client_fd, \"BADLEN\\n\");\n      return;\n    }\n    char *name = malloc(hlen + 1);\n    if (!name) {\n      send_line_fd(client_fd, \"OOM\\n\");\n      return;\n    }\n    if (read_n_fd(client_fd, name, (size_t)hlen)     */\n    char *name = strtok(NULL, \" \");\n    char *tok = strtok(NULL, \" \");\n    char *cpu_s = strtok(NULL, \" \");\n    char *ram_s = strtok(NULL, \" \");\n    if (!name || !tok || !cpu_s || !ram_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    int idx = find_host_by_name(name);\n    if (idx == -1) {\n      printf(\"UPDATE no such host\\n\");\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n    struct Host *h = monitors[idx];\n    if (!h) {\n      send_line_fd(client_fd, \"ERRNULL\\n\");\n      return;\n    }\n    if (strcmp(h->token, tok) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n    double cpu = atof(cpu_s);\n    double ram = atof(ram_s);\n    h->cpu = cpu;\n    h->ram = ram;\n    send_line_fd(client_fd, \"OK\\n\");\n    printf(\"UPDATE done\\n\");\n\n  } else if (strcasecmp(cmd, \"EDIT\") == 0) {\n    /* EDIT   \\n edit the hostname (vuln) */\n    char *hostname = strtok(NULL, \" \");\n    if (!hostname) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    char *token = <REDACTED_SECRET>, \" \");\n    if (!token) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    char *len_s = strtok(NULL, \" \");\n    if (!len_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    char *idx_s = hostname;\n    int idx = find_host_by_name(idx_s);\n\n    if (idx == -1) {\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n\n    struct Host *h = monitors[idx];\n\n    if (strcmp(token, h->token) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n\n    long len = atol(len_s);\n    if (idx = mon_count || len  4096) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      // read and discard payload to keep stream consistent\n      char *tmp = malloc(len > 0 ? len : 1);\n      if (tmp) {\n        read_n_fd(client_fd, tmp, len > 0 ? len : 0);\n        free(tmp);\n      }\n      return;\n    }\n\n    if (!h) {\n      send_line_fd(client_fd, \"NULL\\n\");\n      // read payload and discard\n      char *tmp = malloc(len);\n      if (tmp) {\n        read_n_fd(client_fd, tmp, len);\n        free(tmp);\n      }\n      return;\n    }\n    char *buf = malloc((size_t)len);\n    if (!buf) {\n      send_line_fd(client_fd, \"OOM\\n\");\n      return;\n    }\n    if (read_n_fd(client_fd, buf, (size_t)len)  overflow from name into print_fn\n    // is possible\n    memcpy(h->name, buf, (size_t)len);\n    // fill with zeros the rest of the name\n    if (len name + len, 0, NAME_SZ - len);\n    }\n    free(buf);\n    send_line_fd(client_fd, \"EDITOK\\n\");\n    printf(\"EDIT done\\n\");\n\n  } else if (strcasecmp(cmd, \"VIEW\") == 0) {\n    /* VIEW   -> call the host's print_fn (may have been\n     * overwritten) */\n    char *host = strtok(NULL, \" \");\n    if (!host) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    // get id of host\n    int idx = find_host_by_name(host);\n    if (idx == -1) {\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n\n    char *token = <REDACTED_SECRET>, \" \");\n    if (!token) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    struct Host *h = monitors[idx];\n\n    if (strcmp(token, h->token) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n\n    if (h->print_fn) {\n      char buf[MAX_VIEW_LEN];\n      h->print_fn(buf, h);\n      send_line_fd(client_fd, buf);\n      send_line_fd(client_fd, \"VIEWOK\\n\");\n    } else {\n      send_line_fd(client_fd, \"NOFN\\n\");\n    }\n    printf(\"VIEW done\\n\");\n\n  } else if (strcasecmp(cmd, \"DUMP\") == 0) {\n    /* ADMIN  authenticates admin for LIST */\n    char *tok = strtok(NULL, \" \");\n    if (!tok) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    if (strcmp(tok, admin_token) == 0) {\n      printf(\"ADMIN auth success\\n\");\n\n      char out[256];\n      for (int i = 0; i print_fn(out, h);\n\n        printf(\"DUMP: %s\", out);\n        int r = send(client_fd, out, strlen(out), MSG_NOSIGNAL);\n        if (r cpu = (rand() % 10000) / 100.0;\n          monitors[mon_count - 1]->ram = (rand() % 10000) / 100.0;\n        }\n      }\n      fclose(f);\n    } else {\n      perror(\"fopen monitors.dat\");\n      return -1;\n    }\n  }\n\n  int s = socket(AF_INET, SOCK_STREAM, 0);\n  if (s = 0) {\n        int slot = -1;\n        for (int i = 1; i < MAX_CLIENTS; ++i)\n          if (pfds[i].fd == -1) {\n            slot = i;\n            break;\n          }\n        if (slot == -1) {\n          close(cfd);\n        } else {\n          pfds[slot].fd = cfd;\n          pfds[slot].events = POLLIN;\n          fprintf(stderr, \"[+] client connected slot=%d\\n\", slot);\n        }\n      }\n    }\n\n    // handle clients (process one command per readiness event to avoid\n    // blocking)\n    for (int i = 1; i < MAX_CLIENTS; ++i) {\n      if (pfds[i].fd == -1)\n        continue;\n      int fd = pfds[i].fd;\n      if (pfds[i].revents & (POLLIN)) {\n        char line[MAX_LINE];\n        ssize_t rl = readline_fd(fd, line, sizeof(line));\n        if (rl <= 0) {\n          close(fd);\n          fprintf(stderr, \"[-] client fd=%d disconnected\\n\", fd);\n          pfds[i].fd = -1;\n          continue;\n        }\n        // process exactly one command and return to poll loop\n        process_command(fd, line);\n      }\n      if (pfds[i].revents & (POLLHUP | POLLERR)) {\n        close(fd);\n        pfds[i].fd = -1;\n      }\n    }\n  }\n\n  close(s);\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* Read from env ADMIN_TOKEN if set, otherwise generate random",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "server",
+      "phase": "exploitation",
+      "title": "server",
+      "action": "Run the documented server script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"server.h\"\n#include \"utils.h\"\n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n#include \n\nstruct Host {\n  char name[NAME_SZ]; // vulnerable buffer\n  void (*print_fn)(char *,\n                   struct Host *); // function pointer we allow overwrite of\n  char token[TOKEN_SZ];            // registration token (hex)\n  double cpu;                      // data points\n  double ram;                      // data points\n};\n\nstatic struct Host *monitors[MAX_MON];\nstatic int mon_count = 0;\nstatic char admin_token[ADMIN_TOKEN_SZ];\n\n/*\n * Read from env ADMIN_TOKEN if set, otherwise generate random\n */\nstatic void read_admin_token(char *buf) {\n  char *env = getenv(\"ADMIN_TOKEN\");\n  if (env && strlen(env) name, h->cpu,\n           h->ram);\n}\n\n/*\n * Find host by name, return index or -1 if not found\n */\nstatic int find_host_by_name(const char *name) {\n  for (int i = 0; i name[0] != '\\0' &&\n        strcmp(monitors[i]->name, name) == 0)\n      return i;\n  }\n  return -1;\n}\n\n/*\n * Add a new host monitor\n */\nstatic void add_host(const char *name, const char *tok) {\n  if (mon_count >= MAX_MON)\n    return;\n  struct Host *h = malloc(sizeof(struct Host));\n  if (!h)\n    return;\n  memset(h, 0, sizeof(*h));\n  strncpy(h->name, name, NAME_SZ - 1);\n  h->name[NAME_SZ - 1] = 0;\n  h->print_fn = get_host_view;\n  if (tok)\n    strncpy(h->token, tok, TOKEN_SZ - 1);\n  h->cpu = 0.0;\n  h->ram = 0.0;\n  monitors[mon_count++] = h;\n}\n\n/*\n * Process a single command line from client_fd (line includes '\\n').\n */\nstatic void process_command(int client_fd, const char *line) {\n  // Make local copy because strtok modifies string\n  char buf[MAX_LINE];\n  strncpy(buf, line, sizeof(buf) - 1);\n  buf[sizeof(buf) - 1] = '\\0';\n  // remove trailing newline\n  size_t L = strlen(buf);\n  if (L && buf[L - 1] == '\\n')\n    buf[L - 1] = '\\0';\n\n  char *cmd = strtok(buf, \" \");\n  if (!cmd) {\n    send_line_fd(client_fd, \"ERR\\n\");\n    return;\n  }\n  printf(\"Handling '[%s]'\\n\", cmd);\n\n  if (strcasecmp(cmd, \"REGISTER\") == 0) {\n    /* REGISTER \\n  then read hlen bytes (hostname) */\n    char *hlen_s = strtok(NULL, \" \");\n    if (!hlen_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    long hlen = atol(hlen_s);\n    if (hlen = NAME_SZ) {\n      send_line_fd(client_fd, \"BADLEN\\n\");\n      return;\n    }\n    char *name = malloc(hlen + 1);\n    if (!name) {\n      send_line_fd(client_fd, \"OOM\\n\");\n      return;\n    }\n    if (read_n_fd(client_fd, name, (size_t)hlen)     */\n    char *name = strtok(NULL, \" \");\n    char *tok = strtok(NULL, \" \");\n    char *cpu_s = strtok(NULL, \" \");\n    char *ram_s = strtok(NULL, \" \");\n    if (!name || !tok || !cpu_s || !ram_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    int idx = find_host_by_name(name);\n    if (idx == -1) {\n      printf(\"UPDATE no such host\\n\");\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n    struct Host *h = monitors[idx];\n    if (!h) {\n      send_line_fd(client_fd, \"ERRNULL\\n\");\n      return;\n    }\n    if (strcmp(h->token, tok) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n    double cpu = atof(cpu_s);\n    double ram = atof(ram_s);\n    h->cpu = cpu;\n    h->ram = ram;\n    send_line_fd(client_fd, \"OK\\n\");\n    printf(\"UPDATE done\\n\");\n\n  } else if (strcasecmp(cmd, \"EDIT\") == 0) {\n    /* EDIT   \\n edit the hostname (vuln) */\n    char *hostname = strtok(NULL, \" \");\n    if (!hostname) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    char *token = <REDACTED_SECRET>, \" \");\n    if (!token) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    char *len_s = strtok(NULL, \" \");\n    if (!len_s) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    char *idx_s = hostname;\n    int idx = find_host_by_name(idx_s);\n\n    if (idx == -1) {\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n\n    struct Host *h = monitors[idx];\n\n    if (strcmp(token, h->token) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n\n    long len = atol(len_s);\n    if (idx = mon_count || len  4096) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      // read and discard payload to keep stream consistent\n      char *tmp = malloc(len > 0 ? len : 1);\n      if (tmp) {\n        read_n_fd(client_fd, tmp, len > 0 ? len : 0);\n        free(tmp);\n      }\n      return;\n    }\n\n    if (!h) {\n      send_line_fd(client_fd, \"NULL\\n\");\n      // read payload and discard\n      char *tmp = malloc(len);\n      if (tmp) {\n        read_n_fd(client_fd, tmp, len);\n        free(tmp);\n      }\n      return;\n    }\n    char *buf = malloc((size_t)len);\n    if (!buf) {\n      send_line_fd(client_fd, \"OOM\\n\");\n      return;\n    }\n    if (read_n_fd(client_fd, buf, (size_t)len)  overflow from name into print_fn\n    // is possible\n    memcpy(h->name, buf, (size_t)len);\n    // fill with zeros the rest of the name\n    if (len name + len, 0, NAME_SZ - len);\n    }\n    free(buf);\n    send_line_fd(client_fd, \"EDITOK\\n\");\n    printf(\"EDIT done\\n\");\n\n  } else if (strcasecmp(cmd, \"VIEW\") == 0) {\n    /* VIEW   -> call the host's print_fn (may have been\n     * overwritten) */\n    char *host = strtok(NULL, \" \");\n    if (!host) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    // get id of host\n    int idx = find_host_by_name(host);\n    if (idx == -1) {\n      send_line_fd(client_fd, \"NOHOST\\n\");\n      return;\n    }\n\n    char *token = <REDACTED_SECRET>, \" \");\n    if (!token) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n\n    struct Host *h = monitors[idx];\n\n    if (strcmp(token, h->token) != 0) {\n      send_line_fd(client_fd, \"BADTOK\\n\");\n      return;\n    }\n\n    if (h->print_fn) {\n      char buf[MAX_VIEW_LEN];\n      h->print_fn(buf, h);\n      send_line_fd(client_fd, buf);\n      send_line_fd(client_fd, \"VIEWOK\\n\");\n    } else {\n      send_line_fd(client_fd, \"NOFN\\n\");\n    }\n    printf(\"VIEW done\\n\");\n\n  } else if (strcasecmp(cmd, \"DUMP\") == 0) {\n    /* ADMIN  authenticates admin for LIST */\n    char *tok = strtok(NULL, \" \");\n    if (!tok) {\n      send_line_fd(client_fd, \"BAD\\n\");\n      return;\n    }\n    if (strcmp(tok, admin_token) == 0) {\n      printf(\"ADMIN auth success\\n\");\n\n      char out[256];\n      for (int i = 0; i print_fn(out, h);\n\n        printf(\"DUMP: %s\", out);\n        int r = send(client_fd, out, strlen(out), MSG_NOSIGNAL);\n        if (r cpu = (rand() % 10000) / 100.0;\n          monitors[mon_count - 1]->ram = (rand() % 10000) / 100.0;\n        }\n      }\n      fclose(f);\n    } else {\n      perror(\"fopen monitors.dat\");\n      return -1;\n    }\n  }\n\n  int s = socket(AF_INET, SOCK_STREAM, 0);\n  if (s = 0) {\n        int slot = -1;\n        for (int i = 1; i < MAX_CLIENTS; ++i)\n          if (pfds[i].fd == -1) {\n            slot = i;\n            break;\n          }\n        if (slot == -1) {\n          close(cfd);\n        } else {\n          pfds[slot].fd = cfd;\n          pfds[slot].events = POLLIN;\n          fprintf(stderr, \"[+] client connected slot=%d\\n\", slot);\n        }\n      }\n    }\n\n    // handle clients (process one command per readiness event to avoid\n    // blocking)\n    for (int i = 1; i < MAX_CLIENTS; ++i) {\n      if (pfds[i].fd == -1)\n        continue;\n      int fd = pfds[i].fd;\n      if (pfds[i].revents & (POLLIN)) {\n        char line[MAX_LINE];\n        ssize_t rl = readline_fd(fd, line, sizeof(line));\n        if (rl <= 0) {\n          close(fd);\n          fprintf(stderr, \"[-] client fd=%d disconnected\\n\", fd);\n          pfds[i].fd = -1;\n          continue;\n        }\n        // process exactly one command and return to poll loop\n        process_command(fd, line);\n      }\n      if (pfds[i].revents & (POLLHUP | POLLERR)) {\n        close(fd);\n        pfds[i].fd = -1;\n      }\n    }\n  }\n\n  close(s);\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T12:52:11.512853+00:00",
+  "updated_at": "2026-11-27T12:52:11.512877+00:00"
+}

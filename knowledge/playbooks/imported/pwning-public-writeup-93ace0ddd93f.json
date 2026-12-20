@@ -1,0 +1,154 @@
+{
+  "id": "pwning-public-writeup-93ace0ddd93f",
+  "technique_id": "TECH-B8AF3C4C38C604C8",
+  "name": "il",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "shellcode",
+  "platform": "Twctf 2020",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "We're given a Linux binary called il, which is a .NET Core stub program that loads a .NET assembly called il.dll. We can use dnSpy to decompile il.dll. It's very simple: all it does is read up to 2053 bytes of data from stdin (base64-encoded), then write those bytes into a specific offset of another .NET assembly called ilstub.dll. It then loads the modified binary using Assembly.load, grabs the function IlStub.Stub.Func, and calls it with the argument 0x1337. ilstub.dll is also a simple .NET assembly containined the aforementioned function. We can see that the user's input bytes are written directly into the IL bytecode of IlStub.Stub.Func. Therefore, we're basically being asked to write so",
+  "concept": "We're given a Linux binary called il, which is a .NET Core stub program that loads a .NET assembly called il.dll. We can use dnSpy to decompile il.dll. It's very simple: all it does is read up to 2053 bytes of data from stdin (base64-encoded), then write those bytes into a specific offset of another .NET assembly called ilstub.dll. It then loads the modified binary using Assembly.load, grabs the function IlStub.Stub.Func, and calls it with the argument 0x1337. ilstub.dll is also a simple .NET assembly containined the aforementioned function. We can see that the user's input bytes are written directly into the IL bytecode of IlStub.Stub.Func. Therefore, we're basically being asked to write so",
+  "objective": "Reproduce the documented solution for il and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution",
+    "Solution (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2020/il/readme.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "twctf2020/il/readme.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:29.631054+00:00",
+    "content_sha256": "ef5a27f1914f06db0e0883283a86476108565745e96139cd93e372b5433fa2d5",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9d60586dbb07a382129ceaf192ccef09bca5eb7c26c385663831cdbd58d6d833",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2020/il/readme.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2020/il/readme.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:29.631155+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "il",
+      "shellcode",
+      "Twctf 2020"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "We discovered that we can use unsafe opcodes, as long as they otherwise pass the bytecode verifier (don't use too much stack, don't operate on the wrong types, don't unbalance the stack, etc.). Unsafe opcodes, as the name implies, are opcodes which allow you to read or write through addresses (rather than through references, as safe code would), and therefore completely break the memory safety of the .NET runtime. It also turns out that the code is fully JITted, which means that there's a lot of\n\nDocumented artifact:\n0f 00\n; add 8 twice\n1e 6e 58\n1e 6e 58\n; deref stack slot\n4c\n; write shellcode (dup, ldc.i4, stind.i, then add 4)\n25 20 488d 3df9 df 1a 6e 58\n25 20 ffff ff48 df 1a 6e 58\n25 20 83c7 1531 df 1a 6e 58\n25 20 f631 d231 df 1a 6e 58\n25 20 c0b0 3b0f df 1a 6e 58\n25 20 052f 6269 df 1a 6e 58\n25 20 6e2f 7368 df 1a 6e 58\n25 20 0000 0000 df 1a 6e 58\n; ret - shellcode executed\n2a",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return address - and the saved return address points to another rwx page! So our plan is very simple: use ldarga to get the stack address, offset it to point to the return address, load the return address, and write shellcode there.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "We discovered that we can use unsafe opcodes, as long as they otherwise pass the bytecode verifier (don't use too much stack, don't operate on the wrong types, don't unbalance the stack, etc.). Unsafe opcodes, as the name implies, are opcodes which allow you to read or write through addresses (rather than through references, as safe code would), and therefore completely break the memory safety of the .NET runtime. It also turns out that the code is fully JITted, which means that there's a lot of\n\nDocumented artifact:\n/* 0x0000025C 0F00         */ IL_0000: ldarga.s  arg\n\t/* 0x0000025E 1E           */ IL_0002: ldc.i4.8\n\t/* 0x0000025F 6E           */ IL_0003: conv.u8\n\t/* 0x00000260 58           */ IL_0004: add\n\t/* 0x00000261 1E           */ IL_0005: ldc.i4.8\n\t/* 0x00000262 6E           */ IL_0006: conv.u8\n\t/* 0x00000263 58           */ IL_0007: add\n\t/* 0x00000264 4C           */ IL_0008: ldind.i8\n\t/* 0x00000265 25           */ IL_0009: dup\n\t/* 0x00000266 20488D3DF9   */ IL_000A: ldc.i4    -113406648\n\t/* 0x0000026B DF           */ IL_000F: stind.i\n\t/* 0x0000026C 1A           */ IL_0010: ldc.i4.4\n\t/* 0x0000026D 6E           */ IL_0011: conv.u8\n\t/* 0x0000026E 58           */ IL_0012: add\n\t/* 0x0000026F 25           */ IL_0013: dup\n\t/* 0x00000270 20FFFFFF48   */ IL_0014: ldc.i4    1224736767\n\t/* 0x00000275 DF           */ IL_0019: stind.i\n\t/* 0x00000276 1A           */ IL_001A: ldc.i4.4\n\t/* 0x00000277 6E           */ IL_001B: conv.u8\n\t/* 0x00000278 58           */ IL_001C: add\n\t/* 0",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return address - and the saved return address points to another rwx page! So our plan is very simple: use ldarga to get the stack address, offset it to point to the return address, load the return address, and write shellcode there.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "We discovered that we can use unsafe opcodes, as long as they otherwise pass the bytecode verifier (don't use too much stack, don't operate on the wrong types, don't unbalance the stack, etc.). Unsafe opcodes, as the name implies, are opcodes which allow you to read or write through addresses (rather than through references, as safe code would), and therefore completely break the memory safety of the .NET runtime. It also turns out that the code is fully JITted, which means that there's a lot of\n\nDocumented artifact:\n0f 00\n; add 8 twice\n1e 6e 58\n1e 6e 58\n; deref stack slot\n4c\n; write shellcode (dup, ldc.i4, stind.i, then add 4)\n25 20 488d 3df9 df 1a 6e 58\n25 20 ffff ff48 df 1a 6e 58\n25 20 83c7 1531 df 1a 6e 58\n25 20 f631 d231 df 1a 6e 58\n25 20 c0b0 3b0f df 1a 6e 58\n25 20 052f 6269 df 1a 6e 58\n25 20 6e2f 7368 df 1a 6e 58\n25 20 0000 0000 df 1a 6e 58\n; ret - shellcode executed\n2a",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return address - and the saved return address points to another rwx page! So our plan is very simple: use ldarga to get the stack address, offset it to point to the return address, load the return address, and write shellcode there.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "We discovered that we can use unsafe opcodes, as long as they otherwise pass the bytecode verifier (don't use too much stack, don't operate on the wrong types, don't unbalance the stack, etc.). Unsafe opcodes, as the name implies, are opcodes which allow you to read or write through addresses (rather than through references, as safe code would), and therefore completely break the memory safety of the .NET runtime. It also turns out that the code is fully JITted, which means that there's a lot of\n\nDocumented artifact:\n/* 0x0000025C 0F00         */ IL_0000: ldarga.s  arg\n\t/* 0x0000025E 1E           */ IL_0002: ldc.i4.8\n\t/* 0x0000025F 6E           */ IL_0003: conv.u8\n\t/* 0x00000260 58           */ IL_0004: add\n\t/* 0x00000261 1E           */ IL_0005: ldc.i4.8\n\t/* 0x00000262 6E           */ IL_0006: conv.u8\n\t/* 0x00000263 58           */ IL_0007: add\n\t/* 0x00000264 4C           */ IL_0008: ldind.i8\n\t/* 0x00000265 25           */ IL_0009: dup\n\t/* 0x00000266 20488D3DF9   */ IL_000A: ldc.i4    -113406648\n\t/* 0x0000026B DF           */ IL_000F: stind.i\n\t/* 0x0000026C 1A           */ IL_0010: ldc.i4.4\n\t/* 0x0000026D 6E           */ IL_0011: conv.u8\n\t/* 0x0000026E 58           */ IL_0012: add\n\t/* 0x0000026F 25           */ IL_0013: dup\n\t/* 0x00000270 20FFFFFF48   */ IL_0014: ldc.i4    1224736767\n\t/* 0x00000275 DF           */ IL_0019: stind.i\n\t/* 0x00000276 1A           */ IL_001A: ldc.i4.4\n\t/* 0x00000277 6E           */ IL_001B: conv.u8\n\t/* 0x00000278 58           */ IL_001C: add\n\t/* 0",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "return address - and the saved return address points to another rwx page! So our plan is very simple: use ldarga to get the stack address, offset it to point to the return address, load the return address, and write shellcode there.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gdb"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:29.947970+00:00",
+  "updated_at": "2026-11-26T14:19:44.794788+00:00"
+}

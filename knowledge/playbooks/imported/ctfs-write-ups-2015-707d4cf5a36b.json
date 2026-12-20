@@ -1,0 +1,130 @@
+{
+  "id": "ctfs-write-ups-2015-707d4cf5a36b",
+  "technique_id": "TECH-DCA08085AA47363E",
+  "name": "DEF CON Qualifier 2015: fuckup",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "DEF CON Qualifier CTF 2015",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "You get a binary with a bootleg implementation of in-process text-ASLR. The binary is PIC-compiled, and there's a function to re-randomize the text location. The re-randomization is done with page granularity and it changes text and stack locations. Initial menu: Upon choosing 2, you get App moved to new random location -- text and stack have been shifted and stack values rewritten to point to the new memory location. So from time to time, you get a segfault. Fun. Also probably not exploitable. Option 3 will give us the last random number (which determiens the current textbase) and re-randomize the text. This is useful for e.g. PRNG prediction. Option 4 is more interesting: This leaves multiple avenues of attack: Predict PRNG used to shift text around Partial overwrite of data on the stack, hoping to hit something juicy Work with VDSO All of these have been done by multiple teams in the",
+  "concept": "You get a binary with a bootleg implementation of in-process text-ASLR. The binary is PIC-compiled, and there's a function to re-randomize the text location. The re-randomization is done with page granularity and it changes text and stack locations. Initial menu: Upon choosing 2, you get App moved to new random location -- text and stack have been shifted and stack values rewritten to point to the new memory location. So from time to time, you get a segfault. Fun. Also probably not exploitable. Option 3 will give us the last random number (which determiens the current textbase) and re-randomize the text. This is useful for e.g. PRNG prediction. Option 4 is more interesting: This leaves multiple avenues of attack: Predict PRNG used to shift text around Partial overwrite of data on the stack, hoping to hit something juicy Work with VDSO All of these have been done by multiple teams in the",
+  "objective": "Reproduce the documented solution for DEF CON Qualifier 2015: fuckup and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Solution"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctfs/write-ups-2015",
+    "url": "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/defcon-qualifier-ctf-2015/pwnable/fuckup/README.md",
+    "author": "ctfs",
+    "license": "not stated",
+    "path": "defcon-qualifier-ctf-2015/pwnable/fuckup/README.md",
+    "commit": "172d7cf5cfc238804e127e299868365bec1c19ee",
+    "retrieved_at": "2026-11-26T16:29:42.098688+00:00",
+    "content_sha256": "db89f16ee2414c0c91db2fa4e56491693da94455d004fc70a7822d32ea3dd120",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "831b1b64c8dd3033fbe82a4355fa4436dfbfa9c81c29406fc73bd6f066600bc4",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/defcon-qualifier-ctf-2015/pwnable/fuckup/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ctfs/write-ups-2015/blob/172d7cf5cfc238804e127e299868365bec1c19ee/defcon-qualifier-ctf-2015/pwnable/fuckup/README.md"
+  ],
+  "source_repository": "ctfs/write-ups-2015",
+  "author": "ctfs",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T16:29:42.098728+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "DEF CON Qualifier 2015: fuckup",
+      "xor",
+      "DEF CON Qualifier CTF 2015"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Analysing the PRNG, we see it is a Well512 generator (obtained by googling the only magic number in the decompiled code) with some floating-point adjustments. These do not change the mechanics of the PRNG, only that the results are off by 1, and we have to adjust for that. We do not need to know what PRNG it is, though, since HexRays decompiles the code to something like this: Three key observations: We see part of the state (v8) as returned by choosing 3 in the main menu. The state function use",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def prng_gen_next():\n    state = self.state\n    idx = self.idx\n\n    v5 = state[(idx + 15) & 0xF];\n    v5 &= 0xffffffff;\n    v6 = state[(idx + 13) & 0xF] ^ state[idx] ^ (state[idx] > 11);\n    v7 &= 0xffffffff;\n    v8 = ((v7 ^ v6) << 5) & 0xDA442D24 ^ v7 ^ v5 ^ (v5 << 2) ^ (v6 << 18) ^ (v7 << 28);\n    v8 &= 0xffffffff;\n\n    state[(idx + 10) & 0xF] = v7 ^ v6;\n    state[(idx + 15) & 0xF] = v8;\n\n    self.idx = (idx + 15) & 0xF;  # Subtract 1 modulo 16\n    return v8",
+      "language": "python",
+      "tool": "",
+      "expected": "we see it is a Well512 generator (obtained by googling the only magic number in the decompiled code) with some floating-point adjustments.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Analysing the PRNG, we see it is a Well512 generator (obtained by googling the only magic number in the decompiled code) with some floating-point adjustments. These do not change the mechanics of the PRNG, only that the results are off by 1, and we have to adjust for that. We do not need to know what PRNG it is, though, since HexRays decompiles the code to something like this: Three key observations: We see part of the state (v8) as returned by choosing 3 in the main menu. The state function use",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def prng_gen_next():\n    state = self.state\n    idx = self.idx\n\n    v5 = state[(idx + 15) & 0xF];\n    v5 &= 0xffffffff;\n    v6 = state[(idx + 13) & 0xF] ^ state[idx] ^ (state[idx] > 11);\n    v7 &= 0xffffffff;\n    v8 = ((v7 ^ v6) << 5) & 0xDA442D24 ^ v7 ^ v5 ^ (v5 << 2) ^ (v6 << 18) ^ (v7 << 28);\n    v8 &= 0xffffffff;\n\n    state[(idx + 10) & 0xF] = v7 ^ v6;\n    state[(idx + 15) & 0xF] = v8;\n\n    self.idx = (idx + 15) & 0xF;  # Subtract 1 modulo 16\n    return v8",
+      "language": "python",
+      "tool": "",
+      "expected": "we see it is a Well512 generator (obtained by googling the only magic number in the decompiled code) with some floating-point adjustments.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "z3"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T16:29:42.754194+00:00",
+  "updated_at": "2026-11-26T16:29:42.754208+00:00"
+}

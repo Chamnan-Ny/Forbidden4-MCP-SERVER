@@ -1,0 +1,386 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "JA3",
+    "JA4",
+    "TLS fingerprinting",
+    "no-SNI C2"
+  ],
+  "related_techniques": [
+    "pcap-analysis",
+    "malware-traffic-analysis"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "ClientHello table with JA3/JA4 and SNI",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "No-SNI fingerprint cluster and endpoint mapping",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Fingerprints extracted for all ClientHellos",
+      "No-SNI cluster isolated",
+      "C2 endpoints identified and corroborated"
+    ],
+    "artifacts": [
+      "tshark output",
+      "endpoint table"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "JA3/JA4 fields are empty",
+      "likely_cause": "Old Wireshark or non-TLS handshake",
+      "alternative": "Use a JA3 script or Zeek's ssl.log",
+      "next_technique": "pcap-analysis"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 45,
+    "notes": "Faster when the traffic is small or the JA3/JA4 fields are available."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-ja3-ja4-tls-fingerprinting",
+  "technique_id": "TECH-F131905336170BA8",
+  "name": "JA3/JA4 TLS fingerprinting — cluster C2 without SNI",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "network_forensics",
+  "platform": "TLS PCAP / malware traffic",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "TLS",
+    "JA3",
+    "JA4",
+    "PCAP"
+  ],
+  "description": "Fingerprint every TLS ClientHello by its JA3/JA4 hash, then cluster the no-SNI ClientHellos. Malware such as Qakbot often omits SNI and uses a distinctive cipher/extension list, so the fingerprint separates C2 from benign traffic even when the destination is unknown.",
+  "concept": "JA3 hashes the ClientHello version, ciphers, extensions, curves, and formats; JA4 adds a human-readable transport/ALPN/SNI marker. The same client stack produces the same fingerprint.",
+  "objective": "Identify C2 endpoints in a PCAP by clustering TLS ClientHello fingerprints, especially those without SNI.",
+  "prerequisites": [],
+  "indicators": [
+    "PCAP with TLS traffic and no plaintext hostnames",
+    "Multiple ClientHellos to unusual destinations",
+    "No SNI on some ClientHellos",
+    "Malware family known to use a custom TLS stack"
+  ],
+  "flag_method": {
+    "method": "Read the flag from the identified endpoint/flow or the challenge's decoded artifact.",
+    "location": "PCAP flows or extracted objects.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "No SNI is a strong malware signal, but benign apps do it too; corroborate.",
+    "JA4's `i` marker explicitly flags no-SNI ClientHellos.",
+    "Cluster by fingerprint first, then by destination."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T12:12:46.821257+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "TLS C2 traffic",
+      "no-SNI ClientHello",
+      "malware pcap",
+      "unknown encrypted endpoints"
+    ],
+    "services": [
+      "tls"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "extract",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract ClientHello fingerprints",
+      "action": "List every TLS ClientHello with source, destination, SNI, JA3, and JA4.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.type==1' -T fields -e frame.number -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.extensions_server_name -e tls.handshake.ja3 -e tls.handshake.ja4 | sort -u",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.type==1' -T fields -e frame.number -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.extensions_server_name -e tls.handshake.ja3 -e tls.handshake.ja4 | sort -u",
+          "description": "",
+          "expected": "A table of ClientHellos with JA3/JA4 values and SNI (or empty SNI)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A table of ClientHellos with JA3/JA4 values and SNI (or empty SNI).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `-e tls.handshake.ja3_full` or a JA3 script if the field is unavailable in your Wireshark build.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "nosni",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Isolate no-SNI ClientHellos",
+      "action": "Filter rows with empty SNI and group them by fingerprint and destination.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.type==1 && tls.handshake.extensions_server_name == \"\"' -T fields -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.ja3 -e tls.handshake.ja4 | sort | uniq -c | sort -rn",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.type==1 && tls.handshake.extensions_server_name == \"\"' -T fields -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.ja3 -e tls.handshake.ja4 | sort | uniq -c | sort -rn",
+          "description": "",
+          "expected": "One or a few dominant fingerprint clusters pointing at candidate C2 endpoints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One or a few dominant fingerprint clusters pointing at candidate C2 endpoints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Also check JA3S server responses and certificate subjects for corroboration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Map the fingerprint to flows",
+      "action": "Filter all packets for the suspicious JA3 and list endpoints, ports, and timestamps.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.ja3 == \"{ja3}\"' -T fields -e frame.time_utc -e ip.src -e ip.dst -e tcp.dstport",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.ja3 == \"{ja3}\"' -T fields -e frame.time_utc -e ip.src -e ip.dst -e tcp.dstport",
+          "description": "",
+          "expected": "Consistent beacon intervals and endpoint set for the fingerprint."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Consistent beacon intervals and endpoint set for the fingerprint.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compare JA4's `i` marker (no SNI) and ALPN field to narrow the cluster.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corroborate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Corroborate with other artifacts",
+      "action": "Cross-check DNS, HTTP object exports, and known malware notes for the same endpoints.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'dns || http' -T fields -e frame.time_utc -e ip.src -e ip.dst -e dns.qry.name -e http.host | sort -u | head -80",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'dns || http' -T fields -e frame.time_utc -e ip.src -e ip.dst -e dns.qry.name -e http.host | sort -u | head -80",
+          "description": "",
+          "expected": "Hostnames or payloads that tie the fingerprint cluster to the malware family."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Hostnames or payloads that tie the fingerprint cluster to the malware family.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use JA3/JA4 threat-intel lookups only as leads, not as proof.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "extract",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Extract ClientHello fingerprints",
+      "action": "List every TLS ClientHello with source, destination, SNI, JA3, and JA4.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.type==1' -T fields -e frame.number -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.extensions_server_name -e tls.handshake.ja3 -e tls.handshake.ja4 | sort -u",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.type==1' -T fields -e frame.number -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.extensions_server_name -e tls.handshake.ja3 -e tls.handshake.ja4 | sort -u",
+          "description": "",
+          "expected": "A table of ClientHellos with JA3/JA4 values and SNI (or empty SNI)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A table of ClientHellos with JA3/JA4 values and SNI (or empty SNI).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `-e tls.handshake.ja3_full` or a JA3 script if the field is unavailable in your Wireshark build.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "nosni",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Isolate no-SNI ClientHellos",
+      "action": "Filter rows with empty SNI and group them by fingerprint and destination.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.type==1 && tls.handshake.extensions_server_name == \"\"' -T fields -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.ja3 -e tls.handshake.ja4 | sort | uniq -c | sort -rn",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.type==1 && tls.handshake.extensions_server_name == \"\"' -T fields -e ip.src -e ip.dst -e tcp.dstport -e tls.handshake.ja3 -e tls.handshake.ja4 | sort | uniq -c | sort -rn",
+          "description": "",
+          "expected": "One or a few dominant fingerprint clusters pointing at candidate C2 endpoints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One or a few dominant fingerprint clusters pointing at candidate C2 endpoints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Also check JA3S server responses and certificate subjects for corroboration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Map the fingerprint to flows",
+      "action": "Filter all packets for the suspicious JA3 and list endpoints, ports, and timestamps.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'tls.handshake.ja3 == \"{ja3}\"' -T fields -e frame.time_utc -e ip.src -e ip.dst -e tcp.dstport",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tls.handshake.ja3 == \"{ja3}\"' -T fields -e frame.time_utc -e ip.src -e ip.dst -e tcp.dstport",
+          "description": "",
+          "expected": "Consistent beacon intervals and endpoint set for the fingerprint."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Consistent beacon intervals and endpoint set for the fingerprint.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compare JA4's `i` marker (no SNI) and ALPN field to narrow the cluster.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "corroborate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Corroborate with other artifacts",
+      "action": "Cross-check DNS, HTTP object exports, and known malware notes for the same endpoints.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "tshark -r {pcap} -Y 'dns || http' -T fields -e frame.time_utc -e ip.src -e ip.dst -e dns.qry.name -e http.host | sort -u | head -80",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'dns || http' -T fields -e frame.time_utc -e ip.src -e ip.dst -e dns.qry.name -e http.host | sort -u | head -80",
+          "description": "",
+          "expected": "Hostnames or payloads that tie the fingerprint cluster to the malware family."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Hostnames or payloads that tie the fingerprint cluster to the malware family.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use JA3/JA4 threat-intel lookups only as leads, not as proof.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "tshark",
+    "wireshark",
+    "zeek",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T12:12:46.822905+00:00",
+  "updated_at": "2026-12-02T12:12:46.822917+00:00"
+}

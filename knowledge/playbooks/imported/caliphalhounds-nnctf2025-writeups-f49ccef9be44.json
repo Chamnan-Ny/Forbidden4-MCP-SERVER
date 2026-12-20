@@ -1,0 +1,224 @@
+{
+  "id": "caliphalhounds-nnctf2025-writeups-f49ccef9be44",
+  "technique_id": "TECH-7BF1AEDD1FC5C098",
+  "name": "Chaotic Grace",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "¿Fractales? ¿Teoría del caos? Parecen conceptos interesantes para construir un PRNG. Nota: Los puntos base del fractal son coordenadas enteras y la constante μ se expresa con cuatro decimales.",
+  "concept": "¿Fractales? ¿Teoría del caos? Parecen conceptos interesantes para construir un PRNG. Nota: Los puntos base del fractal son coordenadas enteras y la constante μ se expresa con cuatro decimales.",
+  "objective": "Reproduce the documented solution for Chaotic Grace and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Archivos",
+    "Archivos (command 2)",
+    "Envolvente convexa",
+    "Recuperando los vértices reales"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "x_{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CaliphalHounds/nnctf2025_writeups",
+    "url": "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/crypto/Chaotic_Grace/solver/writeup.md",
+    "author": "CaliphalHounds",
+    "license": "not stated",
+    "path": "crypto/Chaotic_Grace/solver/writeup.md",
+    "commit": "6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692",
+    "retrieved_at": "2026-11-27T10:22:14.322422+00:00",
+    "content_sha256": "5564c56a8af4bc12d52c7f78b7a7c064943868baf468b5732dc5a07c8afecf33",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6845ccb2922b0a70fd73e7c767d7d53d1a8a992179866de2ea713edff8b14718",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/crypto/Chaotic_Grace/solver/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CaliphalHounds/nnctf2025_writeups/blob/6f2fa1b03ad0ec1435a360f9c5004e0ca3cab692/crypto/Chaotic_Grace/solver/writeup.md"
+  ],
+  "source_repository": "CaliphalHounds/nnctf2025_writeups",
+  "author": "CaliphalHounds",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 4/4 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:22:14.322474+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Chaotic Grace",
+      "aes",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "archivos",
+      "phase": "analysis",
+      "title": "Archivos",
+      "action": "chall.py output.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from random import random, randrange\nfrom os import urandom\nfrom hashlib import sha256\nfrom Crypto.Cipher import AES\nfrom Crypto.Util.Padding import pad\nimport matplotlib.pyplot as plt\n\nfrom secret import B, mu\n\nassert 0 < B[0][0] <= 2**32 and 0 < B[0][1] <= 2**32\nassert 0 < B[1][0] <= 2**32 and 0 < B[1][1] <= 2**32\nassert 0 < B[2][0] <= 2**32 and 0 < B[2][1] <= 2**32\nassert 0 < mu <= 1\n\nN_POINTS = 10000\n\ndef generate_initial_point():\n    u, v = random(), random()\n    w = 1 - u if u + v <= 1 else 2 - u - v\n    u, v = (u, v) if u + v <= 1 else (1 - u, 1 - v)\n    w = 1 - u - v\n\n    x = int(u*B[0][0] + v*B[1][0] + w*B[2][0])\n    y = int(u*B[0][1] + v*B[1][1] + w*B[2][1])\n    return x, y\n\ndef next_state(P, r):\n    x = P[0] + (B[r][0] - P[0])*mu\n    y = P[1] + (B[r][1] - P[1])*mu\n    return x, y\n\ndef draw_points(points):\n    xs, ys = zip(*points)\n    plt.figure(figsize=(10,10))\n    plt.scatter(xs, ys, s=1)\n    plt.axis('off')\n    plt.savefig('points.png', dpi=1200)\n\nwith open(\"flag.txt\", \"rb\") as file:\n    flag = file.read()\n\npoints = []\nP = generate_initial_point()\npoints.append(P)\n\nfor i in range(N_POINTS - 1):\n    r = randrange(3)\n    P = next_state(P, r)\n    points.append(P)\n\ndraw_points(points)\n\nP = next_state(P, r)\nkey = sha256(str(P).encode()).digest()[:16]\niv = urandom(16)\ncipher = AES.new(key, AES.MODE_CBC, iv=iv)\nct = cipher.encrypt(pad(flag, 16))\n\nwith open(\"output.txt\", \"w\") as file:\n    file.write(f\"points = {str(points)}\\n\")\n    file.write(f\"ct = {str(ct)}\\n\")\n    file.write(f\"iv = {str(iv)}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Envolvente convexa",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "archivos-command-2",
+      "phase": "analysis",
+      "title": "Archivos (command 2)",
+      "action": "chall.py output.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "points = [(4031530528, 309205180), (4045298586.473, 309138160.4258), (4045907867.145217, 321587493.15691185), (4039044277.904369, 316170076.06761026), (4035146445.574491, 313093524.9025959), (4032932866.5943537, 311346351.4959842), ...]\nct = b'\\xc4o\\xdb\\x7f\\xce`|z\\x0e\\xfa\\xe7`\\xed1\\xf1\\xc2\\x0f\\xd97$n\\xb1m\\xbf\\x13\\xea*1\\xf16<Y\\xa7Y\\x86\\xb2\\xdb\\x9ccG/\\x10&\\xf6\\x7f\\x1f\\x0c\\xdd'\niv = b'\\xe4\\x03I3\\xfc\\x86\\n\\xcc\\x83\\xfe5t$\\xd5\\x1e%'",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Envolvente convexa",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "envolvente-convexa",
+      "phase": "analysis",
+      "title": "Envolvente convexa",
+      "action": "En matemáticas, se define la envolvente convexa de un conjunto de puntos como el menor conjunto convexo que lo contiene. En este ejercicio, sería una superficie parecida a un triángulo que contiene todos los puntos dados. Calculando la envolvente convexa se puede obtener una aproximación de los vértices $B_r$, necesarios para conseguir una aproximación de la constante $\\mu$. Obteniendo los vértices y la constante, se podrían calcular los tres puntos candidatos finales. Uno de ellos será la clave",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "points_np = np.array(points, dtype=np.float32)\nhull = ConvexHull(points_np)\nvertices = points_np[hull.vertices].astype(np.float32).reshape(-1, 1, 2)\n\n_, B_est = minEnclosingTriangle(vertices)\nB_est = B_est.reshape(3, 2).tolist()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Recuperando los vértices reales",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recuperando-los-v-rtices-reales",
+      "phase": "analysis",
+      "title": "Recuperando los vértices reales",
+      "action": "Una vez recuperada la $\\mu$ exacta calcular los vértices reales es trivial: $$B_{r,x} = \\<REDACTED_FLAG>}{\\mu} + <REDACTED_FLAG>$$ $$B_{r,y} = \\<REDACTED_FLAG>}{\\mu} + <REDACTED_FLAG>$$ Para terminar, calculamos los siguientes tres puntos candidatos, derivamos de ellos la clave privada y desciframos la flag. flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from scipy.spatial import ConvexHull\nfrom cv2 import minEnclosingTriangle\nimport numpy as np\nimport math\nfrom hashlib import sha256\nfrom Crypto.Cipher import AES\n\npoints = [(4031530528, 309205180), (4045298586.473, 309138160.4258), (4045907867.145217, 321587493.15691185), (4039044277.904369, 316170076.06761026), (4035146445.574491, 313093524.9025959), (4032932866.5943537, 311346351.4959842), ...]\n\npoints_np = np.array(points, dtype=np.float32)\nhull = ConvexHull(points_np)\nvertices = points_np[hull.vertices].astype(np.float32).reshape(-1, 1, 2)\n\n_, B_est = minEnclosingTriangle(vertices)\nB_est = B_est.reshape(3, 2).tolist()\n\nmus = []\n\nfor i in range(100):\n    x0, y0 = points[i]\n    x1, y1 = points[i+1]\n\n    for B in B_est:\n        Bx, By = B\n        mux = (x1 - x0) / (Bx - x0)\n        muy = (y1 - y0) / (By - y0)\n        mus.append(round(mux, 4))\n        mus.append(round(muy, 4))\n\nmu = max(mus, key=mus.count)\n\nB = []\n\nfor i in range(100):\n    x0, y0 = points[i]\n    x1, y1 = points[i+1]\n\n    Bx = ((x1 - x0) / mu) + x0\n    By = ((y1 - y0) / mu) + y0\n\n    if [round(Bx), round(By)] not in B:\n        B.append([round(Bx), round(By)])\n\ndef next_state(P, r):\n    x = P[0] + (B[r][0] - P[0])*mu\n    y = P[1] + (B[r][1] - P[1])*mu\n    return x, y\n\nct = b'\\xc4o\\xdb\\x7f\\xce`|z\\x0e\\xfa\\xe7`\\xed1\\xf1\\xc2\\x0f\\xd97$n\\xb1m\\xbf\\x13\\xea*1\\xf16<Y\\xa7Y\\x86\\xb2\\xdb\\x9ccG/\\x10&\\xf6\\x7f\\x1f\\x0c\\xdd'\niv = b'\\xe4\\x03I3\\xfc\\x86\\n\\xcc\\x83\\xfe5t$\\xd5\\x1e%'\n\nfor r in range(3):\n    key = sha256(str(next_state(points[-1], r)).encode()).digest()[:16]\n    cipher = AES.new(key, AES.MODE_CBC, iv=iv)\n    m = cipher.decrypt(ct)\n    print(m)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "archivos",
+      "phase": "analysis",
+      "title": "Archivos",
+      "action": "chall.py output.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from random import random, randrange\nfrom os import urandom\nfrom hashlib import sha256\nfrom Crypto.Cipher import AES\nfrom Crypto.Util.Padding import pad\nimport matplotlib.pyplot as plt\n\nfrom secret import B, mu\n\nassert 0 < B[0][0] <= 2**32 and 0 < B[0][1] <= 2**32\nassert 0 < B[1][0] <= 2**32 and 0 < B[1][1] <= 2**32\nassert 0 < B[2][0] <= 2**32 and 0 < B[2][1] <= 2**32\nassert 0 < mu <= 1\n\nN_POINTS = 10000\n\ndef generate_initial_point():\n    u, v = random(), random()\n    w = 1 - u if u + v <= 1 else 2 - u - v\n    u, v = (u, v) if u + v <= 1 else (1 - u, 1 - v)\n    w = 1 - u - v\n\n    x = int(u*B[0][0] + v*B[1][0] + w*B[2][0])\n    y = int(u*B[0][1] + v*B[1][1] + w*B[2][1])\n    return x, y\n\ndef next_state(P, r):\n    x = P[0] + (B[r][0] - P[0])*mu\n    y = P[1] + (B[r][1] - P[1])*mu\n    return x, y\n\ndef draw_points(points):\n    xs, ys = zip(*points)\n    plt.figure(figsize=(10,10))\n    plt.scatter(xs, ys, s=1)\n    plt.axis('off')\n    plt.savefig('points.png', dpi=1200)\n\nwith open(\"flag.txt\", \"rb\") as file:\n    flag = file.read()\n\npoints = []\nP = generate_initial_point()\npoints.append(P)\n\nfor i in range(N_POINTS - 1):\n    r = randrange(3)\n    P = next_state(P, r)\n    points.append(P)\n\ndraw_points(points)\n\nP = next_state(P, r)\nkey = sha256(str(P).encode()).digest()[:16]\niv = urandom(16)\ncipher = AES.new(key, AES.MODE_CBC, iv=iv)\nct = cipher.encrypt(pad(flag, 16))\n\nwith open(\"output.txt\", \"w\") as file:\n    file.write(f\"points = {str(points)}\\n\")\n    file.write(f\"ct = {str(ct)}\\n\")\n    file.write(f\"iv = {str(iv)}\")",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Envolvente convexa",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "archivos-command-2",
+      "phase": "analysis",
+      "title": "Archivos (command 2)",
+      "action": "chall.py output.txt",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "points = [(4031530528, 309205180), (4045298586.473, 309138160.4258), (4045907867.145217, 321587493.15691185), (4039044277.904369, 316170076.06761026), (4035146445.574491, 313093524.9025959), (4032932866.5943537, 311346351.4959842), ...]\nct = b'\\xc4o\\xdb\\x7f\\xce`|z\\x0e\\xfa\\xe7`\\xed1\\xf1\\xc2\\x0f\\xd97$n\\xb1m\\xbf\\x13\\xea*1\\xf16<Y\\xa7Y\\x86\\xb2\\xdb\\x9ccG/\\x10&\\xf6\\x7f\\x1f\\x0c\\xdd'\niv = b'\\xe4\\x03I3\\xfc\\x86\\n\\xcc\\x83\\xfe5t$\\xd5\\x1e%'",
+      "language": "python",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "Envolvente convexa",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "envolvente-convexa",
+      "phase": "analysis",
+      "title": "Envolvente convexa",
+      "action": "En matemáticas, se define la envolvente convexa de un conjunto de puntos como el menor conjunto convexo que lo contiene. En este ejercicio, sería una superficie parecida a un triángulo que contiene todos los puntos dados. Calculando la envolvente convexa se puede obtener una aproximación de los vértices $B_r$, necesarios para conseguir una aproximación de la constante $\\mu$. Obteniendo los vértices y la constante, se podrían calcular los tres puntos candidatos finales. Uno de ellos será la clave",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "points_np = np.array(points, dtype=np.float32)\nhull = ConvexHull(points_np)\nvertices = points_np[hull.vertices].astype(np.float32).reshape(-1, 1, 2)\n\n_, B_est = minEnclosingTriangle(vertices)\nB_est = B_est.reshape(3, 2).tolist()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Recuperando los vértices reales",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recuperando-los-v-rtices-reales",
+      "phase": "analysis",
+      "title": "Recuperando los vértices reales",
+      "action": "Una vez recuperada la $\\mu$ exacta calcular los vértices reales es trivial: $$B_{r,x} = \\<REDACTED_FLAG>}{\\mu} + <REDACTED_FLAG>$$ $$B_{r,y} = \\<REDACTED_FLAG>}{\\mu} + <REDACTED_FLAG>$$ Para terminar, calculamos los siguientes tres puntos candidatos, derivamos de ellos la clave privada y desciframos la flag. flag: <REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from scipy.spatial import ConvexHull\nfrom cv2 import minEnclosingTriangle\nimport numpy as np\nimport math\nfrom hashlib import sha256\nfrom Crypto.Cipher import AES\n\npoints = [(4031530528, 309205180), (4045298586.473, 309138160.4258), (4045907867.145217, 321587493.15691185), (4039044277.904369, 316170076.06761026), (4035146445.574491, 313093524.9025959), (4032932866.5943537, 311346351.4959842), ...]\n\npoints_np = np.array(points, dtype=np.float32)\nhull = ConvexHull(points_np)\nvertices = points_np[hull.vertices].astype(np.float32).reshape(-1, 1, 2)\n\n_, B_est = minEnclosingTriangle(vertices)\nB_est = B_est.reshape(3, 2).tolist()\n\nmus = []\n\nfor i in range(100):\n    x0, y0 = points[i]\n    x1, y1 = points[i+1]\n\n    for B in B_est:\n        Bx, By = B\n        mux = (x1 - x0) / (Bx - x0)\n        muy = (y1 - y0) / (By - y0)\n        mus.append(round(mux, 4))\n        mus.append(round(muy, 4))\n\nmu = max(mus, key=mus.count)\n\nB = []\n\nfor i in range(100):\n    x0, y0 = points[i]\n    x1, y1 = points[i+1]\n\n    Bx = ((x1 - x0) / mu) + x0\n    By = ((y1 - y0) / mu) + y0\n\n    if [round(Bx), round(By)] not in B:\n        B.append([round(Bx), round(By)])\n\ndef next_state(P, r):\n    x = P[0] + (B[r][0] - P[0])*mu\n    y = P[1] + (B[r][1] - P[1])*mu\n    return x, y\n\nct = b'\\xc4o\\xdb\\x7f\\xce`|z\\x0e\\xfa\\xe7`\\xed1\\xf1\\xc2\\x0f\\xd97$n\\xb1m\\xbf\\x13\\xea*1\\xf16<Y\\xa7Y\\x86\\xb2\\xdb\\x9ccG/\\x10&\\xf6\\x7f\\x1f\\x0c\\xdd'\niv = b'\\xe4\\x03I3\\xfc\\x86\\n\\xcc\\x83\\xfe5t$\\xd5\\x1e%'\n\nfor r in range(3):\n    key = sha256(str(next_state(points[-1], r)).encode()).digest()[:16]\n    cipher = AES.new(key, AES.MODE_CBC, iv=iv)\n    m = cipher.decrypt(ct)\n    print(m)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "pycryptodome"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:22:15.545468+00:00",
+  "updated_at": "2026-11-27T10:22:15.545483+00:00"
+}

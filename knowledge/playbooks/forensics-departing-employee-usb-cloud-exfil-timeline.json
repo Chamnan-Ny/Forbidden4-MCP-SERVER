@@ -1,0 +1,463 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "forensics-departing-employee-usb-cloud-exfil-timeline",
+  "technique_id": "TECH-7797EF0DEA8A9C11",
+  "name": "Departing-employee USB and cloud exfiltration timeline correlation",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "incident_response",
+  "platform": "Windows EDR, USBSTOR, and cloud-sync exports",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Windows EDR",
+    "USBSTOR",
+    "Cloud sync audit logs",
+    "ZIP metadata"
+  ],
+  "description": "Correlate endpoint EDR events, USB mass-storage logs, and cloud-sync/audit exports to reconstruct a departing employee's true exfiltration path. The technique separates the real archive/user/device chain from decoy users, decoy cloud services, and synthetic noise logs, then extracts the requested identifiers for the flag.",
+  "concept": "Identify the true exfiltration channels, user, archive hash prefix, and USB serial from correlated Windows/cloud logs.",
+  "objective": "Identify the true exfiltration channels, user, archive hash prefix, and USB serial from correlated Windows/cloud logs.",
+  "prerequisites": [],
+  "indicators": [
+    "EDR archive_created followed by file_copy to a removable drive letter",
+    "USBSTOR Device Connected with serial, Mounted as <letter>, and Write <archive>",
+    "Cloud-sync or browser export showing the same user and archive uploaded to one service",
+    "Decoy user/service entries and synthetic telemetry/noise files",
+    "Archive metadata containing a full SHA1 and a timestamp note"
+  ],
+  "flag_method": {
+    "method": "Correlate the archive creation, removable-drive write, and cloud upload events; extract the common user, archive SHA1 prefix, and USB serial; join only the identifiers the challenge format requests. The first listed narrative item may not be a flag component.",
+    "location": "EDR events, USBSTOR log, cloud-sync log, archive metadata",
+    "format": "PREFIX{USER_SHA1PREFIX_SERIALLOWER}"
+  },
+  "lessons_learned": [
+    "A single export log may be intentionally noisy; timeline correlation across independent sources is what proves the true chain.",
+    "The first external upload or first USB serial can be a decoy; anchor on the stolen archive's name or hash.",
+    "Normalize only the component the hint calls out, and preserve the evidence casing elsewhere.",
+    "The first item in a multi-question challenge may be narrative context; confirm which identifiers the flag format actually includes before assembling.",
+    "Short SHA1 is commonly the first 8 hex characters in CTF flags, but always check the challenge format before finalizing."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Applied to a Hacklido forensics challenge. The channel-inclusive form was rejected by the challenge, indicating the narrative channel item was not part of the flag; the corrected candidate uses only the identifiers (user, short SHA1, serial). No live platform verifier was reachable from the solver.",
+    "evidence": "EDR file_copy to a removable drive, USBSTOR connect/write/remove entries, cloud-sync login/upload/share entries for the same archive, and archive metadata with a full SHA1.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T04:30:28.947400+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Applied to a Hacklido forensics challenge. The correlated timeline produced a strong candidate from artifact bytes; no platform verifier was configured for that challenge. EDR file_copy to a removable drive, USBSTOR connect/write/remove entries, cloud-sync login/upload/share entries for the same archive, and archive metadata with a full SHA1.",
+  "when": {
+    "signals": [
+      "departing employee",
+      "insider threat",
+      "USB exfiltration",
+      "cloud upload",
+      "archive short SHA1",
+      "USB serial",
+      "decoy logs",
+      "timeline correlation"
+    ],
+    "services": [],
+    "os": "Windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "inventory-and-separate-noise",
+      "order": 1,
+      "phase": "recon",
+      "title": "Inventory logs and identify noise/decoy files",
+      "action": "List every attachment and classify it. Treat files explicitly named noise, synthetic, telemetry, or generated as non-case data until proven otherwise. Identify decoy users and decoy cloud services, but keep them as negative evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in *.txt *.log *.json *.csv; do echo \"== $f\"; head -5 \"$f\"; done",
+      "commands": [
+        {
+          "shell": "for f in *.txt *.log *.json *.csv; do echo \"== $f\"; head -5 \"$f\"; done",
+          "description": "",
+          "expected": "A short list of real evidence files and a list of decoys/noise."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A short list of real evidence files and a list of decoys/noise.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If file names are ambiguous, compare entropy, timestamp regularity, and repeated synthetic records.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "build-unified-timeline",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build a unified exfiltration timeline",
+      "action": "Extract timestamps and key fields from EDR, USBSTOR, and cloud-sync logs. Sort them chronologically. Look for the same archive name and user across archive creation, removable-drive write, device removal, cloud login, upload, and share events.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -hiE 'archive_created|file_copy|browser_upload|Device Connected|Mounted as|Write |action=(login|upload|share)' *.log *.json | sort",
+      "commands": [
+        {
+          "shell": "grep -hiE 'archive_created|file_copy|browser_upload|Device Connected|Mounted as|Write |action=(login|upload|share)' *.log *.json | sort",
+          "description": "",
+          "expected": "A single chain: archive created -> written to removable drive -> device removed -> uploaded to one cloud service."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A single chain: archive created -> written to removable drive -> device removed -> uploaded to one cloud service.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If timestamps lack zones, normalize to UTC and check the archive metadata note for a known offset.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "identify-true-user-and-channels",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Identify the true user and channel pair",
+      "action": "Select the user and archive that appear in every phase of the chain. Reject users/services that appear only in one log or only in decoy/synthetic files. Record the two real channels in timeline order, normally physical media first and cloud service second.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -hE 'user=|created_by|service=|target=' *.log *.json | sort | uniq -c | sort -nr | head -30",
+      "commands": [
+        {
+          "shell": "grep -hE 'user=|created_by|service=|target=' *.log *.json | sort | uniq -c | sort -nr | head -30",
+          "description": "",
+          "expected": "One user and one archive common to the physical and cloud events; decoys appear on isolated lines only."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One user and one archive common to the physical and cloud events; decoys appear on isolated lines only.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If two users share an archive, anchor on the archive hash and the device write event.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-hash-prefix",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Extract the archive SHA1 and short prefix",
+      "action": "Read the full SHA1 from the archive metadata. Take the short prefix used by the flag convention. In CTF flags this is commonly the first 8 hex characters; if the challenge specifies another length, follow the challenge.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -iE '^sha1:' archive_metadata.txt | awk '{print $2}' | cut -c1-8",
+      "commands": [
+        {
+          "shell": "grep -iE '^sha1:' archive_metadata.txt | awk '{print $2}' | cut -c1-8",
+          "description": "",
+          "expected": "An 8-character lowercase hexadecimal prefix."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "An 8-character lowercase hexadecimal prefix.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the hint or format specifies 7 or 12 characters, adjust the cut length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-and-normalize-serial",
+      "order": 5,
+      "phase": "analysis",
+      "title": "Extract the USB serial and normalize casing",
+      "action": "Read the serial from the USBSTOR Device Connected line. Preserve the hyphen. Apply only the normalization the hint requires, commonly lowercasing the serial.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -iE 'Device Connected|SN=' usbstor.log",
+      "commands": [
+        {
+          "shell": "grep -iE 'Device Connected|SN=' usbstor.log",
+          "description": "",
+          "expected": "The exact device serial, normalized to the case required by the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The exact device serial, normalized to the case required by the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If multiple devices are present, use the serial on the line adjacent to the write of the stolen archive.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "assemble-flag",
+      "order": 6,
+      "phase": "exploitation",
+      "title": "Assemble the flag in the declared order",
+      "action": "Join only the identifiers the challenge format requests, often user account, short SHA1, and normalized serial. Do not assume the first narrative item (channel combination) is a flag component unless the format states so.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "user = 'USER'\nshort_sha1 = 'SHA1PREFIX'\nserial = 'SERIAL'.lower()\nprint(f'PREFIX{{{user}_{short_sha1}_{serial}}}')",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag-shaped string containing the requested identifier components.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the platform rejects the identifier-only form, test whether the challenge format includes the narrative channel item or a different hash prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inventory-and-separate-noise",
+      "order": 1,
+      "phase": "recon",
+      "title": "Inventory logs and identify noise/decoy files",
+      "action": "List every attachment and classify it. Treat files explicitly named noise, synthetic, telemetry, or generated as non-case data until proven otherwise. Identify decoy users and decoy cloud services, but keep them as negative evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "for f in *.txt *.log *.json *.csv; do echo \"== $f\"; head -5 \"$f\"; done",
+      "commands": [
+        {
+          "shell": "for f in *.txt *.log *.json *.csv; do echo \"== $f\"; head -5 \"$f\"; done",
+          "description": "",
+          "expected": "A short list of real evidence files and a list of decoys/noise."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A short list of real evidence files and a list of decoys/noise.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If file names are ambiguous, compare entropy, timestamp regularity, and repeated synthetic records.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "build-unified-timeline",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build a unified exfiltration timeline",
+      "action": "Extract timestamps and key fields from EDR, USBSTOR, and cloud-sync logs. Sort them chronologically. Look for the same archive name and user across archive creation, removable-drive write, device removal, cloud login, upload, and share events.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -hiE 'archive_created|file_copy|browser_upload|Device Connected|Mounted as|Write |action=(login|upload|share)' *.log *.json | sort",
+      "commands": [
+        {
+          "shell": "grep -hiE 'archive_created|file_copy|browser_upload|Device Connected|Mounted as|Write |action=(login|upload|share)' *.log *.json | sort",
+          "description": "",
+          "expected": "A single chain: archive created -> written to removable drive -> device removed -> uploaded to one cloud service."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A single chain: archive created -> written to removable drive -> device removed -> uploaded to one cloud service.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If timestamps lack zones, normalize to UTC and check the archive metadata note for a known offset.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "identify-true-user-and-channels",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Identify the true user and channel pair",
+      "action": "Select the user and archive that appear in every phase of the chain. Reject users/services that appear only in one log or only in decoy/synthetic files. Record the two real channels in timeline order, normally physical media first and cloud service second.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -hE 'user=|created_by|service=|target=' *.log *.json | sort | uniq -c | sort -nr | head -30",
+      "commands": [
+        {
+          "shell": "grep -hE 'user=|created_by|service=|target=' *.log *.json | sort | uniq -c | sort -nr | head -30",
+          "description": "",
+          "expected": "One user and one archive common to the physical and cloud events; decoys appear on isolated lines only."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "One user and one archive common to the physical and cloud events; decoys appear on isolated lines only.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If two users share an archive, anchor on the archive hash and the device write event.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-hash-prefix",
+      "order": 4,
+      "phase": "analysis",
+      "title": "Extract the archive SHA1 and short prefix",
+      "action": "Read the full SHA1 from the archive metadata. Take the short prefix used by the flag convention. In CTF flags this is commonly the first 8 hex characters; if the challenge specifies another length, follow the challenge.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -iE '^sha1:' archive_metadata.txt | awk '{print $2}' | cut -c1-8",
+      "commands": [
+        {
+          "shell": "grep -iE '^sha1:' archive_metadata.txt | awk '{print $2}' | cut -c1-8",
+          "description": "",
+          "expected": "An 8-character lowercase hexadecimal prefix."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "An 8-character lowercase hexadecimal prefix.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the hint or format specifies 7 or 12 characters, adjust the cut length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-and-normalize-serial",
+      "order": 5,
+      "phase": "analysis",
+      "title": "Extract the USB serial and normalize casing",
+      "action": "Read the serial from the USBSTOR Device Connected line. Preserve the hyphen. Apply only the normalization the hint requires, commonly lowercasing the serial.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -iE 'Device Connected|SN=' usbstor.log",
+      "commands": [
+        {
+          "shell": "grep -iE 'Device Connected|SN=' usbstor.log",
+          "description": "",
+          "expected": "The exact device serial, normalized to the case required by the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The exact device serial, normalized to the case required by the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If multiple devices are present, use the serial on the line adjacent to the write of the stolen archive.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "assemble-flag",
+      "order": 6,
+      "phase": "exploitation",
+      "title": "Assemble the flag in the declared order",
+      "action": "Join only the identifiers the challenge format requests, often user account, short SHA1, and normalized serial. Do not assume the first narrative item (channel combination) is a flag component unless the format states so.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "user = 'USER'\nshort_sha1 = 'SHA1PREFIX'\nserial = 'SERIAL'.lower()\nprint(f'PREFIX{{{user}_{short_sha1}_{serial}}}')",
+      "language": "python",
+      "tool": "",
+      "expected": "A flag-shaped string containing the requested identifier components.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the platform rejects the identifier-only form, test whether the challenge format includes the narrative channel item or a different hash prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "grep",
+    "awk",
+    "python3",
+    "sha1sum"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T04:30:28.947924+00:00",
+  "updated_at": "2026-12-02T04:44:36.542425+00:00"
+}

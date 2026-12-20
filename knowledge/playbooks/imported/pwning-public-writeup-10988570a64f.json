@@ -1,0 +1,194 @@
+{
+  "id": "pwning-public-writeup-10988570a64f",
+  "technique_id": "TECH-352A19CA27E70DC2",
+  "name": "EscapeMe",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Twctf 2018",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "This is a 3 stage problem with three flags. We are given three x86-64 binaries: kvm.elf: A Linux program which starts a VM using the KVM API. kernel.bin: Code for the VM's kernel. Runs in the VM's ring 0. memo-static.elf: Statically linked ELF implementing a \"secret memo service\" Each flag requires getting code execution in one of these binaries. We are also given a launcher script for the binaries, pow.py. This requests a hashcash proof-of-work, then starts the problem, allowing the user to specify additional \"modules\" (filenames) that may be loaded by kvm.elf.",
+  "concept": "This is a 3 stage problem with three flags. We are given three x86-64 binaries: kvm.elf: A Linux program which starts a VM using the KVM API. kernel.bin: Code for the VM's kernel. Runs in the VM's ring 0. memo-static.elf: Statically linked ELF implementing a \"secret memo service\" Each flag requires getting code execution in one of these binaries. We are also given a launcher script for the binaries, pow.py. This requests a hashcash proof-of-work, then starts the problem, allowing the user to specify additional \"modules\" (filenames) that may be loaded by kvm.elf.",
+  "objective": "Reproduce the documented solution for EscapeMe and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Reversing",
+    "Exploitation",
+    "The Bug"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2018/escapeme/readme.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "twctf2018/escapeme/readme.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:20.612660+00:00",
+    "content_sha256": "0f183a204fccc040d33ea8b10399305678474c54fd7238e95203ab6538ea75fa",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "375cb32c5fb6e8996596c4a468633ce2159154573ad12906ab136bfc29cd577e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2018/escapeme/readme.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/twctf2018/escapeme/readme.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:20.612704+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "EscapeMe",
+      "decompilation",
+      "Twctf 2018"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "This is a fairly standard menu-based service. The binary supports the following functions: Allocate a memo (may only have up to 16) Edit a memo (may only do so once per memo) Delete a memo There is no way to print a memo, but this isn't a problem, since there is no ASLR. A memo is represented by the following structure: At startup, the binary mmaps a page for the array of memos and stores it in a global variable. The memo buffers are heap-allocated, using what appears to be a modified ptmalloc.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct memo {\n  char *buf;  // heap-allocated buffer of size 0x28\n  int edited;\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Since we know the address of the memo array (which contains pointers to the heap-alocated buffers), we can bypass the free list unlink checks and overwrite a memo's buffer pointer with an address inside the memo array. This will give us arbitrary write. The goal is to free a fake malloc block that we control. To achieve this, we setup the following allocations: fake1 and fake2 contain a fake malloc chunk which when unlinked, will overwrite fake1's entry in the memo array with a pointer inside of",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "+-------------------------------+\n| head | target | fake1 | fake2 |\n+-------------------------------+",
+      "next_step": "The Bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The Bug",
+      "action": "Finding the bug actually involved reversing kvm.elf as well. The munmap syscall releases pages to the physical page allocator by calling the pfree hypercall: pfree(paddr, 0x1000). However, looking at the implementation of pfree in kvm.elf, we see that it ignores the size parameter: it turns out that kvm.elf uses yet another modified ptmalloc for its physical page allocator, and the sizes of allocations are tracked in metadata associated with the allocation. This means that pfree(paddr, 0x1000) c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case HYPERCALL_PFREE:\n    res = pfree(regs.rbx);",
+      "language": "c",
+      "tool": "",
+      "expected": "we see that it ignores the size parameter: it turns out that kvm.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "reversing",
+      "phase": "analysis",
+      "title": "Reversing",
+      "action": "This is a fairly standard menu-based service. The binary supports the following functions: Allocate a memo (may only have up to 16) Edit a memo (may only do so once per memo) Delete a memo There is no way to print a memo, but this isn't a problem, since there is no ASLR. A memo is represented by the following structure: At startup, the binary mmaps a page for the array of memos and stores it in a global variable. The memo buffers are heap-allocated, using what appears to be a modified ptmalloc.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct memo {\n  char *buf;  // heap-allocated buffer of size 0x28\n  int edited;\n};",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "Since we know the address of the memo array (which contains pointers to the heap-alocated buffers), we can bypass the free list unlink checks and overwrite a memo's buffer pointer with an address inside the memo array. This will give us arbitrary write. The goal is to free a fake malloc block that we control. To achieve this, we setup the following allocations: fake1 and fake2 contain a fake malloc chunk which when unlinked, will overwrite fake1's entry in the memo array with a pointer inside of",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "+-------------------------------+\n| head | target | fake1 | fake2 |\n+-------------------------------+",
+      "next_step": "The Bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The Bug",
+      "action": "Finding the bug actually involved reversing kvm.elf as well. The munmap syscall releases pages to the physical page allocator by calling the pfree hypercall: pfree(paddr, 0x1000). However, looking at the implementation of pfree in kvm.elf, we see that it ignores the size parameter: it turns out that kvm.elf uses yet another modified ptmalloc for its physical page allocator, and the sizes of allocations are tracked in metadata associated with the allocation. This means that pfree(paddr, 0x1000) c",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "case HYPERCALL_PFREE:\n    res = pfree(regs.rbx);",
+      "language": "c",
+      "tool": "",
+      "expected": "we see that it ignores the size parameter: it turns out that kvm.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:20.932542+00:00",
+  "updated_at": "2026-11-26T14:19:43.396809+00:00"
+}

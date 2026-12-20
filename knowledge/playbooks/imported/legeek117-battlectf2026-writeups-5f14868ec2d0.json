@@ -1,0 +1,194 @@
+{
+  "id": "legeek117-battlectf2026-writeups-5f14868ec2d0",
+  "technique_id": "TECH-B69E7F390C2C6C95",
+  "name": "PWN#Zeta — CHERI Purecap Vault Stack-Aliasing Privilege Escalation",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "buffer_overflow",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The service is a CHERI purecap (capabilities-everywhere) RISC-V binary running on CheriBSD. Every pointer is a 128-bit capability with bounds, permissions, and type tags. Out-of-bounds capability dereferences trap immediately — so classic stack buffer overflows are useless here. The bug is a logic/aliasing flaw that lets a legitimate in-bounds write clobber a credential the attacker shouldn't be able to edit.",
+  "concept": "The service is a CHERI purecap (capabilities-everywhere) RISC-V binary running on CheriBSD. Every pointer is a 128-bit capability with bounds, permissions, and type tags. Out-of-bounds capability dereferences trap immediately — so classic stack buffer overflows are useless here. The bug is a logic/aliasing flaw that lets a legitimate in-bounds write clobber a credential the attacker shouldn't be able to edit.",
+  "objective": "Reproduce the documented solution for PWN#Zeta — CHERI Purecap Vault Stack-Aliasing Privilege Escalation and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Service behavior",
+    "The aliasing bug",
+    "rename_profile` (option 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [
+    "CHERI purecap stops spatial memory errors (out-of-bounds reads /",
+    "Here, vault_preview stored a capability to a stack scratch buffer",
+    "The fix would be to either (a) use separate buffers for the rename",
+    "CHERI raises the bar from \"find a buffer overflow\" to \"find a logic"
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Legeek117/battlectf2026_writeups",
+    "url": "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-zeta.md",
+    "author": "Legeek117",
+    "license": "not stated",
+    "path": "writeups/pwn/pwn-zeta.md",
+    "commit": "22ceb19d52c85bcfcd4bdc0c2395ebe352178bad",
+    "retrieved_at": "2026-11-26T18:00:57.628862+00:00",
+    "content_sha256": "6cacc27a7f7f79a6d0dee8e8654037f5c3d65f3eaac8321d306b481e6f27e209",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "1c3f0bf3be7dedb2b42c7b2103b720319f486c75d4918e8a4c39660e941e2c61",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-zeta.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn-zeta.md"
+  ],
+  "source_repository": "Legeek117/battlectf2026_writeups",
+  "author": "Legeek117",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:57.628901+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "PWN#Zeta — CHERI Purecap Vault Stack-Aliasing Privilege Escalation",
+      "buffer_overflow",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "service-behavior",
+      "phase": "analysis",
+      "title": "Service behavior",
+      "action": "The service is a CHERI purecap (capabilities-everywhere) RISC-V binary running on CheriBSD. Every pointer is a 128-bit capability with bounds, permissions, and type tags. Out-of-bounds capability dereferences trap immediately — so classic stack buffer overflows are useless here. The bug is a logic/aliasing flaw that lets a legitimate in-bounds write clobber a credential the attacker shouldn't be able to edit.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "=====================================\n BUG|PWN VAULT - CHERI purecap service\n=====================================\n\n--- profile (cosmetic account settings) ---\n[1] create_profile \n[2] link_profile \n[3] rename_profile \n[4] destroy_profile \n--- vault ---\n[5] vault_preview\n[6] vault_scratch \n[7] vault_open \n[8] debug_dump_profile    (decoy - read-only, bounded)\n[0] quit\n>",
+      "next_step": "The aliasing bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-aliasing-bug",
+      "phase": "analysis",
+      "title": "The aliasing bug",
+      "action": "The per-iteration \"scratch\" credential buffer used by the vault menu lives on main's stack frame at sp + 0x1a0, with capability bounds 0x20 (32 bytes). The layout is: Two menu entries alias this same buffer:\n\nDocumented artifact:\nsp + 0x1a0:  struct credential {\n                uint64_t level;        // credential->level  (first 8 bytes)\n                uint64_t magic;        // credential->magic\n                cap_t    something;    // 16 bytes (capability)\n             }",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "`rename_profile` (option 3)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rename-profile-option-3",
+      "phase": "analysis",
+      "title": "`rename_profile` (option 3)",
+      "action": "It reads 32 raw bytes straight into the very same sp + 0x1a0 buffer — the buffer that handle->cred points at. The first 8 bytes of those 32 become credential->level. CHERI does NOT stop this. The write is within the capability bounds (32 bytes into a 32-byte region). There is no spatial memory safety violation. It is a pure aliasing / logic bug: the same memory is used as both \"scratch input buffer for rename\" and \"live credential struct referenced by an open vault handle.\"\n\nDocumented artifact:\nrename_profile(profile_id):\n    fread(buf = sp + 0x1a0, size = 1, count = 0x20, stdin)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "service-behavior",
+      "phase": "analysis",
+      "title": "Service behavior",
+      "action": "The service is a CHERI purecap (capabilities-everywhere) RISC-V binary running on CheriBSD. Every pointer is a 128-bit capability with bounds, permissions, and type tags. Out-of-bounds capability dereferences trap immediately — so classic stack buffer overflows are useless here. The bug is a logic/aliasing flaw that lets a legitimate in-bounds write clobber a credential the attacker shouldn't be able to edit.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "=====================================\n BUG|PWN VAULT - CHERI purecap service\n=====================================\n\n--- profile (cosmetic account settings) ---\n[1] create_profile \n[2] link_profile \n[3] rename_profile \n[4] destroy_profile \n--- vault ---\n[5] vault_preview\n[6] vault_scratch \n[7] vault_open \n[8] debug_dump_profile    (decoy - read-only, bounded)\n[0] quit\n>",
+      "next_step": "The aliasing bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-aliasing-bug",
+      "phase": "analysis",
+      "title": "The aliasing bug",
+      "action": "The per-iteration \"scratch\" credential buffer used by the vault menu lives on main's stack frame at sp + 0x1a0, with capability bounds 0x20 (32 bytes). The layout is: Two menu entries alias this same buffer:\n\nDocumented artifact:\nsp + 0x1a0:  struct credential {\n                uint64_t level;        // credential->level  (first 8 bytes)\n                uint64_t magic;        // credential->magic\n                cap_t    something;    // 16 bytes (capability)\n             }",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "`rename_profile` (option 3)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rename-profile-option-3",
+      "phase": "analysis",
+      "title": "`rename_profile` (option 3)",
+      "action": "It reads 32 raw bytes straight into the very same sp + 0x1a0 buffer — the buffer that handle->cred points at. The first 8 bytes of those 32 become credential->level. CHERI does NOT stop this. The write is within the capability bounds (32 bytes into a 32-byte region). There is no spatial memory safety violation. It is a pure aliasing / logic bug: the same memory is used as both \"scratch input buffer for rename\" and \"live credential struct referenced by an open vault handle.\"\n\nDocumented artifact:\nrename_profile(profile_id):\n    fread(buf = sp + 0x1a0, size = 1, count = 0x20, stdin)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:58.448821+00:00",
+  "updated_at": "2026-11-26T18:00:58.448835+00:00"
+}

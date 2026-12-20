@@ -1,0 +1,113 @@
+{
+  "id": "crypto-tech-2019-copperstudy-14fc0f8d",
+  "technique_id": "TECH-E95D5475DA2DF69A",
+  "name": "强网杯 2019 线上赛 — copperstudy",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "强网杯 2019 线上赛",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Hash functions",
+    "MAC"
+  ],
+  "description": "考察对sage脚本的使用😂。",
+  "concept": "考察对sage脚本的使用😂。",
+  "objective": "Apply the copperstudy technique from 强网杯 2019 线上赛.",
+  "prerequisites": [],
+  "indicators": [
+    "copperstudy",
+    "强网杯 2019 线上赛"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+    "author": "r3kapig",
+    "license": "see repository",
+    "path": "20190528-qwb/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "854af0eeb75d599e319148b331f7cdf980d6f7057c0be1f1e480b32791912459",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+    "updated_at": "2026-11-28T01:55:05.084928+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20190528-qwb/README.md",
+  "when": {
+    "signals": [
+      "copperstudy",
+      "强网杯 2019 线上赛"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "copperstudy-run-the-reference-solver",
+      "phase": "recon",
+      "title": "copperstudy: Run the reference solver",
+      "action": "Adapt the reference implementation to the local challenge parameters.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport hashlib\nimport struct\nfrom crypto_commons.generic import long_to_bytes\nimport gmpy2\n\n# context.log_level = 'debug'\n\nio = remote('119.3.245.36', 12345)\nio.recvline()\nsha_hash = io.recvline().split('=')[1].strip()\nprint('hash', repr(sha_hash))\n\nhead_str = io.recvline().split('=')[1].strip().decode('hex')\n\ndef pow():\n    for i in range(256):\n        print('i: {}/256'.format(i))\n        for j in range(256):\n            for k in range(256):\n                tail_str = struct.pack('ccc', chr(i), chr(j), chr(k))\n                full_str = head_str + tail_str\n                sha1 = hashlib.sha256()\n                sha1.update(full_str)\n                temp_hash = sha1.hexdigest()\n                if temp_hash == sha_hash:\n                    return full_str\npow_ans = pow()\nprint(pow_ans)\nio.sendlineafter(\"[-]skr.encode('hex')=\", pow_ans.encode('hex'))\nio.sendlineafter(\"[+]teamtoken:\", \"our_token_lol\")\n\nio.recvuntil('Generating challenge 1\\n')\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\nhalf_m = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('half_m:', half_m)\n\ndef stereotyped(f, N):\n    P.<x> = PolynomialRing(Zmod(N))\n    beta = 1\n    dd = f.degree()   # Degree of the polynomial\n    epsilon = beta/7\n    XX = ceil(N**((beta**2/dd) - epsilon))\n    rt = f.small_roots(XX, beta, epsilon)\n    return rt\n\nZmodN = Zmod(n)\nP.<x> = PolynomialRing(ZmodN)\nf = (half_m+x)^e - c\nm = half_m + stereotyped(f, n)[0]\nm_bytes = long_to_bytes(m)\n\nio.sendlineafter(\"long_to_bytes(m).encode('hex')=\", m_bytes.encode('hex'))\n\nio.recvuntil('Generating challenge 2\\n')\n\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\n\nhalf_p = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('half_p:', half_p)\n\ndef N_factorize(f, N):\n    P.<x> = PolynomialRing(Zmod(N))\n    beta = 0.5\n    dd = f.degree()    # Degree of the polynomial\n    epsilon = beta/7\n    XX = ceil(N**((beta**2/dd) - epsilon))\n    rt = f.small_roots(XX, beta, epsilon)\n    return rt\n\nP.<x> = PolynomialRing(Zmod(n))\nf = x + half_p\np = half_p + N_factorize(f, n)[0]\n\nq = int(n) / int(p)\nprint('p = {}, q = {}'.format(p, q))\n\nphi = (p - 1)*(q - 1)\n\nd = inverse_mod(e, phi)\n\nprint('d: {}'.format(d.hex()))\n\nm = power_mod(c, d, n)\nprint('m = {}'.format(m))\nm_bytes = long_to_bytes(m)\n\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", m_bytes.encode('hex'))\n\n\nio.recvuntil('Generating challenge 3\\n')\n\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\nprint(io.recvline())\n\nlow_d = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('low_d:', low_d)\n\ndef partial_p(p0, kbits, n):\n    PR.<x> = PolynomialRing(Zmod(n))\n    nbits = n.nbits()\n\n    f = 2^kbits*x + p0\n    f = f.monic()\n    roots = f.small_roots(X=2^(nbits//2-kbits), beta=0.3)  # find root < 2^(nbits//2-kbits) with factor >= n^0.3\n    if roots:\n        x0 = roots[0]\n        p = gcd(2^kbits*x0 + p0, n)\n        return ZZ(p)\n\ndef find_p(d0, kbits, e, n):\n    X = var('X')\n\n    for k in xrange(1, e+1):\n        results = solve_mod([e*d0*X - k*X*(n-X+1) + k*n == X], 2^kbits)\n        for x in results:\n            p0 = ZZ(x[0])\n            p = partial_p(p0, kbits, n)\n            if p:\n                return p\n\nbeta = 0.5\nepsilon = beta^2/7\n\nn = Integer(n)\nnbits = n.nbits()\n# kbits = floor(nbits*(beta^2+epsilon))\nkbits = 512\nd0 = low_d & (2^kbits-1)\nprint \"lower %d bits (of %d bits) is given\" % (kbits, nbits)\n\np = find_p(d0, kbits, e, n)\nprint \"found p: %d\" % p\nq = n//p\nd = inverse_mod(e, (p-1)*(q-1))\n\nm = power_mod(c, d, n)\n\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m).encode('hex'))\n\n\nio.recvuntil('Generating challenge 4\\n')\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nn1 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc1 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\nn2 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc2 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\nn3 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc3 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\ndef CRT(items):\n    N = reduce(lambda x, y: x * y, (i[1] for i in items))\n    result = 0\n    for a, n in items:\n        m = N // n\n        d, r, s = gmpy2.gcdext(n, m)\n        if d != 1: raise Exception(\"Input not pairwise co-prime\")\n        result += a * s * m\n    return result % N, N\nx, n = CRT(([c1, n1], [c2, n2], [c3, n3]))\n\nm = gmpy2.iroot(gmpy2.mpz(x), e)[0].digits()\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m).encode('hex'))\n\n\nio.recvuntil('Generating challenge 5\\n')\n\nn = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\ne = int(io.recvline().split('=')[1])\nprint(io.recvline())\nc1 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nc2 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\ndef related_message_attack(c1, c2, diff, e, n):\n    PRx.<x> = PolynomialRing(Zmod(n))\n    g1 = x^e - c1\n    g2 = (x+diff)^e - c2\n\n    def gcd(g1, g2):\n        while g2:\n            g1, g2 = g2, g1 % g2\n        return g1.monic()\n\n    return -gcd(g1, g2)[0]\n\nm1 = related_message_attack(c1, c2, 1, e, n)\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m1).encode('hex'))\n\n\nio.recvuntil('Generating challenge 6\\n')\n\nn = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint(io.recvline())\nprint(io.recvline())\ne = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\npr",
+      "language": "sage",
+      "tool": "",
+      "expected": "Recover the plaintext/key or produce the required forgery.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "copperstudy-run-the-reference-solver",
+      "phase": "recon",
+      "title": "copperstudy: Run the reference solver",
+      "action": "Adapt the reference implementation to the local challenge parameters.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from pwn import *\nimport hashlib\nimport struct\nfrom crypto_commons.generic import long_to_bytes\nimport gmpy2\n\n# context.log_level = 'debug'\n\nio = remote('119.3.245.36', 12345)\nio.recvline()\nsha_hash = io.recvline().split('=')[1].strip()\nprint('hash', repr(sha_hash))\n\nhead_str = io.recvline().split('=')[1].strip().decode('hex')\n\ndef pow():\n    for i in range(256):\n        print('i: {}/256'.format(i))\n        for j in range(256):\n            for k in range(256):\n                tail_str = struct.pack('ccc', chr(i), chr(j), chr(k))\n                full_str = head_str + tail_str\n                sha1 = hashlib.sha256()\n                sha1.update(full_str)\n                temp_hash = sha1.hexdigest()\n                if temp_hash == sha_hash:\n                    return full_str\npow_ans = pow()\nprint(pow_ans)\nio.sendlineafter(\"[-]skr.encode('hex')=\", pow_ans.encode('hex'))\nio.sendlineafter(\"[+]teamtoken:\", \"our_token_lol\")\n\nio.recvuntil('Generating challenge 1\\n')\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\nhalf_m = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('half_m:', half_m)\n\ndef stereotyped(f, N):\n    P.<x> = PolynomialRing(Zmod(N))\n    beta = 1\n    dd = f.degree()   # Degree of the polynomial\n    epsilon = beta/7\n    XX = ceil(N**((beta**2/dd) - epsilon))\n    rt = f.small_roots(XX, beta, epsilon)\n    return rt\n\nZmodN = Zmod(n)\nP.<x> = PolynomialRing(ZmodN)\nf = (half_m+x)^e - c\nm = half_m + stereotyped(f, n)[0]\nm_bytes = long_to_bytes(m)\n\nio.sendlineafter(\"long_to_bytes(m).encode('hex')=\", m_bytes.encode('hex'))\n\nio.recvuntil('Generating challenge 2\\n')\n\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\n\nhalf_p = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('half_p:', half_p)\n\ndef N_factorize(f, N):\n    P.<x> = PolynomialRing(Zmod(N))\n    beta = 0.5\n    dd = f.degree()    # Degree of the polynomial\n    epsilon = beta/7\n    XX = ceil(N**((beta**2/dd) - epsilon))\n    rt = f.small_roots(XX, beta, epsilon)\n    return rt\n\nP.<x> = PolynomialRing(Zmod(n))\nf = x + half_p\np = half_p + N_factorize(f, n)[0]\n\nq = int(n) / int(p)\nprint('p = {}, q = {}'.format(p, q))\n\nphi = (p - 1)*(q - 1)\n\nd = inverse_mod(e, phi)\n\nprint('d: {}'.format(d.hex()))\n\nm = power_mod(c, d, n)\nprint('m = {}'.format(m))\nm_bytes = long_to_bytes(m)\n\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", m_bytes.encode('hex'))\n\n\nio.recvuntil('Generating challenge 3\\n')\n\nn = io.recvline().split('=')[1].strip().rstrip('L')\nn = int(n, 16)\nprint('n:', n)\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nc = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nprint('c:', c)\n\nprint(io.recvline())\n\nlow_d = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint('low_d:', low_d)\n\ndef partial_p(p0, kbits, n):\n    PR.<x> = PolynomialRing(Zmod(n))\n    nbits = n.nbits()\n\n    f = 2^kbits*x + p0\n    f = f.monic()\n    roots = f.small_roots(X=2^(nbits//2-kbits), beta=0.3)  # find root < 2^(nbits//2-kbits) with factor >= n^0.3\n    if roots:\n        x0 = roots[0]\n        p = gcd(2^kbits*x0 + p0, n)\n        return ZZ(p)\n\ndef find_p(d0, kbits, e, n):\n    X = var('X')\n\n    for k in xrange(1, e+1):\n        results = solve_mod([e*d0*X - k*X*(n-X+1) + k*n == X], 2^kbits)\n        for x in results:\n            p0 = ZZ(x[0])\n            p = partial_p(p0, kbits, n)\n            if p:\n                return p\n\nbeta = 0.5\nepsilon = beta^2/7\n\nn = Integer(n)\nnbits = n.nbits()\n# kbits = floor(nbits*(beta^2+epsilon))\nkbits = 512\nd0 = low_d & (2^kbits-1)\nprint \"lower %d bits (of %d bits) is given\" % (kbits, nbits)\n\np = find_p(d0, kbits, e, n)\nprint \"found p: %d\" % p\nq = n//p\nd = inverse_mod(e, (p-1)*(q-1))\n\nm = power_mod(c, d, n)\n\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m).encode('hex'))\n\n\nio.recvuntil('Generating challenge 4\\n')\n\ne = int(io.recvline().split('=')[1])\nprint('e:', e)\n\nprint(io.recvline())\n\nn1 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc1 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\nn2 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc2 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\nn3 = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nc3 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\ndef CRT(items):\n    N = reduce(lambda x, y: x * y, (i[1] for i in items))\n    result = 0\n    for a, n in items:\n        m = N // n\n        d, r, s = gmpy2.gcdext(n, m)\n        if d != 1: raise Exception(\"Input not pairwise co-prime\")\n        result += a * s * m\n    return result % N, N\nx, n = CRT(([c1, n1], [c2, n2], [c3, n3]))\n\nm = gmpy2.iroot(gmpy2.mpz(x), e)[0].digits()\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m).encode('hex'))\n\n\nio.recvuntil('Generating challenge 5\\n')\n\nn = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\ne = int(io.recvline().split('=')[1])\nprint(io.recvline())\nc1 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\nc2 = int(io.recvline().split('=')[2].strip().rstrip('L'), 16)\n\ndef related_message_attack(c1, c2, diff, e, n):\n    PRx.<x> = PolynomialRing(Zmod(n))\n    g1 = x^e - c1\n    g2 = (x+diff)^e - c2\n\n    def gcd(g1, g2):\n        while g2:\n            g1, g2 = g2, g1 % g2\n        return g1.monic()\n\n    return -gcd(g1, g2)[0]\n\nm1 = related_message_attack(c1, c2, 1, e, n)\nio.sendlineafter(\"[-]long_to_bytes(m).encode('hex')=\", long_to_bytes(m1).encode('hex'))\n\n\nio.recvuntil('Generating challenge 6\\n')\n\nn = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\nprint(io.recvline())\nprint(io.recvline())\ne = int(io.recvline().split('=')[1].strip().rstrip('L'), 16)\npr",
+      "language": "sage",
+      "tool": "",
+      "expected": "Recover the plaintext/key or produce the required forgery.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "SageMath"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:55:05.085024+00:00",
+  "updated_at": "2026-11-28T01:56:27.560661+00:00"
+}

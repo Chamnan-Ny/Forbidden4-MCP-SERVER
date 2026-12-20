@@ -1,0 +1,366 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "spectre",
+    "speculative execution",
+    "meltdown",
+    "cache timing side channel",
+    "PAC speculative leak"
+  ],
+  "related_techniques": [
+    "side-channel-analysis",
+    "rowhammer"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Gadget/disassembly or Verilog showing the speculative access",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Timing measurements separating the secret index",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Cache timing distinguishes the secret index",
+      "Secret bytes recovered",
+      "Flag assembled"
+    ],
+    "artifacts": [
+      "timing harness",
+      "measurement log"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "No timing separation",
+      "likely_cause": "Mitigation, wrong probe array, or noise",
+      "alternative": "Pin CPU, use larger strides, or target the simulator's timing model",
+      "next_technique": "side-channel-analysis"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 30,
+    "max_minutes": 120,
+    "notes": "Noise and simulator timing make this slower than typical pwn."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-spectre-speculative-execution",
+  "technique_id": "TECH-764AA8279D793FF4",
+  "name": "Spectre-class attack — speculative execution and cache timing",
+  "category": "misc",
+  "schema_category": "",
+  "subcategory": "side_channel",
+  "platform": "CPU microarchitecture / hardware CTF",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "x86",
+    "ARM",
+    "RISC-V",
+    "cache timing",
+    "Verilog"
+  ],
+  "description": "Exploit speculative execution: train a branch so the CPU transiently executes a secret-dependent load, then recover the secret through cache timing. CTF variants appear in hardware/Verilog challenges and PAC-gated load exercises, not only native x86.",
+  "concept": "Speculative execution leaves microarchitectural traces (cache state) even when the architectural result is discarded; timing a probe array reveals the transiently accessed index.",
+  "objective": "Recover a secret byte-by-byte from a Spectre-style gadget using cache timing.",
+  "prerequisites": [],
+  "indicators": [
+    "Secret-dependent branch followed by a probe array",
+    "Challenge mentions Spectre, Meltdown, PAC, or speculative execution",
+    "rdtsc/clflush primitives available",
+    "Hardware/Verilog simulation with timing"
+  ],
+  "flag_method": {
+    "method": "Assemble the recovered secret bytes into the flag.",
+    "location": "Victim memory / probe-array index.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "The secret is never architecturally read; only the cache state leaks it.",
+    "Cache-set strides and repeated medians beat single measurements.",
+    "Hardware CTF variants may model speculation in Verilog rather than silicon."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T08:11:03.777560+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "cache-probe gadget",
+      "speculative execution mention",
+      "PAC-gated data load",
+      "timing oracle"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "model",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the gadget and the probe array",
+      "action": "Find a bounds check that speculatively executes a secret-indexed load, and the array whose cache lines are measurable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -d ./victim | grep -A20 -E 'cmp|jae|movzx' | head -60",
+      "commands": [
+        {
+          "shell": "objdump -d ./victim | grep -A20 -E 'cmp|jae|movzx' | head -60",
+          "description": "",
+          "expected": "Branch, secret load, and probe-array access in sequence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Branch, secret load, and probe-array access in sequence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "In hardware challenges, read the Verilog for the PAC-gated load and probe memory.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "primitives",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build timing primitives",
+      "action": "Implement serialized timestamp reads and cache-line flushes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "static inline uint64_t rdtscp(void){ unsigned lo,hi; __asm__ volatile(\"rdtscp\":\"=a\"(lo),\"=d\"(hi)::\"rcx\"); return ((uint64_t)hi<<32)|lo; }\nstatic inline void flush(void *p){ __asm__ volatile(\"clflush (%0)\"::\"r\"(p)); }",
+      "language": "c",
+      "tool": "",
+      "expected": "Stable timing deltas between cached and uncached lines.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use mfence/lfence and repeat measurements to reduce noise.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "train",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Train the predictor and trigger speculation",
+      "action": "Prime the branch as taken with in-bounds indices, then pass an out-of-bounds secret index.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "for (int i=0;i<1000;i++){ flush(&probe[0]); victim(i & 1); }\nflush(&probe[0]);\nvictim(secret_offset);\nfor (int i=0;i<256;i++){ uint64_t t=rdtscp(); probe[i]; t=rdtscp()-t; if(t<THRESH) hit=i; }",
+      "language": "c",
+      "tool": "",
+      "expected": "One probe index significantly faster than the rest.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Increase training iterations or use a stride to isolate cache sets.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Recover the secret byte-by-byte",
+      "action": "Repeat the measurement for each byte offset, take the median, and assemble the secret.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "# run the timing harness for each offset, pick the modal fast index\nrecovered = bytes(measure(offset) for offset in range(32))\nprint(recovered)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable secret or flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Apply error correction across repeated runs and known prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "model",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the gadget and the probe array",
+      "action": "Find a bounds check that speculatively executes a secret-indexed load, and the array whose cache lines are measurable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -d ./victim | grep -A20 -E 'cmp|jae|movzx' | head -60",
+      "commands": [
+        {
+          "shell": "objdump -d ./victim | grep -A20 -E 'cmp|jae|movzx' | head -60",
+          "description": "",
+          "expected": "Branch, secret load, and probe-array access in sequence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Branch, secret load, and probe-array access in sequence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "In hardware challenges, read the Verilog for the PAC-gated load and probe memory.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "primitives",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Build timing primitives",
+      "action": "Implement serialized timestamp reads and cache-line flushes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "static inline uint64_t rdtscp(void){ unsigned lo,hi; __asm__ volatile(\"rdtscp\":\"=a\"(lo),\"=d\"(hi)::\"rcx\"); return ((uint64_t)hi<<32)|lo; }\nstatic inline void flush(void *p){ __asm__ volatile(\"clflush (%0)\"::\"r\"(p)); }",
+      "language": "c",
+      "tool": "",
+      "expected": "Stable timing deltas between cached and uncached lines.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use mfence/lfence and repeat measurements to reduce noise.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "train",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Train the predictor and trigger speculation",
+      "action": "Prime the branch as taken with in-bounds indices, then pass an out-of-bounds secret index.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "for (int i=0;i<1000;i++){ flush(&probe[0]); victim(i & 1); }\nflush(&probe[0]);\nvictim(secret_offset);\nfor (int i=0;i<256;i++){ uint64_t t=rdtscp(); probe[i]; t=rdtscp()-t; if(t<THRESH) hit=i; }",
+      "language": "c",
+      "tool": "",
+      "expected": "One probe index significantly faster than the rest.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Increase training iterations or use a stride to isolate cache sets.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Recover the secret byte-by-byte",
+      "action": "Repeat the measurement for each byte offset, take the median, and assemble the secret.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "# run the timing harness for each offset, pick the modal fast index\nrecovered = bytes(measure(offset) for offset in range(32))\nprint(recovered)",
+      "language": "python",
+      "tool": "",
+      "expected": "Readable secret or flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Apply error correction across repeated runs and known prefix.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "gcc",
+    "gdb",
+    "python3",
+    "verilator"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T08:11:03.778187+00:00",
+  "updated_at": "2026-12-02T08:11:19.826225+00:00"
+}

@@ -1,0 +1,649 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Disk image with Recycle Bin/deleted nested archive",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Image-stego payload or PNG comment with key/hint",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "At least one protocol capture with a text fragment",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Most time is mounting/repairing the archive and separating decoy fragments."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "possible_secret"
+  ],
+  "id": "forensics-multi-artifact-fragment-assembly",
+  "technique_id": "TECH-FF51F50B43C29C04",
+  "name": "Multi-artifact flag fragments — disk image, stego, and protocol captures",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "disk_and_network_fragment_assembly",
+  "platform": "AICA CTF 2026 / kouprey-fragments",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "EWF",
+    "NTFS",
+    "Recycle Bin",
+    "ZIP",
+    "AES ZIP",
+    "OpenStego",
+    "XOR",
+    "FTP",
+    "SMTP",
+    "PCAP",
+    "HTTP covert channel",
+    "TCP source-port ordering",
+    "base64 chunk reassembly"
+  ],
+  "description": "A workstation image and several captures each carry one piece of the story. The deleted Recycle Bin backup opens with a PNG-comment key (after repairing corrupted ZIP signatures) and yields image-stego payloads that start the flag. A separate stream capture carries a covert one-byte-per-request bitstream; sorting the first complete pass by TCP source port recovers a password for an AES-256 ZIP whose hint.txt dictates exactly which other captures contribute, one piece each, and in what order. Some captures also carry visual text overlays in base64/chunked image uploads. Self-labelled decoys must be excluded.",
+  "concept": "Recover a flag split across a workstation image, image steganography, and multiple protocol captures, then assemble the correct phrase while discarding decoys.",
+  "objective": "Recover a flag split across a workstation image, image steganography, and multiple protocol captures, then assemble the correct phrase while discarding decoys.",
+  "prerequisites": [],
+  "indicators": [
+    "EWF/E01 disk image plus several pcap/pcapng captures",
+    "Notes mention an old backup in the Recycle Bin and a flagged picture",
+    "ZIP local-file-header or EOCD signatures are deliberately altered",
+    "PNG comment or OpenStego payload gives a password or XOR hint",
+    "FTP/SMTP attachments contain short leetspeak words",
+    "Some fragments literally say not_here / not_this_one",
+    "Tiny repeated HTTP requests with X-Frame-Index-style headers",
+    "One capture described as opening a locked archive",
+    "Base64 image bodies split across X-Chunk-Index uploads",
+    "An AES ZIP with a hint.txt that names the other captures"
+  ],
+  "flag_method": {
+    "method": "Read the archival hint first. Start with the disk-image stego fragments, then append one piece from each hinted capture in the stated order; use the stream-capture password to open the archive that contains the ordering hint.",
+    "location": "Disk-image stego payloads + stream-capture covert channel + chunked/visual uploads + FTP/SMTP attachments.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Deleted Recycle Bin payloads often contain the next-stage password inside a PNG comment.",
+    "ZIP signatures can be corrupted independently of the compressed data; patch magic and EOCD before declaring the archive broken.",
+    "OpenStego payloads can be plaintext notes even when the tool expects a password.",
+    "A one-byte XOR hint is enough to recover short leetspeak fragments; brute all 256 keys.",
+    "Self-labelled fragments such as not_here and not_this_one are decoys.",
+    "The wording 'the rest of the story' means the disk-image fragments are the opening; read the archival hint before assembling anything.",
+    "Capture timestamps are not sender order. Contiguous TCP source-port ranges reveal the true order of one-request-per-bit covert streams.",
+    "Reconstruct chunked uploads with explicit X-Chunk-Index headers, and base64-decode the concatenated chunks; visual overlays can be the intended fragment."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-04"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on AICA kouprey-fragments: EWF/NTFS Recycle Bin recovery, corrupted ZIP repair, OpenStego payload extraction, one-byte XOR, pcap5 source-port-ordered bitstream password, AES-256 hint, pcap1/pcap4 visual overlays, and FTP/SMTP fragments. The final phrase uses the disk-image opening plus the four capture pieces in the hint's order.",
+    "evidence": "Full chain reproduced from artifact bytes; no flag or password stored in this record.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T02:58:49.339278+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on AICA kouprey-fragments: EWF/NTFS Recycle Bin recovery, corrupted ZIP repair, OpenStego payload extraction, one-byte XOR, pcap5 source-port-ordered bitstream password, AES-256 hint, pcap1/pcap4 visual overlays, and FTP/SMTP fragments. The final phrase uses the disk-image opening plus the four capture pieces in the hint's order.",
+  "when": {
+    "signals": [
+      "flag is described as split into pieces",
+      "a workstation image and multiple uplink captures are provided",
+      "one capture is named or hinted as the opener/key",
+      "short fragments look like one or two words each"
+    ],
+    "services": [
+      "FTP",
+      "SMTP",
+      "HTTP chunk upload",
+      "custom stream"
+    ],
+    "os": "Windows workstation image",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "inventory",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory the image and captures",
+      "action": "List archive contents, mount the EWF read-only, parse the partition table, and enumerate NTFS files including the Recycle Bin and deleted entries.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "7z l {archive}; ewfmount {image} /mnt/ewf; mmls /mnt/ewf/ewf1; fls -o {partition_offset} -r -p -l /mnt/ewf/ewf1",
+      "commands": [
+        {
+          "shell": "7z l {archive}; ewfmount {image} /mnt/ewf; mmls /mnt/ewf/ewf1; fls -o {partition_offset} -r -p -l /mnt/ewf/ewf1",
+          "description": "",
+          "expected": "A workstation filesystem, user notes, a Recycle Bin, deleted temp files, and the capture list."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A workstation filesystem, user notes, a Recycle Bin, deleted temp files, and the capture list.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use icat directly on the EWF virtual disk; if EWF mount fails, export with ewfexport first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover-backup",
+      "order": 2,
+      "phase": "collection",
+      "title": "Recover the deleted backup and nested archives",
+      "action": "Extract the Recycle Bin payload and any deleted archive. Inspect nested ZIPs and note corrupted signatures.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "icat -o {partition_offset} {disk} {recycle_inode} > backup.zip; unzip -o backup.zip -d backup; unzip -l backup/*.zip",
+      "commands": [
+        {
+          "shell": "icat -o {partition_offset} {disk} {recycle_inode} > backup.zip; unzip -o backup.zip -d backup; unzip -l backup/*.zip",
+          "description": "",
+          "expected": "A nested archive plus a suspicious image; ZIP listing or file signature shows corrupted magic/EOCD."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A nested archive plus a suspicious image; ZIP listing or file signature shows corrupted magic/EOCD.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the ZIP will not open, compare the first and last 32 bytes with PK\\\\x03\\\\x04 and PK\\\\x05\\\\x06 and patch the signatures.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "repair-and-decrypt",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Repair the ZIP and decrypt with the picture key",
+      "action": "Read PNG tEXt comments for base64-encoded credentials. Repair altered ZIP signatures, then use an AES-capable ZIP reader with the decoded password.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import base64, pyzipper\n# comment = base64 text from the suspicious PNG\n# password = base64.b64decode(comment).decode()\ndata = bytearray(open('large.zip','rb').read())\ndata[:4] = b'PK\\x03\\x04'\ndata[-22:-18] = b'PK\\x05\\x06'\nwith pyzipper.AESZipFile(__import__('io').BytesIO(bytes(data))) as z:\n    z.setpassword(password.encode())\n    # extract nested archive/images",
+      "language": "python",
+      "tool": "",
+      "expected": "The nested archive opens and yields cover images or another layer.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try pyzipper/7z for AES; confirm the EOCD offset before patching.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "stego-fragments",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Extract image-stego payloads and apply the XOR hint",
+      "action": "Run OpenStego extraction on each image with an empty password and with likely passwords. If a payload is a short token and another payload explains a one-byte XOR habit, brute the single-byte key and score for leetspeak.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "java -jar openstego.jar extract -sf {image} -p '' -xf {out}; python3 -c \"print(bytes(c^0x05 for c in b'TOKEN').decode())\"",
+      "commands": [
+        {
+          "shell": "java -jar openstego.jar extract -sf {image} -p '' -xf {out}; python3 -c \"print(bytes(c^0x05 for c in b'TOKEN').decode())\"",
+          "description": "",
+          "expected": "A flag prefix, a one-byte-XOR note, and a readable leetspeak fragment."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A flag prefix, a one-byte-XOR note, and a readable leetspeak fragment.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try all 256 single-byte XOR keys and score for [a-z0-9_{}-]; check PNG comments/chunks too.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "stream-opener",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Decode the stream capture that opens the locked archive",
+      "action": "Dump every tiny HTTP request with its source port, frame-index header, and one-byte body. Sort the first complete pass by TCP source port (not timestamp), group the bodies as bits MSB-first, and use the resulting short ASCII string as the AES archive password.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r pcap5.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e http.request.line -e http.file_data",
+      "commands": [
+        {
+          "shell": "tshark -r pcap5.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e http.request.line -e http.file_data",
+          "description": "",
+          "expected": "Contiguous source ports and X-Frame-Index 0..N-1; the first complete pass decodes to a readable password."
+        }
+      ],
+      "code": "rows.sort(key=lambda r: r.srcport)\nbits=''.join(body[i] for i in range(88))\nprint(bytes(int(bits[i:i+8],2) for i in range(0,88,8)))",
+      "language": "python",
+      "tool": "",
+      "expected": "A short printable password that opens the AES archive.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If source ports are not contiguous, split by connection bursts; ignore partial passes and conflicting repeats. Try LSB-first grouping if MSB is unprintable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "protocol-fragments",
+      "order": 6,
+      "phase": "collection",
+      "title": "Extract text fragments from FTP and mail",
+      "action": "Follow FTP data streams and export SMTP MIME attachments. Decode PDF ASCII85/Flate content streams and DOCX document.xml text.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'tcp.stream=={n} && tcp.len>0' -T fields -e tcp.payload; unzip -p {docx} word/document.xml | sed 's/<[^>]*>//g'",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tcp.stream=={n} && tcp.len>0' -T fields -e tcp.payload; unzip -p {docx} word/document.xml | sed 's/<[^>]*>//g'",
+          "description": "",
+          "expected": "Short leetspeak words, some of which explicitly say not_here or not_this_one."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Short leetspeak words, some of which explicitly say not_here or not_this_one.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use tshark --export-objects, follow,tcp,raw, or tcpflow if streams are incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "upload-overlays",
+      "order": 7,
+      "phase": "collection",
+      "title": "Reassemble chunked/base64 image uploads and read visual overlays",
+      "action": "For each capture, export HTTP request bodies. Base64-decode complete PNG/JPEG uploads. For chunked uploads, group by client IP and order by X-Chunk-Index before concatenating and base64-decoding. Review the reconstructed images at full resolution for overlaid text.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r pcap4.pcapng -Y 'http.request' -T fields -e frame.number -e ip.src -e http.request.line -e http.file_data",
+      "commands": [
+        {
+          "shell": "tshark -r pcap4.pcapng -Y 'http.request' -T fields -e frame.number -e ip.src -e http.request.line -e http.file_data",
+          "description": "",
+          "expected": "Base64 image chunks; X-Chunk-Index restores the correct order."
+        }
+      ],
+      "code": "blob=b''.join(chunks[i] for i in range(total))\nopen('out.jpg','wb').write(base64.b64decode(blob))",
+      "language": "python",
+      "tool": "",
+      "expected": "A valid image whose overlay supplies the capture's fragment.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a chunk is missing, inspect duplicate indices from other clients or recover the TCP stream directly. Check EXIF/PNG comments and zsteg as a secondary path.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "assemble",
+      "order": 8,
+      "phase": "verification",
+      "title": "Assemble the coherent phrase and drop decoys",
+      "action": "Order the surviving fragments into a grammatical sentence. Exclude self-labelled decoys and placeholder flags. Normalize separator underscores only if the challenge format requires it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A single coherent flag body that matches the challenge prefix and sentence context.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If two orders are plausible, check capture timestamps and fragment labels; self-describing decoys are usually not part of the answer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inventory",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inventory the image and captures",
+      "action": "List archive contents, mount the EWF read-only, parse the partition table, and enumerate NTFS files including the Recycle Bin and deleted entries.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "7z l {archive}; ewfmount {image} /mnt/ewf; mmls /mnt/ewf/ewf1; fls -o {partition_offset} -r -p -l /mnt/ewf/ewf1",
+      "commands": [
+        {
+          "shell": "7z l {archive}; ewfmount {image} /mnt/ewf; mmls /mnt/ewf/ewf1; fls -o {partition_offset} -r -p -l /mnt/ewf/ewf1",
+          "description": "",
+          "expected": "A workstation filesystem, user notes, a Recycle Bin, deleted temp files, and the capture list."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A workstation filesystem, user notes, a Recycle Bin, deleted temp files, and the capture list.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use icat directly on the EWF virtual disk; if EWF mount fails, export with ewfexport first.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover-backup",
+      "order": 2,
+      "phase": "collection",
+      "title": "Recover the deleted backup and nested archives",
+      "action": "Extract the Recycle Bin payload and any deleted archive. Inspect nested ZIPs and note corrupted signatures.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "icat -o {partition_offset} {disk} {recycle_inode} > backup.zip; unzip -o backup.zip -d backup; unzip -l backup/*.zip",
+      "commands": [
+        {
+          "shell": "icat -o {partition_offset} {disk} {recycle_inode} > backup.zip; unzip -o backup.zip -d backup; unzip -l backup/*.zip",
+          "description": "",
+          "expected": "A nested archive plus a suspicious image; ZIP listing or file signature shows corrupted magic/EOCD."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A nested archive plus a suspicious image; ZIP listing or file signature shows corrupted magic/EOCD.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the ZIP will not open, compare the first and last 32 bytes with PK\\\\x03\\\\x04 and PK\\\\x05\\\\x06 and patch the signatures.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "repair-and-decrypt",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Repair the ZIP and decrypt with the picture key",
+      "action": "Read PNG tEXt comments for base64-encoded credentials. Repair altered ZIP signatures, then use an AES-capable ZIP reader with the decoded password.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import base64, pyzipper\n# comment = base64 text from the suspicious PNG\n# password = base64.b64decode(comment).decode()\ndata = bytearray(open('large.zip','rb').read())\ndata[:4] = b'PK\\x03\\x04'\ndata[-22:-18] = b'PK\\x05\\x06'\nwith pyzipper.AESZipFile(__import__('io').BytesIO(bytes(data))) as z:\n    z.setpassword(password.encode())\n    # extract nested archive/images",
+      "language": "python",
+      "tool": "",
+      "expected": "The nested archive opens and yields cover images or another layer.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try pyzipper/7z for AES; confirm the EOCD offset before patching.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "stego-fragments",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Extract image-stego payloads and apply the XOR hint",
+      "action": "Run OpenStego extraction on each image with an empty password and with likely passwords. If a payload is a short token and another payload explains a one-byte XOR habit, brute the single-byte key and score for leetspeak.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "java -jar openstego.jar extract -sf {image} -p '' -xf {out}; python3 -c \"print(bytes(c^0x05 for c in b'TOKEN').decode())\"",
+      "commands": [
+        {
+          "shell": "java -jar openstego.jar extract -sf {image} -p '' -xf {out}; python3 -c \"print(bytes(c^0x05 for c in b'TOKEN').decode())\"",
+          "description": "",
+          "expected": "A flag prefix, a one-byte-XOR note, and a readable leetspeak fragment."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A flag prefix, a one-byte-XOR note, and a readable leetspeak fragment.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try all 256 single-byte XOR keys and score for [a-z0-9_{}-]; check PNG comments/chunks too.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "stream-opener",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Decode the stream capture that opens the locked archive",
+      "action": "Dump every tiny HTTP request with its source port, frame-index header, and one-byte body. Sort the first complete pass by TCP source port (not timestamp), group the bodies as bits MSB-first, and use the resulting short ASCII string as the AES archive password.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r pcap5.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e http.request.line -e http.file_data",
+      "commands": [
+        {
+          "shell": "tshark -r pcap5.pcapng -Y 'http.request' -T fields -e frame.number -e tcp.srcport -e http.request.line -e http.file_data",
+          "description": "",
+          "expected": "Contiguous source ports and X-Frame-Index 0..N-1; the first complete pass decodes to a readable password."
+        }
+      ],
+      "code": "rows.sort(key=lambda r: r.srcport)\nbits=''.join(body[i] for i in range(88))\nprint(bytes(int(bits[i:i+8],2) for i in range(0,88,8)))",
+      "language": "python",
+      "tool": "",
+      "expected": "A short printable password that opens the AES archive.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If source ports are not contiguous, split by connection bursts; ignore partial passes and conflicting repeats. Try LSB-first grouping if MSB is unprintable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "protocol-fragments",
+      "order": 6,
+      "phase": "collection",
+      "title": "Extract text fragments from FTP and mail",
+      "action": "Follow FTP data streams and export SMTP MIME attachments. Decode PDF ASCII85/Flate content streams and DOCX document.xml text.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r {pcap} -Y 'tcp.stream=={n} && tcp.len>0' -T fields -e tcp.payload; unzip -p {docx} word/document.xml | sed 's/<[^>]*>//g'",
+      "commands": [
+        {
+          "shell": "tshark -r {pcap} -Y 'tcp.stream=={n} && tcp.len>0' -T fields -e tcp.payload; unzip -p {docx} word/document.xml | sed 's/<[^>]*>//g'",
+          "description": "",
+          "expected": "Short leetspeak words, some of which explicitly say not_here or not_this_one."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Short leetspeak words, some of which explicitly say not_here or not_this_one.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use tshark --export-objects, follow,tcp,raw, or tcpflow if streams are incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "upload-overlays",
+      "order": 7,
+      "phase": "collection",
+      "title": "Reassemble chunked/base64 image uploads and read visual overlays",
+      "action": "For each capture, export HTTP request bodies. Base64-decode complete PNG/JPEG uploads. For chunked uploads, group by client IP and order by X-Chunk-Index before concatenating and base64-decoding. Review the reconstructed images at full resolution for overlaid text.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "tshark -r pcap4.pcapng -Y 'http.request' -T fields -e frame.number -e ip.src -e http.request.line -e http.file_data",
+      "commands": [
+        {
+          "shell": "tshark -r pcap4.pcapng -Y 'http.request' -T fields -e frame.number -e ip.src -e http.request.line -e http.file_data",
+          "description": "",
+          "expected": "Base64 image chunks; X-Chunk-Index restores the correct order."
+        }
+      ],
+      "code": "blob=b''.join(chunks[i] for i in range(total))\nopen('out.jpg','wb').write(base64.b64decode(blob))",
+      "language": "python",
+      "tool": "",
+      "expected": "A valid image whose overlay supplies the capture's fragment.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a chunk is missing, inspect duplicate indices from other clients or recover the TCP stream directly. Check EXIF/PNG comments and zsteg as a secondary path.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "assemble",
+      "order": 8,
+      "phase": "verification",
+      "title": "Assemble the coherent phrase and drop decoys",
+      "action": "Order the surviving fragments into a grammatical sentence. Exclude self-labelled decoys and placeholder flags. Normalize separator underscores only if the challenge format requires it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A single coherent flag body that matches the challenge prefix and sentence context.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If two orders are plausible, check capture timestamps and fragment labels; self-describing decoys are usually not part of the answer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "ewfmount",
+    "fls",
+    "icat",
+    "pyzipper",
+    "openstego",
+    "tshark",
+    "python3",
+    "pdftotext",
+    "unzip"
+  ],
+  "playbook_type": "technique",
+  "success_count": 3,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "secret_redaction",
+      "fields": [
+        "steps[3].code"
+      ],
+      "action": "review_and_move_to_challenge_context",
+      "at": "2026-12-05T02:58:49.339676+00:00"
+    }
+  ],
+  "created_at": "2026-12-05T02:58:49.339695+00:00",
+  "updated_at": "2026-12-05T04:02:24.808343+00:00"
+}

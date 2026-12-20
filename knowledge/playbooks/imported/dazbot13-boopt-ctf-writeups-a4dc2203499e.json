@@ -1,0 +1,187 @@
+{
+  "id": "dazbot13-boopt-ctf-writeups-a4dc2203499e",
+  "technique_id": "TECH-E712AF5F5F96CDAE",
+  "name": "PWN#007 — Kernel Vault",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "heap_exploitation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Un driver kernel custom /dev/vault tourne dans une VM QEMU (Linux 6.1.176). Le but est d'obtenir root et lire /root/flag.txt. Le handout fournit vmlinux (symboles), bzImage, initramfs.cpio.gz et run.sh.",
+  "concept": "Un driver kernel custom /dev/vault tourne dans une VM QEMU (Linux 6.1.176). Le but est d'obtenir root et lire /root/flag.txt. Le handout fournit vmlinux (symboles), bzImage, initramfs.cpio.gz et run.sh.",
+  "objective": "Reproduce the documented solution for PWN#007 — Kernel Vault and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "SMAP désactivé : le kernel peut lire la mémoire userspace directement (pas de SMEP contournement nécessaire pour les données, seulement pour le code)",
+    "SMEP activé : pas de retour direct vers du code userspace, mais la méthode commit_creds(&init_cred) n'en a pas besoin",
+    "XOR obfuscation : le callback est protégé par un XOR avec une clé fixe, trivialement contournable une fois l'adresse de base connue",
+    "L'allocation en kmalloc-32 pour data ET header (quand size ≤ 32) rend la réutilisation fiable"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Étape 5 : Lire le flag' section.",
+    "location": "Étape 5 : Lire le flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "DazBot13-boopt/ctf-writeups",
+    "url": "https://github.com/DazBot13-boopt/ctf-writeups/blob/71fa81a37e3725bc3e52100f0353e77d5884b185/pwn/pwn007-kernel-vault.md",
+    "author": "DazBot13-boopt",
+    "license": "not stated",
+    "path": "pwn/pwn007-kernel-vault.md",
+    "commit": "71fa81a37e3725bc3e52100f0353e77d5884b185",
+    "retrieved_at": "2026-11-26T17:06:22.269112+00:00",
+    "content_sha256": "ce5b48d897b6d768e8884094c4e64e61093532f37701c6089a124f5d71ed63b1",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "66c5282992e640abe4be45f77a2e4ef90f96c1a695171b97abb6967e70578c07",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/DazBot13-boopt/ctf-writeups/blob/71fa81a37e3725bc3e52100f0353e77d5884b185/pwn/pwn007-kernel-vault.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DazBot13-boopt/ctf-writeups/blob/71fa81a37e3725bc3e52100f0353e77d5884b185/pwn/pwn007-kernel-vault.md"
+  ],
+  "source_repository": "DazBot13-boopt/ctf-writeups",
+  "author": "DazBot13-boopt",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:06:22.269209+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "PWN#007 — Kernel Vault",
+      "heap_exploitation",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "structure-interne",
+      "phase": "analysis",
+      "title": "Structure interne",
+      "action": "Table globale de 16 slots (pointeurs). Chaque slot possède un header de 32 octets (kmalloc-32) : Le buffer de données est alloué séparément via kmalloc(size).\n\nDocumented artifact:\noffset 0x00 : callback obfusqué (XOR avec 0x6f6f56e06f2d7f60)\noffset 0x08 : argument du callback\noffset 0x10 : taille du buffer de données\noffset 0x18 : pointeur vers le buffer de données",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Étape 1 : Neutraliser KASLR",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "tape-1-neutraliser-kaslr",
+      "phase": "analysis",
+      "title": "Étape 1 : Neutraliser KASLR",
+      "action": "La commande LEAK copie l'adresse de vault_ioctl vers userspace. On calcule le slide KASLR :\n\nDocumented artifact:\nslide = leaked_addr - 0xffffffff8156efa0\ncommit_creds = 0xffffffff810a13b0 + slide\ninit_cred    = 0xffffffff82851000 + slide",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Étape 3 : Écrire le callback malveillant",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "tape-3-crire-le-callback-malveillant",
+      "phase": "analysis",
+      "title": "Étape 3 : Écrire le callback malveillant",
+      "action": "WRITE slot 1 écrit dans data_1 (= ancien header_0), ce qui modifie les champs interprétés comme le header du slot 0 :\n\nDocumented artifact:\npayload[0:8]  = XOR_KEY ^ commit_creds   (callback obfusqué)\npayload[8:16] = &init_cred               (argument)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "structure-interne",
+      "phase": "analysis",
+      "title": "Structure interne",
+      "action": "Table globale de 16 slots (pointeurs). Chaque slot possède un header de 32 octets (kmalloc-32) : Le buffer de données est alloué séparément via kmalloc(size).\n\nDocumented artifact:\noffset 0x00 : callback obfusqué (XOR avec 0x6f6f56e06f2d7f60)\noffset 0x08 : argument du callback\noffset 0x10 : taille du buffer de données\noffset 0x18 : pointeur vers le buffer de données",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Étape 1 : Neutraliser KASLR",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "tape-1-neutraliser-kaslr",
+      "phase": "analysis",
+      "title": "Étape 1 : Neutraliser KASLR",
+      "action": "La commande LEAK copie l'adresse de vault_ioctl vers userspace. On calcule le slide KASLR :\n\nDocumented artifact:\nslide = leaked_addr - 0xffffffff8156efa0\ncommit_creds = 0xffffffff810a13b0 + slide\ninit_cred    = 0xffffffff82851000 + slide",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Étape 3 : Écrire le callback malveillant",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "tape-3-crire-le-callback-malveillant",
+      "phase": "analysis",
+      "title": "Étape 3 : Écrire le callback malveillant",
+      "action": "WRITE slot 1 écrit dans data_1 (= ancien header_0), ce qui modifie les champs interprétés comme le header du slot 0 :\n\nDocumented artifact:\npayload[0:8]  = XOR_KEY ^ commit_creds   (callback obfusqué)\npayload[8:16] = &init_cred               (argument)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:06:23.334915+00:00",
+  "updated_at": "2026-11-26T17:06:23.334941+00:00"
+}

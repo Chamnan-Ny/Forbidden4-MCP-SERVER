@@ -1,0 +1,161 @@
+{
+  "id": "cloudtronusa-codegate2026-writeups-6db2fe2948e0",
+  "technique_id": "TECH-F9F9B16049ECF5EA",
+  "name": "rev/greybox",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "This challenge is a reverse engineering task built around a custom VM hidden behind glibc FILE internals. The provided prob binary reads a 64-byte input, then abuses fake FILE objects so that glibc's stream cleanup code dispatches into VM handlers when the program exits. The target file is the VM bytecode. If the VM finishes with m[7] == 0, the binary prints: <REDACTED_FLAG> That means the flag body is the exact 64-byte input, so the entire problem reduces to recovering the one input that makes the VM accept. Also: the Dockerfile matters. On a normal host glibc, the fake FILE trick can abort with Fatal error: glibc detected an invalid stdio handle. Running in the supplied Ubuntu 24.04 environment avoids that and matches the intended behavior.",
+  "concept": "This challenge is a reverse engineering task built around a custom VM hidden behind glibc FILE internals. The provided prob binary reads a 64-byte input, then abuses fake FILE objects so that glibc's stream cleanup code dispatches into VM handlers when the program exits. The target file is the VM bytecode. If the VM finishes with m[7] == 0, the binary prints: <REDACTED_FLAG> That means the flag body is the exact 64-byte input, so the entire problem reduces to recovering the one input that makes the VM accept. Also: the Dockerfile matters. On a normal host glibc, the fake FILE trick can abort with Fatal error: glibc detected an invalid stdio handle. Running in the supplied Ubuntu 24.04 environment avoids that and matches the intended behavior.",
+  "objective": "Reproduce the documented solution for rev/greybox and recover the flag.",
+  "prerequisites": [
+    "Install: python3 -m pip install --user z3-solver"
+  ],
+  "indicators": [
+    "Final Solve",
+    "Final Solve (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "codegate2026{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "CloudTronUSA/codegate2026-writeups",
+    "url": "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/greybox.md",
+    "author": "CloudTronUSA",
+    "license": "not stated",
+    "path": "rev/greybox.md",
+    "commit": "03a808133c21b217d4b56d02616ff70ae5d966ab",
+    "retrieved_at": "2026-11-26T17:26:28.502592+00:00",
+    "content_sha256": "33c683d46e02f4562d52a2cff4f5add9c1ec44a277368b7402c19d53ae524e2d",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "45b590dc75716a95379bfa2534af47c1205b5fd818f1d7f3ea17d312b7dd6fe1",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/greybox.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/CloudTronUSA/codegate2026-writeups/blob/03a808133c21b217d4b56d02616ff70ae5d966ab/rev/greybox.md"
+  ],
+  "source_repository": "CloudTronUSA/codegate2026-writeups",
+  "author": "CloudTronUSA",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T17:26:28.502638+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "rev/greybox",
+      "decompilation",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "Install: python3 -m pip install --user z3-solver",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nfrom pathlib import Path\nimport sys\n\ntry:\n    from z3 import BitVec, BitVecVal, If, LShR, Solver, sat\nexcept ImportError as exc:\n    raise SystemExit(\n        \"missing dependency: z3-solver\\n\"\n        \"install with: python3 -m pip install --user z3-solver\"\n    ) from exc\n\nSTATE_WORDS = 0x430 // 4\n\ndef load_program() -> bytes:\n    root = Path(__file__).resolve().parent\n    candidates = [\n        root / \"work\" / \"deploy\" / \"target\",\n        root / \"target\",\n        root / \"work\" / \"target\",\n    ]\n    if len(sys.argv) > 1:\n        candidates.insert(0, Path(sys.argv[1]).resolve())\n    for path in candidates:\n        if path.exists():\n            return path.read_bytes()\n    raise SystemExit(\"target file not found\")\n\ndef emulate_trace(program: bytes) -> list[tuple[int, int, int]]:\n    mem = [0] * STATE_WORDS\n    mem[9] = 0x100\n    for i in range(16):\n        mem[12 + i] = 0x41414141\n\n    parity = 1\n    trace = []\n\n    for _ in range(100000):\n        pc = mem[8] & 0xFFFFFFFF\n        opcode = program[pc]\n        idx = opcode + parity - 3\n        trace.append((pc, parity, idx))\n\n        if idx == 0:\n            mem[8] = (pc + 1) & 0xFFFFFFFF\n        elif idx == 1:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[b] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 2:\n            a = program[pc + 1]\n            imm = int.from_bytes(program[pc + 2 : pc + 6], \"little\")\n            mem[a] = imm\n            mem[8] = (pc + 6) & 0xFFFFFFFF\n        elif idx == 5:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[12 + b] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 6:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[12 + b] = mem[a] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 7:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] + mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 8:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] - mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 9:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] * mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 10:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] &= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 11:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] |= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 12:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] ^= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 13:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] > (mem[b] & 31)) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 15:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[7] = 1 if mem[a] != mem[b] else 0\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 16:\n            off = int.from_bytes(program[pc + 1 : pc + 5], \"little\")\n            mem[8] = (pc + off) & 0xFFFFFFFF\n        elif idx == 17:\n            off = int.from_bytes(program[pc + 1 : pc + 5], \"little\")\n            mem[8] = ((pc + off) if mem[7] else (pc + 5)) & 0xFFFFFFFF\n        elif idx == 18:\n            return trace\n        else:\n            raise SystemExit(f\"unexpected opcode path: pc={pc} parity={parity} idx={idx}\")\n\n        parity ^= 1\n\n    raise SystemExit(\"trace did not terminate\")\n\ndef solve(program: bytes, trace: list[tuple[int, int, int]]) -> bytes:\n    mem = [BitVecVal(0, 32) for _ in range(STATE_WORDS)]\n    mem[9] = BitVecVal(0x100, 32)\n    words = [BitVec(f\"x{i}\", 32) for i in range(16)]\n    for i, word in enumerate(words):\n        mem[12 + i] = word\n\n    for step, (pc, _parity, idx) in enumerate(trace):\n        if idx == 18:\n            break\n\n        if idx == 0:\n            mem[8] = BitVecVal((pc + 1) & 0xFFFFFFFF, 32)\n        elif idx == 1:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[b]\n            mem[8] = BitVecVal((pc + 3) & 0xFFFFFFFF, 32)\n        elif idx == 2:\n            a = program[pc + 1]\n            imm = int.from_bytes(program[pc + 2 : pc + 6], \"little\")\n            mem[a] = BitVecVal(imm, 32)\n            mem[8] = BitVecVal((pc + 6) & 0xFFFFFFFF, 32)\n        elif idx == 5:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[12 + b]\n            mem[8] = BitVecVal((pc + 3) & 0xFFFFFFFF, 32)\n        elif idx == 6:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[12 + b] = mem[a]\n            mem[8] = B",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -m pip install --user z3-solver\npython3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "final-solve",
+      "phase": "exploitation",
+      "title": "Final Solve",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "Install: python3 -m pip install --user z3-solver",
+      "command": "",
+      "code": "#!/usr/bin/env python3\n\nfrom pathlib import Path\nimport sys\n\ntry:\n    from z3 import BitVec, BitVecVal, If, LShR, Solver, sat\nexcept ImportError as exc:\n    raise SystemExit(\n        \"missing dependency: z3-solver\\n\"\n        \"install with: python3 -m pip install --user z3-solver\"\n    ) from exc\n\nSTATE_WORDS = 0x430 // 4\n\ndef load_program() -> bytes:\n    root = Path(__file__).resolve().parent\n    candidates = [\n        root / \"work\" / \"deploy\" / \"target\",\n        root / \"target\",\n        root / \"work\" / \"target\",\n    ]\n    if len(sys.argv) > 1:\n        candidates.insert(0, Path(sys.argv[1]).resolve())\n    for path in candidates:\n        if path.exists():\n            return path.read_bytes()\n    raise SystemExit(\"target file not found\")\n\ndef emulate_trace(program: bytes) -> list[tuple[int, int, int]]:\n    mem = [0] * STATE_WORDS\n    mem[9] = 0x100\n    for i in range(16):\n        mem[12 + i] = 0x41414141\n\n    parity = 1\n    trace = []\n\n    for _ in range(100000):\n        pc = mem[8] & 0xFFFFFFFF\n        opcode = program[pc]\n        idx = opcode + parity - 3\n        trace.append((pc, parity, idx))\n\n        if idx == 0:\n            mem[8] = (pc + 1) & 0xFFFFFFFF\n        elif idx == 1:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[b] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 2:\n            a = program[pc + 1]\n            imm = int.from_bytes(program[pc + 2 : pc + 6], \"little\")\n            mem[a] = imm\n            mem[8] = (pc + 6) & 0xFFFFFFFF\n        elif idx == 5:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[12 + b] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 6:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[12 + b] = mem[a] & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 7:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] + mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 8:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] - mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 9:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] * mem[b]) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 10:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] &= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 11:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] |= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 12:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] ^= mem[b]\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 13:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = (mem[a] > (mem[b] & 31)) & 0xFFFFFFFF\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 15:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[7] = 1 if mem[a] != mem[b] else 0\n            mem[8] = (pc + 3) & 0xFFFFFFFF\n        elif idx == 16:\n            off = int.from_bytes(program[pc + 1 : pc + 5], \"little\")\n            mem[8] = (pc + off) & 0xFFFFFFFF\n        elif idx == 17:\n            off = int.from_bytes(program[pc + 1 : pc + 5], \"little\")\n            mem[8] = ((pc + off) if mem[7] else (pc + 5)) & 0xFFFFFFFF\n        elif idx == 18:\n            return trace\n        else:\n            raise SystemExit(f\"unexpected opcode path: pc={pc} parity={parity} idx={idx}\")\n\n        parity ^= 1\n\n    raise SystemExit(\"trace did not terminate\")\n\ndef solve(program: bytes, trace: list[tuple[int, int, int]]) -> bytes:\n    mem = [BitVecVal(0, 32) for _ in range(STATE_WORDS)]\n    mem[9] = BitVecVal(0x100, 32)\n    words = [BitVec(f\"x{i}\", 32) for i in range(16)]\n    for i, word in enumerate(words):\n        mem[12 + i] = word\n\n    for step, (pc, _parity, idx) in enumerate(trace):\n        if idx == 18:\n            break\n\n        if idx == 0:\n            mem[8] = BitVecVal((pc + 1) & 0xFFFFFFFF, 32)\n        elif idx == 1:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[b]\n            mem[8] = BitVecVal((pc + 3) & 0xFFFFFFFF, 32)\n        elif idx == 2:\n            a = program[pc + 1]\n            imm = int.from_bytes(program[pc + 2 : pc + 6], \"little\")\n            mem[a] = BitVecVal(imm, 32)\n            mem[8] = BitVecVal((pc + 6) & 0xFFFFFFFF, 32)\n        elif idx == 5:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[a] = mem[12 + b]\n            mem[8] = BitVecVal((pc + 3) & 0xFFFFFFFF, 32)\n        elif idx == 6:\n            a, b = program[pc + 1], program[pc + 2]\n            mem[12 + b] = mem[a]\n            mem[8] = B",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-solve-command-2",
+      "phase": "exploitation",
+      "title": "Final Solve (command 2)",
+      "action": "Run:",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -m pip install --user z3-solver\npython3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "objdump",
+    "file",
+    "z3"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T17:26:29.242076+00:00",
+  "updated_at": "2026-11-26T17:26:29.242089+00:00"
+}

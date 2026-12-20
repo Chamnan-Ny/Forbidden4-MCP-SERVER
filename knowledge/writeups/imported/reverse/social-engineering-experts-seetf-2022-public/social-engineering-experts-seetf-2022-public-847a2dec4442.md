@@ -1,0 +1,169 @@
+# chall
+
+> Companion write-up derived from a structured playbook.
+> Technique ID: `TECH-430035C29B428F20`
+> Repository: Social-Engineering-Experts/SEETF-2022-Public
+> Original path: reversing/stomped/src/chall.c
+> Source: https://github.com/Social-Engineering-Experts/SEETF-2022-Public/blob/68714374f3d316a6cb89357e8149f85a89c2c78c/reversing/stomped/src/chall.c
+> License: not stated
+> Validation: unverified
+> Verification: imported
+> Category: reverse_engineering
+
+**Category:** `reverse_engineering`
+**Subcategory:** `general`
+**Platform:** SEETF 2022 Public
+**Difficulty:** 
+
+## Description
+
+include  include  include  define CHUNK_SIZE 256 define KEY_LEN 4 define FLAG_LEN 59
+
+## Concept
+
+include  include  include  define CHUNK_SIZE 256 define KEY_LEN 4 define FLAG_LEN 59
+
+## Objective
+
+Use the documented chall script when the same challenge pattern appears.
+
+## Validation Notes
+
+Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.
+
+## Indicators
+
+- chall
+- reverse_engineering
+- Java
+
+## Phases
+
+### analysis: Review the documented script
+
+include  include  include  define CHUNK_SIZE 256 define KEY_LEN 4 define FLAG_LEN 59
+
+**Expected:** The script's inputs and assumptions match the target.
+
+### exploitation: chall
+
+Run the documented chall script with challenge-specific values.
+
+```c
+// RC4 followed by binary XOR and then addition of fuzz
+
+#include 
+#include 
+#include 
+
+#define CHUNK_SIZE 256
+#define KEY_LEN 4
+#define FLAG_LEN 59
+
+unsigned char s[CHUNK_SIZE];
+unsigned char t[CHUNK_SIZE];
+
+void swap(unsigned char *p1, unsigned char *p2){
+	unsigned char t = *p1;
+	*p1 = *p2;
+	*p2 = t;
+}
+
+void rc4_init(unsigned char *key, int key_len){
+	int	i, j = 0;
+
+	//Initial values of both vectors
+	for (i = 0;i returnval = 1;
+    if (*(arg->x) == 0) {
+        arg->next = 3;
+        arg->counter = *(arg->x);
+    } else {
+        arg->next = 2;
+        arg->counter = *(arg->x);
+    }
+    return;
+}
+
+void times_two(TWO_POWER_STRUCT *arg) {
+    if (arg->counter == 0) {
+        arg->next = 3;
+    } else {
+        arg->returnval = arg->returnval counter = arg->counter - 1;
+    }
+}
+
+void exit_block(TWO_POWER_STRUCT *arg) {
+    // returns whichever value is generated
+    arg->next = 4;
+}
+
+int two_power(int init_val) {
+    TWO_POWER_STRUCT keygen;
+    keygen.next = 1;
+    keygen.x = &init_val;
+    static void (*jump_table[4])(TWO_POWER_STRUCT_PTR) = {
+        &entry_block,
+        &times_two,
+        &exit_block,
+    };
+
+    while (1) {
+        if (keygen.next > 3) {
+            return (keygen.returnval);
+        } else {
+            (*jump_table[keygen.next - 1])(&keygen);
+        }
+    }
+}
+
+int main(void) {
+    int i;
+    unsigned char key[KEY_LEN+1] = {2, 0, 3, 3};
+    unsigned char enc_flag[] = {
+        0xBF,0xFE,0x6A,0x5A,0xA7,0x82,0x8A,0x12,0xA6,0x45,0xA6,0x9D,0x78,0xF0,0x9B,0x9A,0xB9,0xC1,0xAA,0xB0,0x68,0x43,0x36,0xAB,0xCB,0xB2,0xAD,0xDD,0x1D,0x26,0x96,0x4B,0x32,0x14,0x6B,0xC5,0x78,0x73,0xE3,0xE1,0x5A,0xD6,0xA3,0xAB,0x9F,0x72,0xE0,0xEF,0x8D,0x16,0xD8,0xA4,0xEF,0x75,0xFB,0xB1,0xCE,0x1F,0x28
+    };
+    char user_input[64];
+
+    for (i = 0; i < KEY_LEN; i++) {
+        key[i] = two_power(key[i]) + 68;
+    }
+
+    puts("Welcome back! Enter your password.");
+    fgets(user_input, 64, stdin);
+
+    // printf("User input length: %d", strlen(user_input));
+
+    if (strlen(user_input) != FLAG_LEN + 1) {
+        puts("Incorrect! No hacking allowed.");
+        return -1;
+    }
+
+    rc4(key, KEY_LEN, user_input, FLAG_LEN);
+
+    for (i = 0; i < FLAG_LEN; i++) {
+        user_input[i] = user_input[i] ^ 0x69;
+        user_input[i] = user_input[i] + 43;
+        // printf("0x%02X,",(unsigned char)user_input[i]);
+    }
+
+    if (memcmp(user_input, enc_flag, FLAG_LEN) == 0) {
+        puts("Congratulations! There's your flag.");
+        return 0;
+    } else {
+        puts("okay, kid im done. i doubt you even have basic knowlege of hacking. i doul boot linux so i can run my scripts. you made a big mistake of replying to my comment without using a proxy, because i'm already tracking youre ip. since ur so hacking iliterate, that means internet protocol. once i find your ip i can easily install a backdoor trojan into your pc, not to mention your email will be in my hands. dont even bother turning off your pc, because i can rout malware into your power system so i can turn your excuse of a computer on at any time. it might be a good time to cancel your credit card since ill have that too. if i wanted i could release your home information onto my secure irc chat and maybe if your unlucky someone will come knocking at your door. id highly suggest you take your little comment about me back since i am no script kiddie. i know java and c++ fluently and make my own scripts and source code. because im a nice guy ill give you a chance to take it back. you have 4 hours in unix time, clock is ticking. ill let you know when the time is up by sending you an email to [redacted] which I aquired with a java program i just wrote. see you then :)");
+        return -1;
+    }
+}
+```
+
+**Expected:** The script produces the documented output or exploit result.
+
+## Source
+
+- Repository: `Social-Engineering-Experts/SEETF-2022-Public`
+- Path: `reversing/stomped/src/chall.c`
+- Commit: `68714374f3d316a6cb89357e8149f85a89c2c78c`
+- URL: https://github.com/Social-Engineering-Experts/SEETF-2022-Public/blob/68714374f3d316a6cb89357e8149f85a89c2c78c/reversing/stomped/src/chall.c
+
+This companion is a derived methodology document, not a copy of the
+original article. See the source URL for the author's full text.

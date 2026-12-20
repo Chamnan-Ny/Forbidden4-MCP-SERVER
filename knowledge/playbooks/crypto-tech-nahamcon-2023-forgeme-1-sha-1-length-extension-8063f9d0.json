@@ -1,0 +1,250 @@
+{
+  "id": "crypto-tech-nahamcon-2023-forgeme-1-sha-1-length-extension-8063f9d0",
+  "technique_id": "TECH-76CB6BECEE89114C",
+  "name": "NahamCon 2023 — ForgeMe 1 (SHA-1 length extension)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "hash_cracking",
+  "platform": "NahamCon 2023",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "SHA-1",
+    "MAC",
+    "Length extension"
+  ],
+  "description": "The service authenticates messages with t = SHA1(key || msg), a 64-byte secret key, and a 20-byte tag. A MAC oracle signs chosen messages; the forgery endpoint requires a message containing a fixed first_part that was never queried. Secret-prefix SHA-1 is length-extendable, so the tag of a known message can be continued into a valid tag for msg || glue_padding || suffix.",
+  "concept": "The service authenticates messages with t = SHA1(key || msg), a 64-byte secret key, and a 20-byte tag. A MAC oracle signs chosen messages; the forgery endpoint requires a message containing a fixed first_part that was never queried. Secret-prefix SHA-1 is length-extendable, so the tag of a known message can be continued into a valid tag for msg || glue_padding || suffix.",
+  "objective": "Forge a valid SHA1(key || msg) tag for a message containing first_part without knowing the key.",
+  "prerequisites": [],
+  "indicators": [
+    "H(key || msg)",
+    "SHA-1 MAC oracle",
+    "length extension",
+    "known key length"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Secret-prefix hashes are not MACs: SHA-1/SHA-256 length extension forges H(secret || msg).",
+    "The key length is required to compute the glue padding; it is often leaked in the source."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "sajjadium/ctf-archives",
+    "url": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md",
+    "author": "sajjadium",
+    "license": "MIT",
+    "path": "ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md",
+    "commit": "39d1e8aae2d41a7424265874ec97f6c64f8f20f1",
+    "retrieved_at": "2026-11-27T20:46:00+00:00",
+    "content_sha256": "109c2c637d3b49728f4951a11a6c78e195df6e947bbb603bd2ce498de7331303",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "source_urls": [
+      "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md"
+  ],
+  "source_repository": "sajjadium/ctf-archives",
+  "author": "sajjadium",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md",
+    "updated_at": "2026-11-28T01:55:05.160660+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public write-up; the steps were not executed during ingestion. https://github.com/sajjadium/ctf-archives/blob/39d1e8aae2d41a7424265874ec97f6c64f8f20f1/ctfs/NahamCon/2023/crypto/ForgeMe_1/README.md",
+  "when": {
+    "signals": [
+      "H(key || msg)",
+      "SHA-1 MAC oracle",
+      "length extension",
+      "known key length"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "inspect-the-mac-construction",
+      "phase": "recon",
+      "title": "Inspect the MAC construction",
+      "action": "Read crypto.py and oracle.py. Confirm hashed_mac(msg) = SHA1(key || msg), KEYLEN = 64, TAGLEN = 20, and that the forgery branch requires first_part to appear in the submitted message.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The MAC is secret-prefix SHA-1 with a known key length.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "get-a-tag-for-a-known-message",
+      "phase": "exploitation",
+      "title": "Get a tag for a known message",
+      "action": "Request a MAC for an empty message (or any chosen message). Record the 20-byte digest and the exact message length.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "msg = b''\ntag = bytes.fromhex(oracle_mac(msg))",
+      "language": "python",
+      "tool": "",
+      "expected": "A 20-byte SHA-1 digest for key || msg.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "build-the-glue-padding",
+      "phase": "exploitation",
+      "title": "Build the glue padding",
+      "action": "Compute SHA-1 glue padding for the 64-byte key plus the known message length. The padding is 0x80, zero bytes, and the 64-bit big-endian bit length.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def sha1_pad(prefix_len, msg_len):\n    bit_len = (prefix_len + msg_len) * 8\n    pad = b'\\x80'\n    pad += b'\\x00' * ((56 - (prefix_len + msg_len + 1) % 64) % 64)\n    return pad + bit_len.to_bytes(8, 'big')",
+      "language": "python",
+      "tool": "",
+      "expected": "Padding that makes the total length a multiple of 64 bytes.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "continue-the-sha-1-state",
+      "phase": "exploitation",
+      "title": "Continue the SHA-1 state",
+      "action": "Load the five-word digest as the SHA-1 initial state and hash the suffix starting from the padded length. Append the fixed first_part so the forgery check passes.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "suffix = sha1_pad(64, len(msg)) + b'I guess you are just gonna have to include this!'\nforged_tag = sha1_continue(tag, suffix, total_len=64 + len(msg) + len(suffix))",
+      "language": "python",
+      "tool": "",
+      "expected": "A tag that verifies for the extended message.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-forgery",
+      "phase": "verification",
+      "title": "Submit the forgery",
+      "action": "Send the forged message and tag to the forgery option. The service returns the flag when the tag verifies and the message was not previously queried.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inspect-the-mac-construction",
+      "phase": "recon",
+      "title": "Inspect the MAC construction",
+      "action": "Read crypto.py and oracle.py. Confirm hashed_mac(msg) = SHA1(key || msg), KEYLEN = 64, TAGLEN = 20, and that the forgery branch requires first_part to appear in the submitted message.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The MAC is secret-prefix SHA-1 with a known key length.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "get-a-tag-for-a-known-message",
+      "phase": "exploitation",
+      "title": "Get a tag for a known message",
+      "action": "Request a MAC for an empty message (or any chosen message). Record the 20-byte digest and the exact message length.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "msg = b''\ntag = bytes.fromhex(oracle_mac(msg))",
+      "language": "python",
+      "tool": "",
+      "expected": "A 20-byte SHA-1 digest for key || msg.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "build-the-glue-padding",
+      "phase": "exploitation",
+      "title": "Build the glue padding",
+      "action": "Compute SHA-1 glue padding for the 64-byte key plus the known message length. The padding is 0x80, zero bytes, and the 64-bit big-endian bit length.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def sha1_pad(prefix_len, msg_len):\n    bit_len = (prefix_len + msg_len) * 8\n    pad = b'\\x80'\n    pad += b'\\x00' * ((56 - (prefix_len + msg_len + 1) % 64) % 64)\n    return pad + bit_len.to_bytes(8, 'big')",
+      "language": "python",
+      "tool": "",
+      "expected": "Padding that makes the total length a multiple of 64 bytes.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "continue-the-sha-1-state",
+      "phase": "exploitation",
+      "title": "Continue the SHA-1 state",
+      "action": "Load the five-word digest as the SHA-1 initial state and hash the suffix starting from the padded length. Append the fixed first_part so the forgery check passes.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "suffix = sha1_pad(64, len(msg)) + b'I guess you are just gonna have to include this!'\nforged_tag = sha1_continue(tag, suffix, total_len=64 + len(msg) + len(suffix))",
+      "language": "python",
+      "tool": "",
+      "expected": "A tag that verifies for the extended message.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "submit-the-forgery",
+      "phase": "verification",
+      "title": "Submit the forgery",
+      "action": "Send the forged message and tag to the forgery option. The service returns the flag when the tag verifies and the message was not previously queried.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag returned by the service.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "hashpump",
+    "Python"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T01:55:05.160776+00:00",
+  "updated_at": "2026-11-28T01:55:05.160792+00:00"
+}

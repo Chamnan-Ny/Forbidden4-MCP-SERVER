@@ -1,0 +1,429 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "TWAP",
+    "ring buffer",
+    "oracle manipulation",
+    "EIP-7540",
+    "Groth16 witness"
+  ],
+  "related_techniques": [
+    "oracle-manipulation",
+    "zero-knowledge-proof-forgery"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Vault/oracle source and observation layout",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Ring-buffer eviction transactions and TWAP values",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Successful claim/drain transaction",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Stale observation evicted",
+      "TWAP manipulated",
+      "Vault drained"
+    ],
+    "artifacts": [
+      "transactions",
+      "TWAP values",
+      "claim tx"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "TWAP barely moves",
+      "likely_cause": "Stale observation still anchors",
+      "alternative": "Extend the ring overwrite count or shorten the window",
+      "next_technique": "oracle-manipulation"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 90,
+    "max_minutes": 240,
+    "notes": "Contract tracing and transaction timing dominate."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-defi-twap-ring-buffer-eviction",
+  "technique_id": "TECH-E73BBAE47171231C",
+  "name": "DeFi TWAP ring-buffer eviction — force the oracle anchor post-manipulation",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "defi_oracle",
+  "platform": "UniswapV2-style TWAP oracle + vault",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Solidity",
+    "UniswapV2",
+    "TWAP",
+    "EIP-7540",
+    "Groth16"
+  ],
+  "description": "A TWAP oracle walks observations newest-to-oldest and anchors on the first observation older than the window. A deploy-time observation far outside the window dilutes a naive pump. Evict it by writing a full ring buffer of post-pump updates, so the anchor falls on manipulated data and the TWAP collapses to the spot price. Chain it with a vault that snapshots one TWAP at request and reads another at claim.",
+  "concept": "The oracle's anchor selection, not the averaging math, is the bug: a stale observation outside the window dominates unless the bounded ring is overwritten.",
+  "objective": "Manipulate a TWAP oracle enough to drain a vault that trusts it.",
+  "prerequisites": [],
+  "indicators": [
+    "UniswapV2-style observations with a fixed ring size",
+    "_consult anchors on obs older than the window",
+    "Vault request/claim reads TWAP at different times",
+    "Thin pool used for the price update"
+  ],
+  "flag_method": {
+    "method": "Meet the vault's isSolved condition and submit/read the flag.",
+    "location": "Challenge contract or platform.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "The anchor rule can dominate the averaging math.",
+    "A bounded ring is evictable with enough writes.",
+    "Request/claim using different TWAPs creates a risk-free window."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from SCTF 2026 writeup; not executed on-chain.",
+    "evidence": "local corpus writeup: The Last Honest Witness — SCTF 2026",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T16:00:53.507048+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from SCTF 2026 writeup; not executed on-chain. local corpus writeup: The Last Honest Witness — SCTF 2026",
+  "when": {
+    "signals": [
+      "TWAP",
+      "observation ring",
+      "vault redeem",
+      "thin liquidity pool"
+    ],
+    "services": [
+      "rpc"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "trust",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the oracle/vault trust chain",
+      "action": "Read _consult, requestRedeem, and claimRedeem; note where each snapshots the TWAP.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# inspect the vault and oracle source; list observation writes and the request/claim price reads",
+      "commands": [
+        {
+          "shell": "# inspect the vault and oracle source; list observation writes and the request/claim price reads",
+          "description": "",
+          "expected": "A request-time TWAP and a claim-time TWAP that can diverge."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A request-time TWAP and a claim-time TWAP that can diverge.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Trace the call graph from deposit to claim; look for a cached pricePerShare.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "anchor",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the stale anchor and ring size",
+      "action": "Determine the observation window, ring capacity, and the first observation older than the window.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# read observations(pair, i); record timestamps and the ring length",
+      "commands": [
+        {
+          "shell": "# read observations(pair, i); record timestamps and the ring length",
+          "description": "",
+          "expected": "A deploy-time observation outside the window that dilutes the average."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A deploy-time observation outside the window that dilutes the average.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compute the TWAP with and without that observation to confirm dilution.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "evict",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Evict the stale observation",
+      "action": "Pump the thin pool, then write a full ring of updates so the deploy-time slot is overwritten.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# after the pump, call oracle.update(pair) `ring_size` times (respect the min spacing)\nfor _ in range(ring_size):\n    oracle.functions.update(pair).transact({'from': attacker})\n    time.sleep(1)",
+      "language": "python",
+      "tool": "",
+      "expected": "The next _consult anchors on post-pump observations and the TWAP tracks the manipulated spot.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the ring is larger, extend the update count; verify each write increments the index.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "drain",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Request, dump, and claim",
+      "action": "Deposit LP, requestRedeem at the high TWAP, wait the delay, dump the price, then claim.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# approve + addLiquidity; vault.deposit(LP); requestRedeem(shares)\n# wait minRedeemDelay; swap back to crater the price; claimRedeem()",
+      "language": "python",
+      "tool": "",
+      "expected": "lpOut exceeds the vault's assets and the isSolved condition is met.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the vault clamps, adjust shares or the pump size; verify the claim-time TWAP.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "zk",
+      "order": 5,
+      "phase": "verification",
+      "title": "Pass the Groth16 witness gate if present",
+      "action": "Factor the RSA modulus with Fermat when the primes are close, then build the Poseidon-Merkle witness for the Groth16 proof.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# Fermat factor n = a^2 - b^2; build the Merkle path and witness; submit the proof",
+      "commands": [
+        {
+          "shell": "# Fermat factor n = a^2 - b^2; build the Merkle path and witness; submit the proof",
+          "description": "",
+          "expected": "The gate accepts the witness and the drain transaction lands."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The gate accepts the witness and the drain transaction lands.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the circuit's public inputs and the Merkle leaf ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "trust",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Map the oracle/vault trust chain",
+      "action": "Read _consult, requestRedeem, and claimRedeem; note where each snapshots the TWAP.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# inspect the vault and oracle source; list observation writes and the request/claim price reads",
+      "commands": [
+        {
+          "shell": "# inspect the vault and oracle source; list observation writes and the request/claim price reads",
+          "description": "",
+          "expected": "A request-time TWAP and a claim-time TWAP that can diverge."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A request-time TWAP and a claim-time TWAP that can diverge.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Trace the call graph from deposit to claim; look for a cached pricePerShare.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "anchor",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the stale anchor and ring size",
+      "action": "Determine the observation window, ring capacity, and the first observation older than the window.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# read observations(pair, i); record timestamps and the ring length",
+      "commands": [
+        {
+          "shell": "# read observations(pair, i); record timestamps and the ring length",
+          "description": "",
+          "expected": "A deploy-time observation outside the window that dilutes the average."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A deploy-time observation outside the window that dilutes the average.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compute the TWAP with and without that observation to confirm dilution.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "evict",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Evict the stale observation",
+      "action": "Pump the thin pool, then write a full ring of updates so the deploy-time slot is overwritten.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# after the pump, call oracle.update(pair) `ring_size` times (respect the min spacing)\nfor _ in range(ring_size):\n    oracle.functions.update(pair).transact({'from': attacker})\n    time.sleep(1)",
+      "language": "python",
+      "tool": "",
+      "expected": "The next _consult anchors on post-pump observations and the TWAP tracks the manipulated spot.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the ring is larger, extend the update count; verify each write increments the index.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "drain",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Request, dump, and claim",
+      "action": "Deposit LP, requestRedeem at the high TWAP, wait the delay, dump the price, then claim.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# approve + addLiquidity; vault.deposit(LP); requestRedeem(shares)\n# wait minRedeemDelay; swap back to crater the price; claimRedeem()",
+      "language": "python",
+      "tool": "",
+      "expected": "lpOut exceeds the vault's assets and the isSolved condition is met.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the vault clamps, adjust shares or the pump size; verify the claim-time TWAP.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "zk",
+      "order": 5,
+      "phase": "verification",
+      "title": "Pass the Groth16 witness gate if present",
+      "action": "Factor the RSA modulus with Fermat when the primes are close, then build the Poseidon-Merkle witness for the Groth16 proof.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# Fermat factor n = a^2 - b^2; build the Merkle path and witness; submit the proof",
+      "commands": [
+        {
+          "shell": "# Fermat factor n = a^2 - b^2; build the Merkle path and witness; submit the proof",
+          "description": "",
+          "expected": "The gate accepts the witness and the drain transaction lands."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The gate accepts the witness and the drain transaction lands.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check the circuit's public inputs and the Merkle leaf ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "web3",
+    "foundry",
+    "cast"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T16:00:53.507472+00:00",
+  "updated_at": "2026-12-02T16:00:53.507481+00:00"
+}

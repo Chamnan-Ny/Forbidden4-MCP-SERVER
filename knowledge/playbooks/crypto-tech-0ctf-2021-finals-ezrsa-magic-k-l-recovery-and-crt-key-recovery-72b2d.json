@@ -1,0 +1,188 @@
+{
+  "id": "crypto-tech-0ctf-2021-finals-ezrsa-magic-k-l-recovery-and-crt-key-recovery-72b2d",
+  "technique_id": "TECH-2255C17DF545B81D",
+  "name": "0CTF 2021 Finals — ezRSA (magic k/l recovery and CRT key recovery)",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "0CTF/TCTF 2021 Finals",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "RSA",
+    "CRT",
+    "Number theory"
+  ],
+  "description": "ezRSA publishes a 'magic' polynomial relation in two integers k and l. Estimating the roots with integer root extraction and searching nearby recovers k and l. The RSA exponents are generated so that e mod l exposes inverse(d_q,l), which rebuilds q, then p and d.",
+  "concept": "ezRSA publishes a 'magic' polynomial relation in two integers k and l. Estimating the roots with integer root extraction and searching nearby recovers k and l. The RSA exponents are generated so that e mod l exposes inverse(d_q,l), which rebuilds q, then p and d.",
+  "objective": "Recover the RSA factors from the magic relation and decrypt the ciphertext.",
+  "prerequisites": [],
+  "indicators": [
+    "RSA",
+    "CRT",
+    "dp/dq leak",
+    "magic polynomial",
+    "integer roots"
+  ],
+  "flag_method": {
+    "method": "Recover the plaintext/key or produce the required forgery, then submit it to the challenge service.",
+    "location": "challenge service",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "A small polynomial relation between key-generation parameters can be solved by root estimation plus a local search.",
+    "Leaking a CRT exponent modulo a known factor is enough to rebuild that prime."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "r3kapig/writeup",
+    "url": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "author": "r3kapig",
+    "license": "see repository",
+    "path": "20211011-0ctf-finals/README.md",
+    "commit": "619a9df412a98292627d4be46010065fe09f50b5",
+    "retrieved_at": "2026-11-27T22:45:00+00:00",
+    "content_sha256": "d97b49dcaeef8fb69a1aacb6391f0b7a03310508826f309c58f27c1e660ae0cc",
+    "usage_note": "Derived methodology; source repository license: see repository.",
+    "source_urls": [
+      "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md"
+  ],
+  "source_repository": "r3kapig/writeup",
+  "author": "r3kapig",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a public event write-up; the steps were not executed during ingestion.",
+    "evidence": "https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+    "updated_at": "2026-11-28T03:26:55.607023+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a public event write-up; the steps were not executed during ingestion. https://github.com/r3kapig/writeup/blob/619a9df412a98292627d4be46010065fe09f50b5/20211011-0ctf-finals/README.md",
+  "when": {
+    "signals": [
+      "RSA",
+      "CRT",
+      "dp/dq leak",
+      "magic polynomial",
+      "integer roots"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "recover-k-and-l-from-the-magic-equation",
+      "phase": "recon",
+      "title": "Recover k and l from the magic equation",
+      "action": "The parameters satisfy 1337k^4 + 7331l^3 + 73331k^2 + 13337l^2 + 7kl + 2k + l = magic. Estimate the roots with iroot and search a small neighborhood.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "magic = 154118536863381755324327990994045278493514334577571515646858907141541837890\n\ndef check(k, l, magic):\n    return 1337*k**4 + 7331*l**3 + 73331*k**2 + 13337*l**2 + 7*k*l + 2*k + l == magic\n\nk1 = iroot(magic // 1337, 4)[0]\nfor i in range(50):\n    t = 1337 * (k1 - i) ** 4\n    l1 = iroot((magic - t) // 7331, 3)[0]\n    for j in range(20):\n        if check(k1 - i, l1 - j, magic) and GCD(k1 - i, l1 - j) == 1:\n            k, l = k1 - i, l1 - j\n\ne = pk[1]\nd_q = inverse(e % l, l)\nq = (e * d_q - 1) // l + 1\np = pk[0] // q\nd = inverse(e, (p - 1) * (q - 1))\nprint(long_to_bytes(pow(enc, d, pk[0])))",
+      "language": "python",
+      "tool": "",
+      "expected": "The integers k and l.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-d-q-modulo-l",
+      "phase": "exploitation",
+      "title": "Recover d_q modulo l",
+      "action": "Since e is constructed so that e mod l is invertible, d_q' = inverse(e mod l, l) is a known residue of the CRT exponent.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "d_q = inverse(e % l, l)",
+      "language": "python",
+      "tool": "",
+      "expected": "A residue of d_q modulo l.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rebuild-q-p-and-d",
+      "phase": "exploitation",
+      "title": "Rebuild q, p, and d",
+      "action": "Use q=(e*d_q-1)//l+1, p=n//q, and d=inverse(e,(p-1)(q-1)); verify with the known dp/dq masks, then decrypt.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "m = pow(enc, d, n)",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag plaintext.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "recover-k-and-l-from-the-magic-equation",
+      "phase": "recon",
+      "title": "Recover k and l from the magic equation",
+      "action": "The parameters satisfy 1337k^4 + 7331l^3 + 73331k^2 + 13337l^2 + 7kl + 2k + l = magic. Estimate the roots with iroot and search a small neighborhood.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "magic = 154118536863381755324327990994045278493514334577571515646858907141541837890\n\ndef check(k, l, magic):\n    return 1337*k**4 + 7331*l**3 + 73331*k**2 + 13337*l**2 + 7*k*l + 2*k + l == magic\n\nk1 = iroot(magic // 1337, 4)[0]\nfor i in range(50):\n    t = 1337 * (k1 - i) ** 4\n    l1 = iroot((magic - t) // 7331, 3)[0]\n    for j in range(20):\n        if check(k1 - i, l1 - j, magic) and GCD(k1 - i, l1 - j) == 1:\n            k, l = k1 - i, l1 - j\n\ne = pk[1]\nd_q = inverse(e % l, l)\nq = (e * d_q - 1) // l + 1\np = pk[0] // q\nd = inverse(e, (p - 1) * (q - 1))\nprint(long_to_bytes(pow(enc, d, pk[0])))",
+      "language": "python",
+      "tool": "",
+      "expected": "The integers k and l.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "recover-d-q-modulo-l",
+      "phase": "exploitation",
+      "title": "Recover d_q modulo l",
+      "action": "Since e is constructed so that e mod l is invertible, d_q' = inverse(e mod l, l) is a known residue of the CRT exponent.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "d_q = inverse(e % l, l)",
+      "language": "python",
+      "tool": "",
+      "expected": "A residue of d_q modulo l.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rebuild-q-p-and-d",
+      "phase": "exploitation",
+      "title": "Rebuild q, p, and d",
+      "action": "Use q=(e*d_q-1)//l+1, p=n//q, and d=inverse(e,(p-1)(q-1)); verify with the known dp/dq masks, then decrypt.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "m = pow(enc, d, n)",
+      "language": "python",
+      "tool": "",
+      "expected": "The flag plaintext.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "SageMath",
+    "Python"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T03:26:55.607068+00:00",
+  "updated_at": "2026-11-28T03:26:55.607070+00:00"
+}

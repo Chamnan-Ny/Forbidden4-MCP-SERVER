@@ -1,0 +1,199 @@
+{
+  "id": "hax1ng-fortid-ctf-2026-486e415336db",
+  "technique_id": "TECH-8486615B31BB80C5",
+  "name": "Hacker Cinema",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "elliptic_curve",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "PHP",
+    "Python"
+  ],
+  "description": "A small web app lets you reserve a free ticket to a screening of *Hackers* (1995). Each ticket is a JSON object plus an ECDSA (secp256k1) signature, rendered into a QR code. Regular tickets always carry \"winner\": false; the prize checker only hands over the flag when you submit a validly signed ticket with \"winner\": true.",
+  "concept": "Reproduce the documented solution for Hacker Cinema and recover the flag.",
+  "objective": "Reproduce the documented solution for Hacker Cinema and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "The vulnerability — ECDSA nonce reuse via a PHP calendar quirk",
+    "Exploitation",
+    "Running it"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "FortID{...}"
+  },
+  "lessons_learned": [
+    "A deterministic nonce is only safe if it is bound to the exact bytes",
+    "\"Equivalent\" standard-library calls can diverge at edge cases",
+    "Repeated r across two ECDSA signatures = instant private-key recovery.",
+    "Always probe hidden/over-permissive input ranges — the giant negative"
+  ],
+  "source": {
+    "repository": "hax1ng/fortid-ctf-2026",
+    "url": "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/crypto/hacker-cinema/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/hacker-cinema/README.md",
+    "commit": "974ccc47ea3deba589d771499d692bb5cba86c5e",
+    "retrieved_at": "2026-11-25T15:07:36.126393+00:00",
+    "content_sha256": "9bbf3308c6a658edd071a51836777064a2c3d55ef6b4c73d0943708b7cbc67d4",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3406c7239e40238928caaf1056ab4895ae7f0a884f8372b3cadb3b049cfbb931",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/crypto/hacker-cinema/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/fortid-ctf-2026/blob/974ccc47ea3deba589d771499d692bb5cba86c5e/crypto/hacker-cinema/README.md"
+  ],
+  "source_repository": "hax1ng/fortid-ctf-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:07:36.126502+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Hacker Cinema",
+      "elliptic_curve",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "the-vulnerability-ecdsa-nonce-reuse-via-a-php-calendar-quirk",
+      "phase": "analysis",
+      "title": "The vulnerability — ECDSA nonce reuse via a PHP calendar quirk",
+      "action": "The app derives its \"deterministic\" ECDSA nonce k from an HMAC over a few ticket fields, including a date produced by kiosk_partition_date() — the '@'-based API. The date actually *signed* into the ticket comes from ticket_date_from_timestamp() — the createFromFormat('U', …) API. If those two dates ever disagree for the same seat, two different messages get signed under the same nonce. Pinning PHP 8.4.16 (as the challenge Dockerfile does) and probing year-zero timestamps finds exactly such a pai",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "timestamp      ticket_date (signed)   kiosk_partition_date (nonce)\n-62164800000   0000-01-29             0000-01-29\n-62164713600   0000-01-30             0000-01-29\n...\nk = (z1 - z2) · (s1 - s2)⁻¹  mod n\nd = (s1·k - z1) · r⁻¹         mod n",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "solve.py automates the whole chain: 1. POST /buy twice with the same seat and the two crafted screening timestamps. 2. Download each /ticket.png, decode the QR with zbarimg, and read the signed JSON envelope. 3. Confirm the two r values match (nonce reuse), then solve for k and d. 4. Forge a \"winner\": true ticket, sign it with the stolen key (any nonzero nonce works now — the solver uses k = 1), re-encode it as a QR, and POST it to /check. The JSON must be canonicalised exactly like the server (",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def canonical_json(value):\n    return json.dumps(value, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=False)\n\ndef message_hash(ticket):\n    digest = hashlib.sha256(canonical_json(ticket).encode()).digest()\n    return int.from_bytes(digest, \"big\") % N",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Perform the documented Running it step.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py https://        # or http://127.0.0.1:8080 locally",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[+] ticket dates: 0000-01-29 / 0000-01-30\n[+] repeated r: cce12a03ad30c57d48a4a8a2fc3e04daff3c1a69a153aa9b51aed49000dfe422\n[+] recovered nonce:      486daf055629d98fa7f509af77bb78472dda5f299634bea2ea8097bba9c9e518\n[+] recovered private key: 500569f8c30933fee71549dd60f9b9c23337ddd0052937756348d1a2f86b390c\n[+] wrote forged winner QR to forged-ticket-remote.png\n[+] flag:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "the-vulnerability-ecdsa-nonce-reuse-via-a-php-calendar-quirk",
+      "phase": "analysis",
+      "title": "The vulnerability — ECDSA nonce reuse via a PHP calendar quirk",
+      "action": "The app derives its \"deterministic\" ECDSA nonce k from an HMAC over a few ticket fields, including a date produced by kiosk_partition_date() — the '@'-based API. The date actually *signed* into the ticket comes from ticket_date_from_timestamp() — the createFromFormat('U', …) API. If those two dates ever disagree for the same seat, two different messages get signed under the same nonce. Pinning PHP 8.4.16 (as the challenge Dockerfile does) and probing year-zero timestamps finds exactly such a pai",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "timestamp      ticket_date (signed)   kiosk_partition_date (nonce)\n-62164800000   0000-01-29             0000-01-29\n-62164713600   0000-01-30             0000-01-29\n...\nk = (z1 - z2) · (s1 - s2)⁻¹  mod n\nd = (s1·k - z1) · r⁻¹         mod n",
+      "next_step": "Exploitation",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploitation",
+      "phase": "exploitation",
+      "title": "Exploitation",
+      "action": "solve.py automates the whole chain: 1. POST /buy twice with the same seat and the two crafted screening timestamps. 2. Download each /ticket.png, decode the QR with zbarimg, and read the signed JSON envelope. 3. Confirm the two r values match (nonce reuse), then solve for k and d. 4. Forge a \"winner\": true ticket, sign it with the stolen key (any nonzero nonce works now — the solver uses k = 1), re-encode it as a QR, and POST it to /check. The JSON must be canonicalised exactly like the server (",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def canonical_json(value):\n    return json.dumps(value, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=False)\n\ndef message_hash(ticket):\n    digest = hashlib.sha256(canonical_json(ticket).encode()).digest()\n    return int.from_bytes(digest, \"big\") % N",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running it",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running it",
+      "action": "Perform the documented Running it step.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py https://        # or http://127.0.0.1:8080 locally",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "[+] ticket dates: 0000-01-29 / 0000-01-30\n[+] repeated r: cce12a03ad30c57d48a4a8a2fc3e04daff3c1a69a153aa9b51aed49000dfe422\n[+] recovered nonce:      486daf055629d98fa7f509af77bb78472dda5f299634bea2ea8097bba9c9e518\n[+] recovered private key: 500569f8c30933fee71549dd60f9b9c23337ddd0052937756348d1a2f86b390c\n[+] wrote forged winner QR to forged-ticket-remote.png\n[+] flag:",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:07:36.205175+00:00",
+  "updated_at": "2026-11-25T16:19:43.293424+00:00"
+}

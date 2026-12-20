@@ -1,0 +1,348 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "qiling",
+    "emulation framework",
+    "mips emulation",
+    "firmware emulation"
+  ],
+  "related_techniques": [
+    "unicorn-emulation",
+    "firmware-reversing"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Qiling run output showing the binary executing",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Hook log or patched comparison revealing the check",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Foreign binary runs under emulation",
+      "Validation path instrumented",
+      "Flag recovered"
+    ],
+    "artifacts": [
+      "Qiling script",
+      "hook log"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Unsupported syscall or crash at startup",
+      "likely_cause": "Missing rootfs libraries or unsupported syscall",
+      "alternative": "Add the lib to rootfs or hook the syscall to a stub",
+      "next_technique": "unicorn-emulation"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Rootfs and syscall coverage are the main variables."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-qiling-emulation",
+  "technique_id": "TECH-FCCBB5488E686891",
+  "name": "Qiling emulation — run and instrument foreign-arch binaries",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "emulation",
+  "platform": "Qiling framework (ARM/MIPS/RISC-V/x86)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Qiling",
+    "Unicorn",
+    "ELF",
+    "MIPS",
+    "ARM"
+  ],
+  "description": "Use the Qiling emulation framework to run binaries for a foreign architecture, supply a rootfs, hook syscalls and addresses, and automate input/validation without real hardware. Common for router/IoT firmware and MIPS/ARM crackmes.",
+  "concept": "Qiling emulates the CPU and OS syscalls in user space, so a foreign-arch binary can run on the analyst host with full instrumentation.",
+  "objective": "Execute a foreign-architecture binary under Qiling and recover its validation logic or flag.",
+  "prerequisites": [],
+  "indicators": [
+    "MIPS/ARM/RISC-V ELF or firmware binary",
+    "No native execution environment",
+    "Binary reads input and compares/decrypts",
+    "Challenge expects emulation or provides a rootfs"
+  ],
+  "flag_method": {
+    "method": "Recover the compared/decrypted value from the emulated run.",
+    "location": "Program output or hooked buffer.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Qiling needs a rootfs that matches the binary's libc and arch.",
+    "set_syscall hooks are the fastest way to see I/O.",
+    "Patching the compare is often faster than solving the algorithm."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T08:11:03.803747+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "foreign-arch ELF",
+      "firmware rootfs",
+      "anti-debug or syscall-based checks"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "setup",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Install Qiling and obtain a rootfs",
+      "action": "Install the framework and point it at a rootfs matching the target architecture.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "pip install qiling; git clone https://github.com/qilingframework/qiling; ls qiling/examples/rootfs",
+      "commands": [
+        {
+          "shell": "pip install qiling; git clone https://github.com/qilingframework/qiling; ls qiling/examples/rootfs",
+          "description": "",
+          "expected": "Qiling importable and a matching rootfs directory."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Qiling importable and a matching rootfs directory.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Build a minimal rootfs or use the challenge's extracted firmware filesystem.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "run",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Load and run the binary",
+      "action": "Start the emulator with the binary and rootfs; confirm it reaches the input prompt.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from qiling import Qiling\nfrom qiling.const import QL_VERBOSE\nql = Qiling(['./chall'], './rootfs/mips32', verbose=QL_VERBOSE.DISABLED)\nql.run()",
+      "language": "python",
+      "tool": "",
+      "expected": "Program output or input prompt under emulation.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set verbose to DEBUG and check the syscall that fails.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hook",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Hook syscalls and functions",
+      "action": "Intercept read/write or the validation function to log arguments and return values.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "def on_write(ql, fd, buf, count):\n    print('write:', ql.mem.read(buf, count))\n    return count\nql.os.set_syscall('write', on_write)\nql.hook_address(lambda ql: print('hit', hex(ql.arch.regs.pc)), 0x00401234)\nql.run()",
+      "language": "python",
+      "tool": "",
+      "expected": "Input/output and validation calls visible.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use ql.hook_code or QL_VERBOSE for instruction tracing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "automate",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Automate input and solve",
+      "action": "Feed candidate input, capture the comparison, and brute force or reimplement the check.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ql = Qiling(['./chall'], './rootfs/mips32')\nql.os.stdin.write(b'AAAA\\n')\nql.run()\n# or patch the compare: ql.hook_address(skip_check, addr)",
+      "language": "python",
+      "tool": "",
+      "expected": "Accepted input or the secret recovered.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the conditional jump or dump the compared buffer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "setup",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Install Qiling and obtain a rootfs",
+      "action": "Install the framework and point it at a rootfs matching the target architecture.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "pip install qiling; git clone https://github.com/qilingframework/qiling; ls qiling/examples/rootfs",
+      "commands": [
+        {
+          "shell": "pip install qiling; git clone https://github.com/qilingframework/qiling; ls qiling/examples/rootfs",
+          "description": "",
+          "expected": "Qiling importable and a matching rootfs directory."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Qiling importable and a matching rootfs directory.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Build a minimal rootfs or use the challenge's extracted firmware filesystem.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "run",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Load and run the binary",
+      "action": "Start the emulator with the binary and rootfs; confirm it reaches the input prompt.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "from qiling import Qiling\nfrom qiling.const import QL_VERBOSE\nql = Qiling(['./chall'], './rootfs/mips32', verbose=QL_VERBOSE.DISABLED)\nql.run()",
+      "language": "python",
+      "tool": "",
+      "expected": "Program output or input prompt under emulation.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Set verbose to DEBUG and check the syscall that fails.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "hook",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Hook syscalls and functions",
+      "action": "Intercept read/write or the validation function to log arguments and return values.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "def on_write(ql, fd, buf, count):\n    print('write:', ql.mem.read(buf, count))\n    return count\nql.os.set_syscall('write', on_write)\nql.hook_address(lambda ql: print('hit', hex(ql.arch.regs.pc)), 0x00401234)\nql.run()",
+      "language": "python",
+      "tool": "",
+      "expected": "Input/output and validation calls visible.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use ql.hook_code or QL_VERBOSE for instruction tracing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "automate",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Automate input and solve",
+      "action": "Feed candidate input, capture the comparison, and brute force or reimplement the check.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ql = Qiling(['./chall'], './rootfs/mips32')\nql.os.stdin.write(b'AAAA\\n')\nql.run()\n# or patch the compare: ql.hook_address(skip_check, addr)",
+      "language": "python",
+      "tool": "",
+      "expected": "Accepted input or the secret recovered.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Patch the conditional jump or dump the compared buffer.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "qiling",
+    "python3",
+    "ghidra",
+    "binwalk"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T08:11:03.804001+00:00",
+  "updated_at": "2026-12-02T08:11:03.804006+00:00"
+}

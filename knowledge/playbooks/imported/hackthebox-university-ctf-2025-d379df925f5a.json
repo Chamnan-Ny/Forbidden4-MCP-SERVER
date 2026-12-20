@@ -1,0 +1,222 @@
+{
+  "id": "hackthebox-university-ctf-2025-d379df925f5a",
+  "technique_id": "TECH-EE99A5339F4B1EF5",
+  "name": "Synopsis",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "University CTF 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Starshard Reassembly 16th 12 2025 Prepared By: kailash Challenge Author: kailash Difficulty: Easy Classification: Official",
+  "concept": "Starshard Reassembly 16th 12 2025 Prepared By: kailash Challenge Author: kailash Difficulty: Easy Classification: Official",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Basic reversing knowledge",
+    "Use of a decompiler"
+  ],
+  "flag_method": {
+    "method": "The write-up states: The flag is assembled at runtime, one byte per Expected() call",
+    "location": "solution text",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/university-ctf-2025",
+    "url": "https://github.com/hackthebox/university-ctf-2025/blob/9b92e41b064dcb366cb530282f6cd6bcb5e95522/reversing/Starshard%20Reassembly/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "reversing/Starshard Reassembly/README.md",
+    "commit": "9b92e41b064dcb366cb530282f6cd6bcb5e95522",
+    "retrieved_at": "2026-11-27T10:23:48.595686+00:00",
+    "content_sha256": "303a5471aca363cb4a9b20ab946a91a13a1da81e2528b587bab55982f1d27c4a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "a7e2bf91c79f40a72a01ea4d89ee6eef992bc523a901360f239e9a08c581af37",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hackthebox/university-ctf-2025/blob/9b92e41b064dcb366cb530282f6cd6bcb5e95522/reversing/Starshard%20Reassembly/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/university-ctf-2025/blob/9b92e41b064dcb366cb530282f6cd6bcb5e95522/reversing/Starshard%20Reassembly/README.md"
+  ],
+  "source_repository": "hackthebox/university-ctf-2025",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:23:48.595743+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "decompilation",
+      "University CTF 2025"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analyzing-the-code",
+      "phase": "analysis",
+      "title": "Analyzing the code",
+      "action": "When we unzip the challenge archive, we are not provided with any source code - only a single file: memory_minder - a Mach-O 64‑bit executable compiled for macOS (x86_64). This already tells us something important: If we try to run it on Linux, we immediately get: exec format error which means that anyone using Linux must rely on a tool such as lipo, otool, or a macOS VM/emulator to execute or debug the binary. Because the challenge gives us only a Mach‑O binary and no actual Go source code, we\n\nDocumented artifact:\n⛄ Twillie Snowdrop's Memory-Minder\nThe snowglobe clouds... Enter the scrambled memory to restore the truth.\n>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us only a Mach‑O binary and no actual Go source code, we must treat this as a black‑box RE challenge and analyze the binary using tools like Ghidra.",
+      "next_step": "Inspecting `main.main` in Ghidra",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\n### What this tells us\n\n- The `shards` list is constructed **directly inside** `**main.main**` by assigning 28 itab pointers (`R0` through `R27`).\n- Go stores interface values as `(itab pointer, data pointer)`, so the `itab` is what we must inspect to find methods.\n- `Match()` determines the scrambled input.\n- `Expected()` contains one returned flag byte.\n- The decompiler output is misleading because Go injects stack guards, panic wrappers, and internal ABI logic. **The real logic exists in the assembly, not in the decompiled C-like view.**\n\n### How ITables connect everything\n\nEach of the following entries:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra-command-2",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra (command 2)",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\nrepresents **one interface object** implementing the two required methods:\n\n- `Match(b byte) bool`\n- `Expected() byte`\n\nBy examining each itab in Ghidra, we find pointers to their method wrappers. We then follow those pointers into the executable section to retrieve the real logic.\n\nThis is why the `main.main` function is crucial: it tells us the **exact order** of R0→R27, which is the order of the flag bytes.\n\n### Understanding the objective\n\nSince we have no source code, our job is to reconstruct what the binary does. Through analysis (Ghidra → function discovery → navigating Go runtime structures), we identify:\n\n- The binary expects a **scrambled string** of fixed length.\n- Each character is checked via a `Match()` method implemented by different Go types.\n- If all characters match, the program dynamically assembles the **flag bytes** using `Expected()` values.\n- These bytes are returned **one per function**, meaning the flag never exists contiguously in `.rod",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra-command-3",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra (command 3)",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\nThis is just metadata , we must **follow cross‑references** into the real code.\n\n## The misleading decompiler view\n\nWhen opening `main.(*R0).Expected`, Ghidra shows something like:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analyzing-the-code",
+      "phase": "analysis",
+      "title": "Analyzing the code",
+      "action": "When we unzip the challenge archive, we are not provided with any source code - only a single file: memory_minder - a Mach-O 64‑bit executable compiled for macOS (x86_64). This already tells us something important: If we try to run it on Linux, we immediately get: exec format error which means that anyone using Linux must rely on a tool such as lipo, otool, or a macOS VM/emulator to execute or debug the binary. Because the challenge gives us only a Mach‑O binary and no actual Go source code, we\n\nDocumented artifact:\n⛄ Twillie Snowdrop's Memory-Minder\nThe snowglobe clouds... Enter the scrambled memory to restore the truth.\n>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "gives us only a Mach‑O binary and no actual Go source code, we must treat this as a black‑box RE challenge and analyze the binary using tools like Ghidra.",
+      "next_step": "Inspecting `main.main` in Ghidra",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\n### What this tells us\n\n- The `shards` list is constructed **directly inside** `**main.main**` by assigning 28 itab pointers (`R0` through `R27`).\n- Go stores interface values as `(itab pointer, data pointer)`, so the `itab` is what we must inspect to find methods.\n- `Match()` determines the scrambled input.\n- `Expected()` contains one returned flag byte.\n- The decompiler output is misleading because Go injects stack guards, panic wrappers, and internal ABI logic. **The real logic exists in the assembly, not in the decompiled C-like view.**\n\n### How ITables connect everything\n\nEach of the following entries:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra-command-2",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra (command 2)",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\nrepresents **one interface object** implementing the two required methods:\n\n- `Match(b byte) bool`\n- `Expected() byte`\n\nBy examining each itab in Ghidra, we find pointers to their method wrappers. We then follow those pointers into the executable section to retrieve the real logic.\n\nThis is why the `main.main` function is crucial: it tells us the **exact order** of R0→R27, which is the order of the flag bytes.\n\n### Understanding the objective\n\nSince we have no source code, our job is to reconstruct what the binary does. Through analysis (Ghidra → function discovery → navigating Go runtime structures), we identify:\n\n- The binary expects a **scrambled string** of fixed length.\n- Each character is checked via a `Match()` method implemented by different Go types.\n- If all characters match, the program dynamically assembles the **flag bytes** using `Expected()` values.\n- These bytes are returned **one per function**, meaning the flag never exists contiguously in `.rod",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "inspecting-main-main-in-ghidra-command-3",
+      "phase": "analysis",
+      "title": "Inspecting `main.main` in Ghidra (command 3)",
+      "action": "Before diving into the per-byte methods, it is important to understand how the program is wired together. The main.main function is extremely large and noisy due to Go’s runtime, but it contains the actual control flow of the challenge. Below is a shortened excerpt of the decompiler output: /* Many unreachable blocks removed by Ghidra */ void main.main(void) { internal/abi.ITab *piVar1; int cap; uint8 *extraout_RDX; undefined len; int iVar2; internal/abi.Type *et; ... while (local_338 <= *(undef\n\nDocumented artifact:\nThis is just metadata , we must **follow cross‑references** into the real code.\n\n## The misleading decompiler view\n\nWhen opening `main.(*R0).Expected`, Ghidra shows something like:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "result:\n...\n## Getting the flag\n\nTo solve the challenge, we must extract the contents of each `Expected()` function and read the byte used. We can then combine them into a byte array to get the flag.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "file",
+    "ghidra",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:23:49.847088+00:00",
+  "updated_at": "2026-11-27T10:23:49.847111+00:00"
+}

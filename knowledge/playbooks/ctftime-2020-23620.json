@@ -1,0 +1,177 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "TokyoWesterns CTF 6th 2020",
+    "task": "sqrt",
+    "tags": [
+      "crypto"
+    ],
+    "team": "p4",
+    "original_url": ""
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "untrusted_external_content",
+    "full_text",
+    "enriched_late"
+  ],
+  "id": "ctftime-2020-23620",
+  "technique_id": "TECH-41F1032F4B476BB3",
+  "name": "sqrt — TokyoWesterns CTF 6th 2020",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "sqrt TokyoWesterns - sqrt (216pt / 45 solves) We are given the output of the following script: python from Crypto.Util.number import bytes to long, isPrime from secret import flag, p def encrypt(m, k, p): return pow(m, 1 << k, p) assert flag.startswith(\"<REDACTED_FLAG>\") assert len(flag) == 42 assert isPrime(p) k = 64 pt = bytes to long(flag.encode()) ct = encrypt(pt, k, p) with open(\"output.txt\", \"w\") as f: f.write(str(ct) + \"\\n\") f.write(str(p) + \"\\n\") TL;DR: We get $c \\equiv m^{2^{64}} \\pmod p$. Norma",
+  "concept": "Metadata Only CTFtime entry for sqrt at TokyoWesterns CTF 6th 2020; tags: crypto.",
+  "objective": "Metadata Only CTFtime entry for sqrt at TokyoWesterns CTF 6th 2020; tags: crypto.",
+  "prerequisites": [],
+  "indicators": [
+    "crypto"
+  ],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2020",
+    "url": "https://ctftime.org/writeup/23620",
+    "author": "p4",
+    "license": "respective authors",
+    "path": "writeup/23620",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "64856606888c7e9a85cefc092a8d6a71f23782e6a87427edc5e8885fb9c5bc3a",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://ctftime.org/writeup/23620"
+    ]
+  },
+  "source_urls": [
+    "https://ctftime.org/writeup/23620"
+  ],
+  "source_repository": "ctftime/2020",
+  "author": "p4",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced. Late enrichment fetched the CTFtime page; not independently executed.",
+  "when": {
+    "signals": [
+      "sqrt",
+      "TokyoWesterns CTF 6th 2020",
+      "crypto"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "TokyoWesterns - `sqrt` (216pt / 45 solves)",
+      "action": "We are given the output of the following script:\n\n```python from Crypto.Util.number import bytes_to_long, isPrime from secret import flag, p\n\ndef encrypt(m, k, p): return pow(m, 1 << k, p)\n\nassert flag.startswith(\"<REDACTED_FLAG>\") assert len(flag) == 42 assert isPrime(p)\n\nk = 64 pt = bytes_to_long(flag.encode()) ct = encrypt(pt, k, p)\n\nwith open(\"output.txt\", \"w\") as f: f.write(str(ct) + \"\\n\") f.write(str(p) + \"\\n\") ```\n\n**TL;DR:** We get $c \\equiv m^{2^{64}} \\pmod p$.\n\nNormally, we could just compute $\\phi(p) = p - 1$ and invert the exponent $e = 2^{64}$ modulo $\\phi(p)$. However, we discover that the prime chosen by the authors has $$ 2^{30} \\mid p-1. $$\n\nThus, the best we can do is $$ed' \\equiv 2^{30} \\pmod{p-1},$$ $$c' \\equiv c^{d'} \\equiv m^{2^{30}} \\pmod p.$$\n\nWe can then try to calculate the square root of $c'$ modulo $p$ -- that's easy when $p$ is prime. However, just like in $\\mathbb R$, there are two valid results -- $\\pm \\sqrt{c'}$. Because $p \\equiv 1 \\pmod 4$, *both* results will be quadratic residues, and thus we need to choose between the two results after each of the 30 sqrt operations.\n\n$2^{30}$ is not prohibitively big, so we decide to brute-force it. One optimization we can make here is that $$\\sqrt{-\\sqrt{c'}} \\equiv \\sqrt{-1} \\cdot \\sqrt{\\sqrt{c'}}.$$ We can generalize this with higher roots of $-1$. Thus, a solution looks like this:\n\n```sage ct = 5602276430032875007249509644314357293319755912603737631044802989314683039473469151600643674831915676677562504743413434940280819915470852112137937963496770923674944514657123370759858913638782767380945111493317828235741160391407042689991007589804877919105123960837253705596164618906554015382923343311865102111160 p = 6722156186149423473586056936189163112345526308304739592548269432948561498704906497631759731744824085311511299618196491816929603296108414569727189748975204102209646335725406551943711581704258725226874414399572244863268492324353927787818836752142254189928999592648333789131233670456465647924867060170327150559233\n\nK = Zmod(p) ct = K(ct)\n\nprint(hex(p-1))\n\nk = 1<<64 m = 1<<30 q = (p-1)//m assert q*m == p - 1\n\ne = ZZ(pow(k, -1, q)) #print(e*k*m%(p-1))\n\nct64 = ct ct30 = ct^(e*m)\n\ncta = ct30.sqrt() adj = K(-1) for _ in range(29): cta = cta.sqrt() adj = adj.sqrt()\n\nprint('cta =', cta) print('adj =', adj) print('p =', p) ```\n\nOn a beefier machine, we then bruteforce in pure Python: ```python import sys cta = 2870488233024552312211912744984364723362092073401853563020153002240999628038594079978068371406100016947499112660863712384845343971877800926813383568986079674887394443071221968018307459337467225923659696329457180694735414816160530949316647077716726636742679728616967912214567159925834523302439092575850221797093 adj = 3039464130592063363268172491709664258669230391606827037044490175611151346859585269501224540364274702937290928429337888612793876451080615986165398334636621206940191889565327484346806401927835678635869985173316792564575533161011240534381880069725881090619803496841776907428150698981211903041608207198343473228015 p = 6722156186149423473586056936189163112345526308304739592548269432948561498704906497631759731744824085311511299618196491816929603296108414569727189748975204102209646335725406551943711581704258725226874414399572244863268492324353927787818836752142254189928999592648333789131233670456465647924867060170327150559233\n\nthreshold = 2**340 cores = 32 percore = 2**30 // cores n = int(sys.argv[1]) cta = cta * pow(adj, n*percore, p) for _ in range(percore): if cta < threshold: print(cta) break cta = cta * adj % p # 46118657867175077974333582503480021752138026928648315026752964583384841511234055522567479767514232701 ``` This obtains the result in about 5 minutes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "TokyoWesterns - `sqrt` (216pt / 45 solves)",
+      "action": "We are given the output of the following script:\n\n```python from Crypto.Util.number import bytes_to_long, isPrime from secret import flag, p\n\ndef encrypt(m, k, p): return pow(m, 1 << k, p)\n\nassert flag.startswith(\"<REDACTED_FLAG>\") assert len(flag) == 42 assert isPrime(p)\n\nk = 64 pt = bytes_to_long(flag.encode()) ct = encrypt(pt, k, p)\n\nwith open(\"output.txt\", \"w\") as f: f.write(str(ct) + \"\\n\") f.write(str(p) + \"\\n\") ```\n\n**TL;DR:** We get $c \\equiv m^{2^{64}} \\pmod p$.\n\nNormally, we could just compute $\\phi(p) = p - 1$ and invert the exponent $e = 2^{64}$ modulo $\\phi(p)$. However, we discover that the prime chosen by the authors has $$ 2^{30} \\mid p-1. $$\n\nThus, the best we can do is $$ed' \\equiv 2^{30} \\pmod{p-1},$$ $$c' \\equiv c^{d'} \\equiv m^{2^{30}} \\pmod p.$$\n\nWe can then try to calculate the square root of $c'$ modulo $p$ -- that's easy when $p$ is prime. However, just like in $\\mathbb R$, there are two valid results -- $\\pm \\sqrt{c'}$. Because $p \\equiv 1 \\pmod 4$, *both* results will be quadratic residues, and thus we need to choose between the two results after each of the 30 sqrt operations.\n\n$2^{30}$ is not prohibitively big, so we decide to brute-force it. One optimization we can make here is that $$\\sqrt{-\\sqrt{c'}} \\equiv \\sqrt{-1} \\cdot \\sqrt{\\sqrt{c'}}.$$ We can generalize this with higher roots of $-1$. Thus, a solution looks like this:\n\n```sage ct = 5602276430032875007249509644314357293319755912603737631044802989314683039473469151600643674831915676677562504743413434940280819915470852112137937963496770923674944514657123370759858913638782767380945111493317828235741160391407042689991007589804877919105123960837253705596164618906554015382923343311865102111160 p = 6722156186149423473586056936189163112345526308304739592548269432948561498704906497631759731744824085311511299618196491816929603296108414569727189748975204102209646335725406551943711581704258725226874414399572244863268492324353927787818836752142254189928999592648333789131233670456465647924867060170327150559233\n\nK = Zmod(p) ct = K(ct)\n\nprint(hex(p-1))\n\nk = 1<<64 m = 1<<30 q = (p-1)//m assert q*m == p - 1\n\ne = ZZ(pow(k, -1, q)) #print(e*k*m%(p-1))\n\nct64 = ct ct30 = ct^(e*m)\n\ncta = ct30.sqrt() adj = K(-1) for _ in range(29): cta = cta.sqrt() adj = adj.sqrt()\n\nprint('cta =', cta) print('adj =', adj) print('p =', p) ```\n\nOn a beefier machine, we then bruteforce in pure Python: ```python import sys cta = 2870488233024552312211912744984364723362092073401853563020153002240999628038594079978068371406100016947499112660863712384845343971877800926813383568986079674887394443071221968018307459337467225923659696329457180694735414816160530949316647077716726636742679728616967912214567159925834523302439092575850221797093 adj = 3039464130592063363268172491709664258669230391606827037044490175611151346859585269501224540364274702937290928429337888612793876451080615986165398334636621206940191889565327484346806401927835678635869985173316792564575533161011240534381880069725881090619803496841776907428150698981211903041608207198343473228015 p = 6722156186149423473586056936189163112345526308304739592548269432948561498704906497631759731744824085311511299618196491816929603296108414569727189748975204102209646335725406551943711581704258725226874414399572244863268492324353927787818836752142254189928999592648333789131233670456465647924867060170327150559233\n\nthreshold = 2**340 cores = 32 percore = 2**30 // cores n = int(sys.argv[1]) cta = cta * pow(adj, n*percore, p) for _ in range(percore): if cta < threshold: print(cta) break cta = cta * adj % p # 46118657867175077974333582503480021752138026928648315026752964583384841511234055522567479767514232701 ``` This obtains the result in about 5 minutes.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/23620",
+      "name": "sqrt",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2020 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-30T01:56:48.017942+00:00",
+  "updated_at": "2026-11-30T15:25:02.626336+00:00"
+}

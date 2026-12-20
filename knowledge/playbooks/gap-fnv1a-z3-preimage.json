@@ -1,0 +1,328 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "FNV-1a",
+    "FNV preimage",
+    "z3 hash preimage"
+  ],
+  "related_techniques": [
+    "z3-constraint-solving",
+    "hash-length-extension"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "FNV constants and width identified",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Z3 model and satisfying assignment",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Verification against the target check",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Hash variant identified",
+      "Z3 returns sat",
+      "Candidate accepted by the target"
+    ],
+    "artifacts": [
+      "model",
+      "candidate input"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Z3 returns unsat",
+      "likely_cause": "Wrong width, variant, or input length",
+      "alternative": "Try FNV-1 vs 1a, 32 vs 64-bit, and different lengths",
+      "next_technique": "brute-force"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Input length and printable constraints drive the solve time."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-fnv1a-z3-preimage",
+  "technique_id": "TECH-8BBDFEA935134A1B",
+  "name": "FNV-1a preimage — recover input with Z3",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "hash",
+  "platform": "FNV-1a hash checks in native or VM code",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "FNV-1a",
+    "Z3",
+    "bit-vectors"
+  ],
+  "description": "FNV-1a is a byte-at-a-time multiply/xor hash. When a binary or VM compares an FNV-1a digest of the input, model the exact width and constants in Z3 and solve for bytes that produce the target hash.",
+  "concept": "FNV-1a is invertible per step in a bit-vector model; Z3 can solve the whole chain without brute force.",
+  "objective": "Recover an input that matches a target FNV-1a digest.",
+  "prerequisites": [],
+  "indicators": [
+    "Loop with 0x01000193 (32-bit) or 0x100000001b3 (64-bit)",
+    "XOR then multiply per byte",
+    "Offset basis 0x811c9dc5 or 0xcbf29ce484222325",
+    "Digest compared to a constant"
+  ],
+  "flag_method": {
+    "method": "Use the recovered input to pass the check and reveal the flag.",
+    "location": "Program output or accepted-input path.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "FNV-1a is XOR-then-multiply; FNV-1 is multiply-then-XOR.",
+    "Model the exact bit width, including the final mask.",
+    "Printable constraints massively prune the search."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T12:12:46.826655+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2025-2026 CTF write-ups in the local corpus; not independently executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "FNV constants",
+      "hash comparison",
+      "input validation loop"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the FNV variant and width",
+      "action": "Find the offset basis and prime in the binary and confirm the byte order.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -d ./chall | grep -iE '811c9dc5|01000193|cbf29ce4|1b3'",
+      "commands": [
+        {
+          "shell": "objdump -d ./chall | grep -iE '811c9dc5|01000193|cbf29ce4|1b3'",
+          "description": "",
+          "expected": "The constants reveal 32-bit vs 64-bit FNV-1 vs FNV-1a."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The constants reveal 32-bit vs 64-bit FNV-1 vs FNV-1a.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check whether the loop XORs before or after the multiply to distinguish 1 vs 1a.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "model",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Model the hash in Z3",
+      "action": "Create one BitVec byte per input position and apply the FNV step, constraining the final value.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from z3 import *\nN = 16  # input length\nh0 = 0x811c9dc5\np = 0x01000193\nbs = [BitVec(f'b{i}', 8) for i in range(N)]\nh = BitVecVal(h0, 32)\nfor b in bs:\n    h = (h ^ ZeroExt(24, b)) * p\ns = Solver()\ns.add(h == BitVecVal({target_hash}, 32))\nfor b in bs:\n    s.add(b >= 32, b < 127)\nprint(s.check())\nprint(bytes(s.model()[b].as_long() for b in bs) if s.check() == sat else b'')",
+      "language": "python",
+      "tool": "",
+      "expected": "`sat` and a printable candidate input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Widen the length, relax printable constraints, or switch to the 64-bit constants.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Verify against the real check",
+      "action": "Recompute FNV-1a locally and run the binary with the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 -c \"h=0x811c9dc5;\\nfor b in b'{candidate}': h=((h^b)*0x01000193)&0xffffffff\\nprint(hex(h))\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"h=0x811c9dc5;\\nfor b in b'{candidate}': h=((h^b)*0x01000193)&0xffffffff\\nprint(hex(h))\"",
+          "description": "",
+          "expected": "The recomputed digest matches the target and the binary accepts the input."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The recomputed digest matches the target and the binary accepts the input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the binary uses a different length or encoding, add constraints or repeat for each length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Identify the FNV variant and width",
+      "action": "Find the offset basis and prime in the binary and confirm the byte order.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "objdump -d ./chall | grep -iE '811c9dc5|01000193|cbf29ce4|1b3'",
+      "commands": [
+        {
+          "shell": "objdump -d ./chall | grep -iE '811c9dc5|01000193|cbf29ce4|1b3'",
+          "description": "",
+          "expected": "The constants reveal 32-bit vs 64-bit FNV-1 vs FNV-1a."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The constants reveal 32-bit vs 64-bit FNV-1 vs FNV-1a.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check whether the loop XORs before or after the multiply to distinguish 1 vs 1a.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "model",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Model the hash in Z3",
+      "action": "Create one BitVec byte per input position and apply the FNV step, constraining the final value.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "from z3 import *\nN = 16  # input length\nh0 = 0x811c9dc5\np = 0x01000193\nbs = [BitVec(f'b{i}', 8) for i in range(N)]\nh = BitVecVal(h0, 32)\nfor b in bs:\n    h = (h ^ ZeroExt(24, b)) * p\ns = Solver()\ns.add(h == BitVecVal({target_hash}, 32))\nfor b in bs:\n    s.add(b >= 32, b < 127)\nprint(s.check())\nprint(bytes(s.model()[b].as_long() for b in bs) if s.check() == sat else b'')",
+      "language": "python",
+      "tool": "",
+      "expected": "`sat` and a printable candidate input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Widen the length, relax printable constraints, or switch to the 64-bit constants.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify",
+      "order": 3,
+      "phase": "verification",
+      "title": "Verify against the real check",
+      "action": "Recompute FNV-1a locally and run the binary with the candidate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 -c \"h=0x811c9dc5;\\nfor b in b'{candidate}': h=((h^b)*0x01000193)&0xffffffff\\nprint(hex(h))\"",
+      "commands": [
+        {
+          "shell": "python3 -c \"h=0x811c9dc5;\\nfor b in b'{candidate}': h=((h^b)*0x01000193)&0xffffffff\\nprint(hex(h))\"",
+          "description": "",
+          "expected": "The recomputed digest matches the target and the binary accepts the input."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The recomputed digest matches the target and the binary accepts the input.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the binary uses a different length or encoding, add constraints or repeat for each length.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "z3",
+    "python3",
+    "ghidra"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T12:12:46.826858+00:00",
+  "updated_at": "2026-12-02T12:16:56.607607+00:00"
+}

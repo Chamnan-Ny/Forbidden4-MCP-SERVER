@@ -1,0 +1,209 @@
+{
+  "id": "learned-challenge-ch-6b74d9dbae",
+  "technique_id": "TECH-18E7382841052D0B",
+  "name": "Operation Foxhound - ret2win via 216-byte stack overflow",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "buffer_overflow",
+  "platform": "Hacklido / HackCTF",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "ELF x86-64",
+    "stack buffer overflow",
+    "ret2win"
+  ],
+  "description": "Non-PIE x86-64 ELF with a 200-byte stack buffer read into with 512 bytes. Saved RIP is 216 bytes from the buffer; a direct return to a fixed win function prints the flag. The win address is leaked in the banner and the stack buffer address is printed at runtime.",
+  "concept": "Overwrite the saved return address with classified_intel() and capture the flag.",
+  "objective": "Overwrite the saved return address with classified_intel() and capture the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "checksec: No PIE, No canary, NX enabled",
+    "read() size larger than destination buffer",
+    "win function and buffer address printed in the UI"
+  ],
+  "flag_method": {
+    "method": "Control flow redirected to classified_intel(), which prints the flag from .rodata.",
+    "location": "win function output",
+    "format": "HackCTF{...}"
+  },
+  "lessons_learned": [
+    "Derive the offset from the disassembly (lea [rbp-X] + 8), not from the prompt text; the frame may include an extra 8-byte local (here the read return value), making the true offset 216 rather than 208.",
+    "A 32-byte strncpy into a 32-byte field leaks the next struct member only if that member has no NUL early; here the adjacent int rank is 0x01 00 00 00, so the leak stops after one byte and never reaches the dog tag.",
+    "0x11 in a return address is XON: a canonical pty swallows it, so the exploit works over pipes but silently fails under pexpect/script. This is a common reason a working payload appears to do nothing."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-27"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Exploit executed locally against the supplied binary: printed CLASSIFIED INTEL ACCESSED and the flag, exit status 0. Reproduced twice. Not submitted to a CTFd platform.",
+    "evidence": "sha256 25506ff7a5a6525c4f95ed9f4695bd7137d03867853b18289a371304d6941a32; offset 216; ret2win 0x401196.",
+    "updated_at": "2026-11-27T05:07:05.510430+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Exploit executed locally against the supplied binary: printed CLASSIFIED INTEL ACCESSED and the flag, exit status 0. Reproduced twice. Not submitted to a CTFd platform. sha256 25506ff7a5a6525c4f95ed9f4695bd7137d03867853b18289a371304d6941a32; offset 216; ret2win 0x401196.",
+  "when": {
+    "signals": [
+      "menu-driven binary prints a win address and a buffer address",
+      "No PIE + No canary",
+      "read(0, buf, N) with N >> buffer size"
+    ],
+    "services": [],
+    "os": "linux"
+  },
+  "steps": [
+    {
+      "id": "protections",
+      "phase": "analysis",
+      "title": "Confirm protections and fixed addresses",
+      "action": "checksec and readelf decide whether a direct ret2win is viable. No PIE makes the win function address absolute; no canary means the saved RIP can be overwritten without a leak.",
+      "purpose": "",
+      "precondition": "",
+      "command": "checksec --file=./binary; readelf -h ./binary | grep Type; nm ./binary | grep -i win",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "EXEC type, No canary, win symbol at 0x40xxxx.",
+      "next_step": "",
+      "fallback": "With PIE/canary, pivot to a leak + ROP chain instead.",
+      "risk": "low"
+    },
+    {
+      "id": "offset",
+      "phase": "analysis",
+      "title": "Derive the buffer-to-RIP offset from the prologue",
+      "action": "Disassemble the vulnerable function. Buffer address is usually lea rax,[rbp-X]; saved RBP is at [rbp] and saved RIP at [rbp+8], so offset = X + 8. Do not trust the source-level buffer size if the compiler allocated a different frame.",
+      "purpose": "",
+      "precondition": "",
+      "command": "objdump -d -M intel ./binary | sed -n '/<vuln>:/,/^$/p'",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "sub rsp,FRAME; lea rax,[rbp-X]; read(0, rax, BIG). Offset = X + 8.",
+      "next_step": "",
+      "fallback": "If the frame is unclear, send a cyclic pattern and read RIP from a core dump or gdb.",
+      "risk": "low"
+    },
+    {
+      "id": "payload",
+      "phase": "exploitation",
+      "title": "Build 216-byte payload and return to win",
+      "action": "Send X+8 filler bytes followed by the absolute win address in little-endian. If the win function calls into libc and crashes on movaps, prepend a single ret gadget for 16-byte stack alignment.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -c \"import struct; print(b'A'*216 + struct.pack('<Q', 0x401196))\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Program prints the win function banner and flag, then exits 0.",
+      "next_step": "",
+      "fallback": "Add a ret gadget (e.g. 0x40101a) before the win address; recheck the offset with cyclic.",
+      "risk": "low"
+    },
+    {
+      "id": "delivery",
+      "phase": "exploitation",
+      "title": "Deliver bytes over a pipe, not a pty",
+      "action": "Return addresses often contain control bytes. A pty in canonical mode with IXON/ISIG strips 0x11 (XON), 0x13 (XOFF), 0x03 (^C), 0x04 (^D) and 0x1a (^Z), shifting the address and causing a silent crash. Use subprocess pipes, or disable tty flags.",
+      "purpose": "",
+      "precondition": "",
+      "command": "subprocess.Popen([bin], stdin=PIPE, stdout=PIPE, bufsize=0); os.write(stdin, payload+b'\\n')",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "read() returns the full payload length and RIP lands exactly on the win address.",
+      "next_step": "",
+      "fallback": "If a pty is required, use termios to clear IXON/ISIG or send the address byte-by-byte with stty raw.",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "protections",
+      "phase": "analysis",
+      "title": "Confirm protections and fixed addresses",
+      "action": "checksec and readelf decide whether a direct ret2win is viable. No PIE makes the win function address absolute; no canary means the saved RIP can be overwritten without a leak.",
+      "purpose": "",
+      "precondition": "",
+      "command": "checksec --file=./binary; readelf -h ./binary | grep Type; nm ./binary | grep -i win",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "EXEC type, No canary, win symbol at 0x40xxxx.",
+      "next_step": "",
+      "fallback": "With PIE/canary, pivot to a leak + ROP chain instead.",
+      "risk": "low"
+    },
+    {
+      "id": "offset",
+      "phase": "analysis",
+      "title": "Derive the buffer-to-RIP offset from the prologue",
+      "action": "Disassemble the vulnerable function. Buffer address is usually lea rax,[rbp-X]; saved RBP is at [rbp] and saved RIP at [rbp+8], so offset = X + 8. Do not trust the source-level buffer size if the compiler allocated a different frame.",
+      "purpose": "",
+      "precondition": "",
+      "command": "objdump -d -M intel ./binary | sed -n '/<vuln>:/,/^$/p'",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "sub rsp,FRAME; lea rax,[rbp-X]; read(0, rax, BIG). Offset = X + 8.",
+      "next_step": "",
+      "fallback": "If the frame is unclear, send a cyclic pattern and read RIP from a core dump or gdb.",
+      "risk": "low"
+    },
+    {
+      "id": "payload",
+      "phase": "exploitation",
+      "title": "Build 216-byte payload and return to win",
+      "action": "Send X+8 filler bytes followed by the absolute win address in little-endian. If the win function calls into libc and crashes on movaps, prepend a single ret gadget for 16-byte stack alignment.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 -c \"import struct; print(b'A'*216 + struct.pack('<Q', 0x401196))\"",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Program prints the win function banner and flag, then exits 0.",
+      "next_step": "",
+      "fallback": "Add a ret gadget (e.g. 0x40101a) before the win address; recheck the offset with cyclic.",
+      "risk": "low"
+    },
+    {
+      "id": "delivery",
+      "phase": "exploitation",
+      "title": "Deliver bytes over a pipe, not a pty",
+      "action": "Return addresses often contain control bytes. A pty in canonical mode with IXON/ISIG strips 0x11 (XON), 0x13 (XOFF), 0x03 (^C), 0x04 (^D) and 0x1a (^Z), shifting the address and causing a silent crash. Use subprocess pipes, or disable tty flags.",
+      "purpose": "",
+      "precondition": "",
+      "command": "subprocess.Popen([bin], stdin=PIPE, stdout=PIPE, bufsize=0); os.write(stdin, payload+b'\\n')",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "read() returns the full payload length and RIP lands exactly on the win address.",
+      "next_step": "",
+      "fallback": "If a pty is required, use termios to clear IXON/ISIG or send the address byte-by-byte with stty raw.",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "checksec",
+    "objdump",
+    "gdb",
+    "python3",
+    "subprocess"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T05:06:46.282042+00:00",
+  "updated_at": "2026-11-27T05:07:05.549532+00:00"
+}

@@ -1,0 +1,199 @@
+{
+  "id": "hackthebox-business-ctf-2025-54538326a7b0",
+  "technique_id": "TECH-B7F7F5DEBA7EA6CC",
+  "name": "Synopsis",
+  "category": "web",
+  "schema_category": "web_exploitation",
+  "subcategory": "file_upload",
+  "platform": "Business CTF 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Node.js",
+    "Python",
+    "nginx",
+    "Go"
+  ],
+  "description": "Atomic Protocol 2nd May 2025 Prepared By: Pyp Challenge Author(s): Pyp Difficulty: Medium",
+  "concept": "Security during upload of documents is a common issue, and is often overlooked. Assuming validating the document's extension is enough is a rookie mistake but is effective in some cases. Such include web shells and other malicious files. Let us look at the vulnerable code: By spoofing the file extension to match a PDF extension, we can upload any file content we want, and the application will accept it. This alone does not pose a threat, but most high-value bugs begin with a simple issue.",
+  "objective": "Reproduce the documented solution for Synopsis and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Golang Source Code Analysis.",
+    "Configuration Enumeration skills.",
+    "Vulnerability Identification skills.",
+    "Patience."
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "hackthebox/business-ctf-2025",
+    "url": "https://github.com/hackthebox/business-ctf-2025/blob/2fe100549cd0f344d2fd4bb055fb4df0679aecec/securecoding/atomic_protocol/README.md",
+    "author": "hackthebox",
+    "license": "not stated",
+    "path": "securecoding/atomic_protocol/README.md",
+    "commit": "2fe100549cd0f344d2fd4bb055fb4df0679aecec",
+    "retrieved_at": "2026-11-27T10:06:37.391939+00:00",
+    "content_sha256": "0521df8e491f3c6c763ccccd0fcc1a6c3f7d94de09024c89c95ef98a270c69f3",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3828a9e7345ef7a7a7ee3345dd84265bed35f0e417c0284e4b8ddf5d34e5ad68",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/hackthebox/business-ctf-2025/blob/2fe100549cd0f344d2fd4bb055fb4df0679aecec/securecoding/atomic_protocol/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hackthebox/business-ctf-2025/blob/2fe100549cd0f344d2fd4bb055fb4df0679aecec/securecoding/atomic_protocol/README.md"
+  ],
+  "source_repository": "hackthebox/business-ctf-2025",
+  "author": "hackthebox",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:06:37.392005+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Synopsis",
+      "file_upload",
+      "Business CTF 2025"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "vulnerability-2-race-condition",
+      "phase": "analysis",
+      "title": "Vulnerability 2: Race Condition",
+      "action": "A race condition is a logical bug that occurs when two processes or threads access a shared resource concurrently, and the outcome depends on the timing of the access. The race condition implemented within the web application is something that can be clearly seen. It is intentionally made that way due to the difficulty of the challenge, but there are extreme cases of race conditions that could have been implemented instead making the challenge a lot more difficult. Let us look at the vulnerable",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ks *KeyService) LoadUserPrivateKey(ctx context.Context, userID uint) (*rsa.PrivateKey, error) {\n\tshouldDelay, _ := ctx.Value(\"delay_key_loading\").(bool)\n\n\tvar shares []models.KeyShare\n\tif err := ks.db.Where(\"status = ?\", \"ACTIVE\").Find(&shares).Error; err != nil {\n\t\treturn nil, fmt.Errorf(\"failed to fetch key shares, %w\", err)\n\t}\n\n\tif len(shares) == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tresultChan := make(chan *models.KeyShare, len(shares))\n\tmatchingShares := 0\n\n\tfor _, share := range shares {\n\t\tks.keyCache.set(int(userID), share.EncryptedShare)\n\n\t\tif share.UserID == userID {\n\t\t\tmatchingShares++\n\t\t\tgo func(s models.KeyShare) {\n\t\t\t\tks.logger.Info(\"Decrypting share for user\",\n\t\t\t\t\tzap.Uint(\"user_id\", s.UserID),\n\t\t\t\t\tzap.Bool(\"delayed_loading\", shouldDelay))\n\t\t\t\tresultChan <- &s\n\t\t\t}(share)\n\t\t\tbreak\n\t\t}\n\n\t\tif shouldDelay {\n\t\t\ttime.Sleep(3 * time.Second)\n\t\t}\n\t}\n\n\tif matchingShares == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tselect {\n\tcase s := <-resultChan:\n\t\treturn ks.parsePrivateKey(s.EncryptedShare, userID)\n\tcase <-time.After(5 * time.Second):\n\t\treturn nil, fmt.Errorf(\"key share load timed out\")\n\t}\n}\n\n...\nfunc (ks *KeyService) UsePrivateKey(userID int) (*rsa.PrivateKey, error) {\n\tif share, exists := ks.keyCache.get(userID); exists {\n\t\treturn ks.parsePrivateKey(share, uint(userID))\n\t}\n\n\tctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)\n\tdefer cancel()\n\n\tks.logger.Info(\"Loading user private key from database ...\", zap.Int(\"user_id\", userID))\n\tpriv, err := ks.LoadUserPrivateKey(ctx, uint(userID))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\n\treturn priv, nil\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability 1: Upload Bypass",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-2-race-condition-command-2",
+      "phase": "analysis",
+      "title": "Vulnerability 2: Race Condition (command 2)",
+      "action": "A race condition is a logical bug that occurs when two processes or threads access a shared resource concurrently, and the outcome depends on the timing of the access. The race condition implemented within the web application is something that can be clearly seen. It is intentionally made that way due to the difficulty of the challenge, but there are extreme cases of race conditions that could have been implemented instead making the challenge a lot more difficult. Let us look at the vulnerable",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ks *KeyService) LoadUserPrivateKey(ctx context.Context, userID uint) (*rsa.PrivateKey, error) {\n\tshouldDelay, _ := ctx.Value(\"delay_key_loading\").(bool)\n\n\tvar shares []models.KeyShare\n\tif err := ks.db.Where(\"status = ?\", \"ACTIVE\").Find(&shares).Error; err != nil {\n\t\treturn nil, fmt.Errorf(\"failed to fetch key shares, %w\", err)\n\t}\n\n\tif len(shares) == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tresultChan := make(chan *models.KeyShare, len(shares))\n\tmatchingShares := 0\n\n\tfor _, share := range shares {\n\t\tks.keyCache.set(int(userID), share.EncryptedShare)\n\n\t\tif share.UserID == userID {\n\t\t\tmatchingShares++\n\t\t\tgo func(s models.KeyShare) {\n\t\t\t\tks.logger.Info(\"Decrypting share for user\",\n\t\t\t\t\tzap.Uint(\"user_id\", s.UserID),\n\t\t\t\t\tzap.Bool(\"delayed_loading\", shouldDelay))\n\t\t\t\tresultChan <- &s\n\t\t\t}(share)\n\t\t\tbreak\n\t\t}\n\n\t\tif shouldDelay {\n\t\t\ttime.Sleep(3 * time.Second)\n\t\t}\n\t}\n\t...",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability 1: Upload Bypass",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-1-upload-bypass",
+      "phase": "exploitation",
+      "title": "Vulnerability 1: Upload Bypass",
+      "action": "Well, the solution is simple. We need to validate the magic bytes of the file. Since we are using a hashing scheme, validating the magic bytes breaks the syntax required to bypass the certificate check. That way, we can prevent the certificate from having a valid signature. The only thing that makes this more secure is that we sign the hash of the file, and not the file itself. Since hash(es) are unique (under no hash collision), we can prevent the certificate from having a valid signature.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Validate PDF magic bytes\nfunc (h *DocumentHandler) UploadDocument(c *gin.Context) {\n\tusername := c.GetString(\"username\")\n\tuserID, _ := c.Get(\"userID\")\n\tuserIDUint := uint(userID.(int))\n\n\ttitle := c.PostForm(\"title\")\n\tclassification := c.PostForm(\"classification\")\n\n\tfileHeader, err := c.FormFile(\"file\")\n\tif err != nil {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Please choose a file to upload\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\t// Enforce PDF extension\n\tif ext := strings.ToLower(filepath.Ext(fileHeader.Filename)); ext != \".pdf\" {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Only PDF files are allowed\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\tf, err := fileHeader.Open()\n\tif err != nil {\n\t\th.logger.Error(\"open uploaded file failed\", zap.Error(err))\n\t\tc.AbortWithStatus(http.StatusInternalServerError)\n\t\treturn\n\t}\n\tdefer f.Close()\n    ...\n\t// Validate PDF magic bytes\n\tbuf := make([]byte, 4)\n\tif _, err := f.Read(buf); err != nil {\n\t\th.logger.Error(\"read file header failed\", zap.Error(err))\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Could not validate PDF header\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\tif string(buf) != \"%PDF\" {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"File does not appear to be a valid PDF\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\t// Upload the document\n\tdocID, err := h.documentService.UploadDocument(c.Request.Context(), userID.(int), title, classification, content)\n\tif err != nil {\n\t\th.logger.Error(\"save document failed\", zap.Error(err))\n\t\tc.HTML(http.StatusInternalServerError, \"root/error.html\", gin.H{\n\t\t\t\"message\": \"Could not save document\",\n\t\t\t\"User\":    username,\n\t\t\t\"Title\":   \"Error\",\n\t\t})\n\t\treturn\n\t}\n\t...",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "vulnerability-2-race-condition",
+      "phase": "analysis",
+      "title": "Vulnerability 2: Race Condition",
+      "action": "A race condition is a logical bug that occurs when two processes or threads access a shared resource concurrently, and the outcome depends on the timing of the access. The race condition implemented within the web application is something that can be clearly seen. It is intentionally made that way due to the difficulty of the challenge, but there are extreme cases of race conditions that could have been implemented instead making the challenge a lot more difficult. Let us look at the vulnerable",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ks *KeyService) LoadUserPrivateKey(ctx context.Context, userID uint) (*rsa.PrivateKey, error) {\n\tshouldDelay, _ := ctx.Value(\"delay_key_loading\").(bool)\n\n\tvar shares []models.KeyShare\n\tif err := ks.db.Where(\"status = ?\", \"ACTIVE\").Find(&shares).Error; err != nil {\n\t\treturn nil, fmt.Errorf(\"failed to fetch key shares, %w\", err)\n\t}\n\n\tif len(shares) == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tresultChan := make(chan *models.KeyShare, len(shares))\n\tmatchingShares := 0\n\n\tfor _, share := range shares {\n\t\tks.keyCache.set(int(userID), share.EncryptedShare)\n\n\t\tif share.UserID == userID {\n\t\t\tmatchingShares++\n\t\t\tgo func(s models.KeyShare) {\n\t\t\t\tks.logger.Info(\"Decrypting share for user\",\n\t\t\t\t\tzap.Uint(\"user_id\", s.UserID),\n\t\t\t\t\tzap.Bool(\"delayed_loading\", shouldDelay))\n\t\t\t\tresultChan <- &s\n\t\t\t}(share)\n\t\t\tbreak\n\t\t}\n\n\t\tif shouldDelay {\n\t\t\ttime.Sleep(3 * time.Second)\n\t\t}\n\t}\n\n\tif matchingShares == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tselect {\n\tcase s := <-resultChan:\n\t\treturn ks.parsePrivateKey(s.EncryptedShare, userID)\n\tcase <-time.After(5 * time.Second):\n\t\treturn nil, fmt.Errorf(\"key share load timed out\")\n\t}\n}\n\n...\nfunc (ks *KeyService) UsePrivateKey(userID int) (*rsa.PrivateKey, error) {\n\tif share, exists := ks.keyCache.get(userID); exists {\n\t\treturn ks.parsePrivateKey(share, uint(userID))\n\t}\n\n\tctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)\n\tdefer cancel()\n\n\tks.logger.Info(\"Loading user private key from database ...\", zap.Int(\"user_id\", userID))\n\tpriv, err := ks.LoadUserPrivateKey(ctx, uint(userID))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\n\treturn priv, nil\n}",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability 1: Upload Bypass",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-2-race-condition-command-2",
+      "phase": "analysis",
+      "title": "Vulnerability 2: Race Condition (command 2)",
+      "action": "A race condition is a logical bug that occurs when two processes or threads access a shared resource concurrently, and the outcome depends on the timing of the access. The race condition implemented within the web application is something that can be clearly seen. It is intentionally made that way due to the difficulty of the challenge, but there are extreme cases of race conditions that could have been implemented instead making the challenge a lot more difficult. Let us look at the vulnerable",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "func (ks *KeyService) LoadUserPrivateKey(ctx context.Context, userID uint) (*rsa.PrivateKey, error) {\n\tshouldDelay, _ := ctx.Value(\"delay_key_loading\").(bool)\n\n\tvar shares []models.KeyShare\n\tif err := ks.db.Where(\"status = ?\", \"ACTIVE\").Find(&shares).Error; err != nil {\n\t\treturn nil, fmt.Errorf(\"failed to fetch key shares, %w\", err)\n\t}\n\n\tif len(shares) == 0 {\n\t\treturn nil, ErrKeyNotFound\n\t}\n\n\tresultChan := make(chan *models.KeyShare, len(shares))\n\tmatchingShares := 0\n\n\tfor _, share := range shares {\n\t\tks.keyCache.set(int(userID), share.EncryptedShare)\n\n\t\tif share.UserID == userID {\n\t\t\tmatchingShares++\n\t\t\tgo func(s models.KeyShare) {\n\t\t\t\tks.logger.Info(\"Decrypting share for user\",\n\t\t\t\t\tzap.Uint(\"user_id\", s.UserID),\n\t\t\t\t\tzap.Bool(\"delayed_loading\", shouldDelay))\n\t\t\t\tresultChan <- &s\n\t\t\t}(share)\n\t\t\tbreak\n\t\t}\n\n\t\tif shouldDelay {\n\t\t\ttime.Sleep(3 * time.Second)\n\t\t}\n\t}\n\t...",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "Vulnerability 1: Upload Bypass",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerability-1-upload-bypass",
+      "phase": "exploitation",
+      "title": "Vulnerability 1: Upload Bypass",
+      "action": "Well, the solution is simple. We need to validate the magic bytes of the file. Since we are using a hashing scheme, validating the magic bytes breaks the syntax required to bypass the certificate check. That way, we can prevent the certificate from having a valid signature. The only thing that makes this more secure is that we sign the hash of the file, and not the file itself. Since hash(es) are unique (under no hash collision), we can prevent the certificate from having a valid signature.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Validate PDF magic bytes\nfunc (h *DocumentHandler) UploadDocument(c *gin.Context) {\n\tusername := c.GetString(\"username\")\n\tuserID, _ := c.Get(\"userID\")\n\tuserIDUint := uint(userID.(int))\n\n\ttitle := c.PostForm(\"title\")\n\tclassification := c.PostForm(\"classification\")\n\n\tfileHeader, err := c.FormFile(\"file\")\n\tif err != nil {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Please choose a file to upload\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\t// Enforce PDF extension\n\tif ext := strings.ToLower(filepath.Ext(fileHeader.Filename)); ext != \".pdf\" {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Only PDF files are allowed\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\tf, err := fileHeader.Open()\n\tif err != nil {\n\t\th.logger.Error(\"open uploaded file failed\", zap.Error(err))\n\t\tc.AbortWithStatus(http.StatusInternalServerError)\n\t\treturn\n\t}\n\tdefer f.Close()\n    ...\n\t// Validate PDF magic bytes\n\tbuf := make([]byte, 4)\n\tif _, err := f.Read(buf); err != nil {\n\t\th.logger.Error(\"read file header failed\", zap.Error(err))\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"Could not validate PDF header\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\tif string(buf) != \"%PDF\" {\n\t\tc.HTML(http.StatusBadRequest, \"documents/upload.html\", gin.H{\n\t\t\t\"title\":   \"Upload Document\",\n\t\t\t\"User\":    username,\n\t\t\t\"message\": \"File does not appear to be a valid PDF\",\n\t\t\t\"error\":   true,\n\t\t})\n\t\treturn\n\t}\n\n\t// Upload the document\n\tdocID, err := h.documentService.UploadDocument(c.Request.Context(), userID.(int), title, classification, content)\n\tif err != nil {\n\t\th.logger.Error(\"save document failed\", zap.Error(err))\n\t\tc.HTML(http.StatusInternalServerError, \"root/error.html\", gin.H{\n\t\t\t\"message\": \"Could not save document\",\n\t\t\t\"User\":    username,\n\t\t\t\"Title\":   \"Error\",\n\t\t})\n\t\treturn\n\t}\n\t...",
+      "language": "go",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:06:38.210577+00:00",
+  "updated_at": "2026-11-27T10:06:38.210593+00:00"
+}

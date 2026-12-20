@@ -1,0 +1,166 @@
+{
+  "id": "ustc-hackergame-hackergame2021-writeups-eed7ff39e7c5",
+  "technique_id": "TECH-1B8E09252610FC97",
+  "name": "0x01 总结",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "xor",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Git"
+  ],
+  "description": "不是太难，.data放初始化的全局变量，.rodata放只读常量。所以申请几个栈上的int变量，然后给int变量赋值，memcpy到堆上，再printf即可。",
+  "concept": "不是太难，.data放初始化的全局变量，.rodata放只读常量。所以申请几个栈上的int变量，然后给int变量赋值，memcpy到堆上，再printf即可。",
+  "objective": "Reproduce the documented solution for 0x01 总结 and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "轻度失忆",
+    "重度失忆"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "USTC-Hackergame/hackergame2021-writeups",
+    "url": "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/lyq1996/README.md",
+    "author": "USTC-Hackergame",
+    "license": "custom/see LICENSE",
+    "path": "players/lyq1996/README.md",
+    "commit": "080dd9779d857ac1f1483688c8b1892b038f6da2",
+    "retrieved_at": "2026-11-26T15:42:41.830637+00:00",
+    "content_sha256": "1c413531bc5269ce32c40c63a45f836f865bc4ac8b87906de82b7a7d466f1442",
+    "usage_note": "Derived methodology; source repository license: custom/see LICENSE.",
+    "playbook_sha256": "238dd68e725c6d1d539931156d974d1ac0914a22fafdbcbe7652d599f5bef8ac",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/lyq1996/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/USTC-Hackergame/hackergame2021-writeups/blob/080dd9779d857ac1f1483688c8b1892b038f6da2/players/lyq1996/README.md"
+  ],
+  "source_repository": "USTC-Hackergame/hackergame2021-writeups",
+  "author": "USTC-Hackergame",
+  "license": "custom/see LICENSE",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:42:41.830712+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "0x01 总结",
+      "xor",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "轻度失忆",
+      "action": "不是太难，.data放初始化的全局变量，.rodata放只读常量。所以申请几个栈上的int变量，然后给int变量赋值，memcpy到堆上，再printf即可。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n\nint main()\n{\n        int a = 0x6c6c6548;     /* Hell  */\n        int b = 0x77202c6f;     /* o, w  */\n        int c = 0x646c726f;     /* orld  */\n        int d = 0x00000021;     /* !\\0   */\n\n        char *str = (char *)malloc(16);\n        memcpy(str, &a, 4);\n        memcpy(str + 4, &b, 4);\n        memcpy(str + 8, &c, 4);\n        memcpy(str + 12, &d, 4);\n\n        printf(str);\n        return 0;\n}",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "重度失忆",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "重度失忆",
+      "action": "这题要debug，把.text段清空后，_start函数没了。。（这程序不直接残疾了吗？） 一开始我想能不能把_start函数移到别的段，比如这样attribute((section(\"my_section\")))。但这样_start符号重定义了，不加-nostartfiles编译选项时编译器不给过，编译选项又改不了，所以这样不行。 然后又想着能不能覆盖.fini段，但是更改不了编译脚本，不行。 最后debug了一下清空了.text段的程序，意外发现一直走到.fini段才段错误。恍然大悟，0000反汇编虽然是add byte ptr [eax], al，但似乎对程序运行没有什么影响.... 所以，把函数放到.fini段之前，.text段之后，然后坐等程序执行到这个函数，不就行了吗？ 但一开始直接写存在别的section的函数，还是会Segmentation Fault，因为会调用.text段的x86.get_pc_trunk.bx，上去再下来Segmentation Fault。 想了很久，试了内联汇编，发现不会调用x86.get_pc_trunk.bx了。如下： 但还是Segment",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n\n/*\nvoid __attribute__((section(\"magic_section\"))) none() {\n    ;\n}\n*/\n\nvoid __attribute__((section(\"magic_section\"))) main() {\n        __asm__(\n            \"push $0x21\\n\"\n            \"push $0x646c726f\\n\"\n            \"push $0x77202c6f\\n\"\n            \"push $0x6c6c6548\\n\"\n            \"mov $4, %eax\\n\"\n            \"mov $1, %ebx\\n\"\n            \"mov %esp, %ecx\\n\"\n            \"mov $0xd, %edx\\n\"\n            \"int $0x80\\n\"\n\n            \"movl $1, %eax\\n\"\n            \"movl $0, %ebx\\n\"\n            \"int $0x80\\n\"\n        );\n}",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "playbook",
+      "phase": "analysis",
+      "title": "轻度失忆",
+      "action": "不是太难，.data放初始化的全局变量，.rodata放只读常量。所以申请几个栈上的int变量，然后给int变量赋值，memcpy到堆上，再printf即可。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n\nint main()\n{\n        int a = 0x6c6c6548;     /* Hell  */\n        int b = 0x77202c6f;     /* o, w  */\n        int c = 0x646c726f;     /* orld  */\n        int d = 0x00000021;     /* !\\0   */\n\n        char *str = (char *)malloc(16);\n        memcpy(str, &a, 4);\n        memcpy(str + 4, &b, 4);\n        memcpy(str + 8, &c, 4);\n        memcpy(str + 12, &d, 4);\n\n        printf(str);\n        return 0;\n}",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "重度失忆",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "playbook-2",
+      "phase": "analysis",
+      "title": "重度失忆",
+      "action": "这题要debug，把.text段清空后，_start函数没了。。（这程序不直接残疾了吗？） 一开始我想能不能把_start函数移到别的段，比如这样attribute((section(\"my_section\")))。但这样_start符号重定义了，不加-nostartfiles编译选项时编译器不给过，编译选项又改不了，所以这样不行。 然后又想着能不能覆盖.fini段，但是更改不了编译脚本，不行。 最后debug了一下清空了.text段的程序，意外发现一直走到.fini段才段错误。恍然大悟，0000反汇编虽然是add byte ptr [eax], al，但似乎对程序运行没有什么影响.... 所以，把函数放到.fini段之前，.text段之后，然后坐等程序执行到这个函数，不就行了吗？ 但一开始直接写存在别的section的函数，还是会Segmentation Fault，因为会调用.text段的x86.get_pc_trunk.bx，上去再下来Segmentation Fault。 想了很久，试了内联汇编，发现不会调用x86.get_pc_trunk.bx了。如下： 但还是Segment",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n\n/*\nvoid __attribute__((section(\"magic_section\"))) none() {\n    ;\n}\n*/\n\nvoid __attribute__((section(\"magic_section\"))) main() {\n        __asm__(\n            \"push $0x21\\n\"\n            \"push $0x646c726f\\n\"\n            \"push $0x77202c6f\\n\"\n            \"push $0x6c6c6548\\n\"\n            \"mov $4, %eax\\n\"\n            \"mov $1, %ebx\\n\"\n            \"mov %esp, %ecx\\n\"\n            \"mov $0xd, %edx\\n\"\n            \"int $0x80\\n\"\n\n            \"movl $1, %eax\\n\"\n            \"movl $0, %ebx\\n\"\n            \"int $0x80\\n\"\n        );\n}",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "pwntools",
+    "objdump",
+    "file",
+    "git"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:42:42.835272+00:00",
+  "updated_at": "2026-11-26T15:42:42.835289+00:00"
+}

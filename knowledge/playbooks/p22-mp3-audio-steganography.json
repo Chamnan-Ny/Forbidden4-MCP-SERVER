@@ -1,0 +1,307 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "file_sha256",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "last_frame_end",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "tail_bytes",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "last frame end located",
+      "tail bytes inspected",
+      "flag-shaped text recovered"
+    ],
+    "artifacts": [
+      "tail bytes",
+      "file sha256"
+    ],
+    "confidence": "high when tail text matches flag format"
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 5,
+    "max_minutes": 15,
+    "notes": "One pass of frame parsing and tail inspection."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "p22-mp3-audio-steganography",
+  "technique_id": "TECH-40ADDC17BFC28506",
+  "name": "MP3 audio steganography",
+  "category": "stego",
+  "schema_category": "stego",
+  "subcategory": "audio_steganography",
+  "platform": "MP3",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Audio stego"
+  ],
+  "description": "MP3 stego: frame padding, ID3 tags, quantized MDCT coefficient hiding, and appended bytes after the final MPEG frame.",
+  "concept": "MP3 stego: frame padding, ID3 tags, quantized MDCT coefficient hiding, and appended bytes after the final MPEG frame.",
+  "objective": "Recover hidden data from an MP3 container, including bytes appended after the last valid MPEG frame.",
+  "prerequisites": [
+    "File is MPEG audio (MP3)."
+  ],
+  "indicators": [
+    "MP3",
+    "ID3",
+    "frames",
+    "trailing bytes",
+    "EOF text",
+    "Header missing on decode",
+    "misnamed .wav"
+  ],
+  "flag_method": {
+    "method": "Recover the flag/secret with the documented technique.",
+    "location": "challenge",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "ID3 tags are easy to hide data in.",
+    "Lossy re-encoding destroys coefficient stego.",
+    "Decoders ignore bytes after the last valid MPEG frame; parse frame lengths to find the true EOF.",
+    "A .wav extension may hide an MP3 container; verify with file/ffprobe."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "MP3",
+    "url": "https://en.wikipedia.org/wiki/MP3",
+    "author": "Wikipedia",
+    "license": "see source",
+    "retrieved_at": "2026-11-30T18:00:00+00:00",
+    "content_sha256": "b5a5ea19fc0c4edc36cedd32a119f03c3a9e6a62fdeaa0f87c10529476f0bb31",
+    "usage_note": "Curated gap-fill; source terms: see source.",
+    "source_urls": [
+      "https://en.wikipedia.org/wiki/MP3"
+    ]
+  },
+  "source_urls": [
+    "https://en.wikipedia.org/wiki/MP3"
+  ],
+  "source_repository": "MP3",
+  "author": "Wikipedia",
+  "license": "see source",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Executed on Hacklido Text Behind Sound: MP3 frame parse located the final frame end and the tail contained flag-shaped text. Live flag and file hash withheld from this technique record.",
+    "evidence": "audio_1.wav (MP3): final frame end offset and trailing bytes at EOF contained flag-shaped text. Values redacted.",
+    "method": "manual MPEG frame parse + tail dump",
+    "independent": false,
+    "reproduced_at": "2026-12-01T17:20:00+00:00",
+    "evidence_level": "challenge_artifact",
+    "reviewer": "ctf-hunter",
+    "updated_at": "2026-12-01T17:17:41.100997+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Executed and recovered a flag-shaped payload from the trailing bytes of an MP3. Live flag redacted.",
+  "when": {
+    "signals": [
+      "MP3",
+      "ID3",
+      "frames",
+      "trailing bytes",
+      "EOF text",
+      "Header missing on decode",
+      "misnamed .wav"
+    ],
+    "not_for": [],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "inspect",
+      "order": 1,
+      "phase": "recon",
+      "title": "Inspect",
+      "action": "Dump ID3/frames and padding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ffprobe audio.mp3\\nid3v2 -l audio.mp3",
+      "language": "bash",
+      "tool": "",
+      "expected": "MP3 structure.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "inspect-trailing-data",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Inspect bytes after the final MPEG frame",
+      "action": "Parse MPEG frame headers, compute each frame length, find the end of the last valid frame, and dump/scan the remaining tail bytes.",
+      "purpose": "Detect appended plaintext, padding, archives, or binary payloads that decoders ignore.",
+      "precondition": "File is MPEG audio (MP3).",
+      "tools": [
+        "Python"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "python3 - <<'PY'\nimport re\np='audio.mp3'; d=open(p,'rb').read()\nbr=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]\nsr=[44100,48000,32000,0]\npos=0; last=0\nwhile pos+4<=len(d):\n    h=d[pos:pos+4]\n    if h[0]==0xff and (h[1]&0xe0)==0xe0 and ((h[1]>>3)&3)==3 and ((h[1]>>1)&3)==1:\n        b=br[(h[2]>>4)&15]; s=sr[(h[2]>>2)&3]; pad=(h[2]>>1)&1\n        if b and s:\n            flen=144*b*1000//s+pad\n            last=pos+flen; pos=last; continue\n    pos+=1\ntail=d[last:]\nprint('last_frame_end',last,'tail_len',len(tail))\nprint(repr(tail[:512]))\nprint([m.group() for m in re.finditer(rb'[ -~]{5,}',tail)][:20])\nPY",
+      "language": "python",
+      "tool": "",
+      "expected": "Offset of the last frame end and a readable tail; flag-shaped text often appears immediately at EOF or after 0x55/0x00 padding.",
+      "evidence": "Record last_frame_end, tail length, file SHA-256, and the exact tail bytes; redact the flag in writeups.",
+      "success_criteria": [
+        "Tail is non-empty after the last frame end",
+        "Tail contains flag-shaped or structured data"
+      ],
+      "next_step": "decode",
+      "fallback": "If tail is padding only, extract ancillary data/ID3/Xing/LAME fields or inspect frame padding bits.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "decode",
+      "order": 3,
+      "phase": "verification",
+      "title": "Decode",
+      "action": "Extract tag/padding/coefficient bits; validate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inspect",
+      "order": 1,
+      "phase": "recon",
+      "title": "Inspect",
+      "action": "Dump ID3/frames and padding.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ffprobe audio.mp3\\nid3v2 -l audio.mp3",
+      "language": "bash",
+      "tool": "",
+      "expected": "MP3 structure.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "inspect-trailing-data",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Inspect bytes after the final MPEG frame",
+      "action": "Parse MPEG frame headers, compute each frame length, find the end of the last valid frame, and dump/scan the remaining tail bytes.",
+      "purpose": "Detect appended plaintext, padding, archives, or binary payloads that decoders ignore.",
+      "precondition": "File is MPEG audio (MP3).",
+      "tools": [
+        "Python"
+      ],
+      "command": "",
+      "commands": [],
+      "code": "python3 - <<'PY'\nimport re\np='audio.mp3'; d=open(p,'rb').read()\nbr=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]\nsr=[44100,48000,32000,0]\npos=0; last=0\nwhile pos+4<=len(d):\n    h=d[pos:pos+4]\n    if h[0]==0xff and (h[1]&0xe0)==0xe0 and ((h[1]>>3)&3)==3 and ((h[1]>>1)&3)==1:\n        b=br[(h[2]>>4)&15]; s=sr[(h[2]>>2)&3]; pad=(h[2]>>1)&1\n        if b and s:\n            flen=144*b*1000//s+pad\n            last=pos+flen; pos=last; continue\n    pos+=1\ntail=d[last:]\nprint('last_frame_end',last,'tail_len',len(tail))\nprint(repr(tail[:512]))\nprint([m.group() for m in re.finditer(rb'[ -~]{5,}',tail)][:20])\nPY",
+      "language": "python",
+      "tool": "",
+      "expected": "Offset of the last frame end and a readable tail; flag-shaped text often appears immediately at EOF or after 0x55/0x00 padding.",
+      "evidence": "Record last_frame_end, tail length, file SHA-256, and the exact tail bytes; redact the flag in writeups.",
+      "success_criteria": [
+        "Tail is non-empty after the last frame end",
+        "Tail contains flag-shaped or structured data"
+      ],
+      "next_step": "decode",
+      "fallback": "If tail is padding only, extract ancillary data/ID3/Xing/LAME fields or inspect frame padding bits.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "decode",
+      "order": 3,
+      "phase": "verification",
+      "title": "Decode",
+      "action": "Extract tag/padding/coefficient bits; validate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "Flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "ffmpeg",
+    "id3v2",
+    "Python",
+    "xxd",
+    "strings"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-30T02:36:13.687212+00:00",
+  "updated_at": "2026-12-01T17:26:50.609808+00:00"
+}

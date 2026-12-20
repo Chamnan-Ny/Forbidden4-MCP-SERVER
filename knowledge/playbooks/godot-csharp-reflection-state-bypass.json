@@ -1,0 +1,341 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "godot-csharp-reflection-state-bypass",
+  "technique_id": "TECH-6EFA04206A9F0D9D",
+  "name": "Godot C# reflection — bypass an internal game-state gate",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "game_reversing",
+  "platform": "Godot .NET game (Windows export)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Godot",
+    "C#",
+    ".NET",
+    "ConfuserEx",
+    "reflection"
+  ],
+  "description": "A Godot .NET game keeps its logic in a managed assembly under data_*_windows_x86_64/. Decompiling the assembly reveals internal classes and a gate such as WantedStars >= 6 while normal gameplay caps the value at 5. Instead of playing or fully deobfuscating, load the assembly in a matching .NET runtime console app, resolve GodotSharp from the export directory, instantiate the internal state object by reflection, set the gated field directly, and invoke the method. The game's own code then performs the flag decryption in the correct caller context.",
+  "concept": "Bypass an internal game-state check and invoke the vault/flag method directly without completing gameplay.",
+  "objective": "Bypass an internal game-state check and invoke the vault/flag method directly without completing gameplay.",
+  "prerequisites": [],
+  "indicators": [
+    "Godot export contains data_*_windows_x86_64/*.dll and a small .pck",
+    "Main game logic is in a managed C# assembly, not the PCK",
+    "Assembly references GodotSharp and may be ConfuserEx-obfuscated",
+    "Decompiled code shows a private/internal gate such as WantedStars >= 6",
+    "A cheat console returns a separate, suspiciously easy flag"
+  ],
+  "flag_method": {
+    "method": "Invoke the vault method with the gated state value set above its normal cap.",
+    "location": "Managed game assembly, vault/secret class",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "Godot .NET game logic lives in the managed assembly, not the PCK.",
+    "Match the .NET runtime version; loading a .NET 8 assembly under .NET 6 or Mono can fail on System.Private.CoreLib.",
+    "Reflection lets you set internal state and invoke the real method, so the game's own decryption runs in the correct caller context.",
+    "A classic cheat code may return a decoy flag; verify it against the vault/secret path."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Reproduced on a Godot .NET Windows export: decompiled the assembly, found SafehouseVault.TryOpen gated on WantedStars>=6 while gameplay caps at 5, installed .NET 8, reflected into PlayerState and SafehouseVault, and invoked TryOpen to recover the vault flag. The classic cheat returned a different decoy flag.",
+    "evidence": "Reflection console printed 'VAULT UNSEALED' and the vault flag; the cheat console string was a separate THM{...} decoy (both redacted here).",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T07:35:30.934636+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Reproduced on a Godot .NET Windows export: decompiled the assembly, found SafehouseVault.TryOpen gated on WantedStars>=6 while gameplay caps at 5, installed .NET 8, reflected into PlayerState and SafehouseVault, and invoked TryOpen to recover the vault flag. The classic cheat returned a different decoy flag. Reflection console printed 'VAULT UNSEALED' and the vault flag; the cheat console string was a separate THM{...} decoy (both redacted here).",
+  "when": {
+    "signals": [
+      "Game challenge asks for a vault or secret gated by in-game state",
+      "Normal gameplay caps the required value below the gate",
+      "The managed assembly is readable and can be loaded with a matching runtime"
+    ],
+    "services": [],
+    "os": "Windows",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "identify-managed-assembly",
+      "order": 1,
+      "phase": "recon",
+      "title": "Identify the managed game assembly and target runtime",
+      "action": "Inspect data_*_windows_x86_64/. The main assembly is usually named after the game. Check its TargetFramework and references with ilspycmd or strings. A Godot .NET export references GodotSharp.dll.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la data_*_windows_x86_64/ | head; ilspycmd data_*_windows_x86_64/GAME.dll | head -40",
+      "commands": [
+        {
+          "shell": "ls -la data_*_windows_x86_64/ | head; ilspycmd data_*_windows_x86_64/GAME.dll | head -40",
+          "description": "",
+          "expected": "A .NET assembly and its target framework (for example .NET 8)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A .NET assembly and its target framework (for example .NET 8).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `strings` or `file` if the decompiler cannot load the assembly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "find-the-state-gate",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the gated vault/flag method",
+      "action": "Search the decompiled source for the vault, flag, or secret class. Note the field/property checked, the threshold, and the key-derivation or decryption code. Also inspect any cheat console: a classic cheat may return a decoy flag, not the vault flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -nE 'THM\\{|vault|Vault|stars|Stars|FLAG|cheat' decompiled.cs | head -80",
+      "commands": [
+        {
+          "shell": "grep -nE 'THM\\{|vault|Vault|stars|Stars|FLAG|cheat' decompiled.cs | head -80",
+          "description": "",
+          "expected": "A method such as TryOpen() with a condition like WantedStars >= 6, plus the decryption routine."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A method such as TryOpen() with a condition like WantedStars >= 6, plus the decryption routine.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for the flag prefix and follow cross-references to the containing class.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "install-matching-runtime",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Install the matching .NET runtime outside the system",
+      "action": "If the system has an older .NET, install the required runtime/SDK to a temporary directory with dotnet-install.sh. Loading a .NET 8 assembly under .NET 6 or Mono often fails with System.Private.CoreLib type-load errors.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh; bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /tmp/dotnet8 --no-path",
+      "commands": [
+        {
+          "shell": "curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh; bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /tmp/dotnet8 --no-path",
+          "description": "",
+          "expected": "/tmp/dotnet8/dotnet --list-runtimes shows the required major version."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "/tmp/dotnet8/dotnet --list-runtimes shows the required major version.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the runtime bundled with the game or run the Windows build under Wine with its self-contained runtime.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reflect-and-invoke",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Reflect into the state object and call the gate method",
+      "action": "Create a console app targeting the same .NET version. Add an AssemblyResolve handler that loads GodotSharp and other dependencies from the export directory. Load the game assembly by path, instantiate the internal PlayerState, set the gated property directly, instantiate the vault class with that state, and invoke TryOpen.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "using System;\nusing System.IO;\nusing System.Reflection;\n\nstring dir = \"PATH/TO/data_GAME_windows_x86_64\";\nAppDomain.CurrentDomain.AssemblyResolve += (s, e) => {\n    string p = Path.Combine(dir, new AssemblyName(e.Name).Name + \".dll\");\n    return File.Exists(p) ? Assembly.LoadFrom(p) : null;\n};\nvar asm = Assembly.LoadFrom(Path.Combine(dir, \"GAME.dll\"));\nvar psType = asm.GetType(\"GameNamespace.PlayerState\");\nvar ps = Activator.CreateInstance(psType);\npsType.GetProperty(\"WantedStars\").SetValue(ps, 6, null);\nvar vType = asm.GetType(\"GameNamespace.SafehouseVault\");\nvar v = Activator.CreateInstance(vType, new object[]{ps});\nConsole.WriteLine(vType.GetMethod(\"TryOpen\").Invoke(v, null));",
+      "language": "csharp",
+      "tool": "",
+      "expected": "The method returns the vault flag, often prefixed with a status line.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If types are obfuscated, enumerate types/methods by return type and parameter count, or call the static constructor and reflection on the sealed blob directly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "identify-managed-assembly",
+      "order": 1,
+      "phase": "recon",
+      "title": "Identify the managed game assembly and target runtime",
+      "action": "Inspect data_*_windows_x86_64/. The main assembly is usually named after the game. Check its TargetFramework and references with ilspycmd or strings. A Godot .NET export references GodotSharp.dll.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "ls -la data_*_windows_x86_64/ | head; ilspycmd data_*_windows_x86_64/GAME.dll | head -40",
+      "commands": [
+        {
+          "shell": "ls -la data_*_windows_x86_64/ | head; ilspycmd data_*_windows_x86_64/GAME.dll | head -40",
+          "description": "",
+          "expected": "A .NET assembly and its target framework (for example .NET 8)."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A .NET assembly and its target framework (for example .NET 8).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `strings` or `file` if the decompiler cannot load the assembly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "find-the-state-gate",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Find the gated vault/flag method",
+      "action": "Search the decompiled source for the vault, flag, or secret class. Note the field/property checked, the threshold, and the key-derivation or decryption code. Also inspect any cheat console: a classic cheat may return a decoy flag, not the vault flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -nE 'THM\\{|vault|Vault|stars|Stars|FLAG|cheat' decompiled.cs | head -80",
+      "commands": [
+        {
+          "shell": "grep -nE 'THM\\{|vault|Vault|stars|Stars|FLAG|cheat' decompiled.cs | head -80",
+          "description": "",
+          "expected": "A method such as TryOpen() with a condition like WantedStars >= 6, plus the decryption routine."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A method such as TryOpen() with a condition like WantedStars >= 6, plus the decryption routine.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Search for the flag prefix and follow cross-references to the containing class.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "install-matching-runtime",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Install the matching .NET runtime outside the system",
+      "action": "If the system has an older .NET, install the required runtime/SDK to a temporary directory with dotnet-install.sh. Loading a .NET 8 assembly under .NET 6 or Mono often fails with System.Private.CoreLib type-load errors.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh; bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /tmp/dotnet8 --no-path",
+      "commands": [
+        {
+          "shell": "curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh; bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /tmp/dotnet8 --no-path",
+          "description": "",
+          "expected": "/tmp/dotnet8/dotnet --list-runtimes shows the required major version."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "/tmp/dotnet8/dotnet --list-runtimes shows the required major version.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the runtime bundled with the game or run the Windows build under Wine with its self-contained runtime.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reflect-and-invoke",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Reflect into the state object and call the gate method",
+      "action": "Create a console app targeting the same .NET version. Add an AssemblyResolve handler that loads GodotSharp and other dependencies from the export directory. Load the game assembly by path, instantiate the internal PlayerState, set the gated property directly, instantiate the vault class with that state, and invoke TryOpen.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "using System;\nusing System.IO;\nusing System.Reflection;\n\nstring dir = \"PATH/TO/data_GAME_windows_x86_64\";\nAppDomain.CurrentDomain.AssemblyResolve += (s, e) => {\n    string p = Path.Combine(dir, new AssemblyName(e.Name).Name + \".dll\");\n    return File.Exists(p) ? Assembly.LoadFrom(p) : null;\n};\nvar asm = Assembly.LoadFrom(Path.Combine(dir, \"GAME.dll\"));\nvar psType = asm.GetType(\"GameNamespace.PlayerState\");\nvar ps = Activator.CreateInstance(psType);\npsType.GetProperty(\"WantedStars\").SetValue(ps, 6, null);\nvar vType = asm.GetType(\"GameNamespace.SafehouseVault\");\nvar v = Activator.CreateInstance(vType, new object[]{ps});\nConsole.WriteLine(vType.GetMethod(\"TryOpen\").Invoke(v, null));",
+      "language": "csharp",
+      "tool": "",
+      "expected": "The method returns the vault flag, often prefixed with a status line.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If types are obfuscated, enumerate types/methods by return type and parameter count, or call the static constructor and reflection on the sealed blob directly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "ilspycmd",
+    "dotnet",
+    "python3"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T07:35:30.935972+00:00",
+  "updated_at": "2026-12-02T07:35:30.960682+00:00"
+}

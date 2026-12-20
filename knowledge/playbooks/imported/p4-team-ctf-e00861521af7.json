@@ -1,0 +1,173 @@
+{
+  "id": "p4-team-ctf-e00861521af7",
+  "technique_id": "TECH-2CCC6D38D60D1851",
+  "name": "neo",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "2016 09 16 CSAW",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with previous block ciphertext. This means that a change in a single byte of ciphertext will cause all bytes on corresponding positions in next blocks to be decrypted incorrectly, since they will be XORed with",
+  "concept": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with previous block ciphertext. This means that a change in a single byte of ciphertext will cause all bytes on corresponding positions in next blocks to be decrypted incorrectly, since they will be XORed with",
+  "objective": "Reproduce the documented solution for neo and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Neo (Crypto, 200p)",
+    "Neo (Crypto, 200p) (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "p4-team/ctf",
+    "url": "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-16-csaw/neo/README.md",
+    "author": "p4-team",
+    "license": "not stated",
+    "path": "2016-09-16-csaw/neo/README.md",
+    "commit": "d7862e2c995fb04599a71f601d3fdababf52934b",
+    "retrieved_at": "2026-11-26T13:47:22.601526+00:00",
+    "content_sha256": "cc9bcceda44248821d841e13b36445e76f7553ded9dd8b989c552ec3c0f103d9",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6928e31e92289cc3190aca3b84488054b35ccd4b51180b713ca80fc540e3c79f",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated string literal (detected at line 122) (<step-1>, line 122)"
+        },
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated string literal (detected at line 122) (<step-2>, line 122)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-16-csaw/neo/README.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/p4-team/ctf/blob/d7862e2c995fb04599a71f601d3fdababf52934b/2016-09-16-csaw/neo/README.md"
+  ],
+  "source_repository": "p4-team/ctf",
+  "author": "p4-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 0/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:47:22.601591+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "neo",
+      "aes",
+      "2016 09 16 CSAW"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "neo-crypto-200p",
+      "phase": "analysis",
+      "title": "Neo (Crypto, 200p)",
+      "action": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with prev",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport re\nimport urllib\nimport urllib2\nimport sys\nfrom binascii import hexlify, unhexlify\nfrom itertools import cycle\n\n# most of the code comes from https://github.com/mpgn/Padding-oracle-attack/blob/master/exploit.py\n'''\n    Padding Oracle Attack implementation of this article https://not.burntout.org/blog/Padding_Oracle_Attack/\n    Check the readme for a full cryptographic explanation\n    Author: mpgn \n    Date: 2016\n'''\n\ndef oracle(data):\n    url = \"http://crypto.chal.csaw.io:8001/\"\n    bytes_data = long_to_bytes(int(data, 16))\n    values = {'matrix-id': base64.b64encode(bytes_data)}\n    data = urllib.urlencode(values)\n    req = urllib2.Request(url, data)\n    response = urllib2.urlopen(req)\n    the_page = response.read()\n    if \"exception\" in the_page:\n        return False\n    else:\n        return True\n\ndef split_len(seq, length):\n    return [seq[i:i + length] for i in range(0, len(seq), length)]\n\n''' create custom block for the byte we search'''\n\ndef block_search_byte(size_block, i, pos, l):\n    hex_char = hex(pos).split('0x')[1]\n    return \"00\" * (size_block - (i + 1)) + (\"0\" if len(hex_char) % 2 != 0 else '') + hex_char + ''.join(l)\n\n''' create custom block for the padding'''\n\ndef block_padding(size_block, i):\n    l = []\n    for t in range(0, i + 1):\n        l.append((\"0\" if len(hex(i + 1).split('0x')[1]) % 2 != 0 else '') + (hex(i + 1).split('0x')[1]))\n    return \"00\" * (size_block - (i + 1)) + ''.join(l)\n\ndef hex_xor(s1, s2):\n    return hexlify(''.join(chr(ord(c1) ^ ord(c2)) for c1, c2 in zip(unhexlify(s1), cycle(unhexlify(s2)))))\n\ndef run(ciphertext, size_block):\n    ciphertext = ciphertext.upper()\n    found = False\n    valid_value = []\n    result = []\n    len_block = size_block * 2\n    cipher_block = split_len(ciphertext, len_block)\n    if len(cipher_block) == 1:\n        print \"[-] Abort there is only one block\"\n        sys.exit()\n    for block in reversed(range(1, len(cipher_block))):\n        if len(cipher_block[block]) != len_block:\n            print \"[-] Abort length block doesn't match the size_block\"\n            break\n        print \"[+] Search value block : \", block, \"\\n\"\n        for i in range(0, size_block):\n            for ct_pos in range(0, 256):\n                if ct_pos != i + 1 or (\n                                len(valid_value) > 0 and int(valid_value[len(valid_value) - 1], 16) == ct_pos):\n                    bk = block_search_byte(size_block, i, ct_pos, valid_value)\n                    bp = cipher_block[block - 1]\n                    bc = block_padding(size_block, i)\n                    tmp = hex_xor(bk, bp)\n                    cb = hex_xor(tmp, bc).upper()\n                    up_cipher = cb + cipher_block[block]\n                    response = oracle(up_cipher)\n                    exe = re.findall('..', cb)\n                    discover = ''.join(exe[size_block - i:size_block])\n                    current = ''.join(exe[size_block - i - 1:size_block - i])\n                    find_me = ''.join(exe[:-i - 1])\n                    sys.stdout.write(\n                        \"\\r[+] Test [Byte %03i/256 - Block %d ]: \\033[31m%s\\033[33m%s\\033[36m%s\\033[0m\" % (\n                            ct_pos, block, find_me, current, discover))\n                    sys.stdout.flush()\n                    if response:\n                        found = True\n                        value = re.findall('..', bk)\n                        valid_value.insert(0, value[size_block - (i + 1)])\n                        print ''\n                        print \"[+] Block M_Byte : %s\" % bk\n                        print \"[+] Block C_{i-1}: %s\" % bp\n                        print \"[+] Block Padding: %s\" % bc\n                        print ''\n                        bytes_found = ''.join(valid_value)\n                        print '\\033[36m' + '\\033[1m' + \"[+]\" + '\\033[0m' + \" Found\", i + 1, \"bytes :\", bytes_found\n                        print ''\n                        break\n            if not found:\n                print \"\\n[-] Error decryption failed\"\n                result.insert(0, ''.join(valid_value))\n                hex_r = ''.join(result)\n                print \"[+] Partial Decrypted value (HEX):\", hex_r.upper()\n                padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n                print \"[+] Partial Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n                sys.exit()\n            found = False\n        result.insert(0, ''.join(valid_value))\n        valid_value = []\n    print ''\n    hex_r = ''.join(result)\n    print \"[+] Decrypted value (HEX):\", hex_r.upper()\n    padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n    print \"[+] Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n\ndef long_to_bytes(flag):\n    flag = str(hex(flag))[2:-1]\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(data):\n    return int(data.encode('hex'), 16)\n\nct = base64.b64decode(\n    \"9aMTHPS1oP9VQA9Hxz5",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a webpage with Neo going to Oracle.",
+      "next_step": "",
+      "fallback": "If we provide our own base64 data in the form the page says that AES decryption failed.",
+      "risk": "low"
+    },
+    {
+      "id": "neo-crypto-200p-command-2",
+      "phase": "analysis",
+      "title": "Neo (Crypto, 200p) (command 2)",
+      "action": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with prev",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport re\nimport urllib\nimport urllib2\nimport sys\nfrom binascii import hexlify, unhexlify\nfrom itertools import cycle\n\n# most of the code comes from https://github.com/mpgn/Padding-oracle-attack/blob/master/exploit.py\n'''\n    Padding Oracle Attack implementation of this article https://not.burntout.org/blog/Padding_Oracle_Attack/\n    Check the readme for a full cryptographic explanation\n    Author: mpgn \n    Date: 2016\n'''\n\ndef oracle(data):\n    url = \"http://crypto.chal.csaw.io:8001/\"\n    bytes_data = long_to_bytes(int(data, 16))\n    values = {'matrix-id': base64.b64encode(bytes_data)}\n    data = urllib.urlencode(values)\n    req = urllib2.Request(url, data)\n    response = urllib2.urlopen(req)\n    the_page = response.read()\n    if \"exception\" in the_page:\n        return False\n    else:\n        return True\n\ndef split_len(seq, length):\n    return [seq[i:i + length] for i in range(0, len(seq), length)]\n\n''' create custom block for the byte we search'''\n\ndef block_search_byte(size_block, i, pos, l):\n    hex_char = hex(pos).split('0x')[1]\n    return \"00\" * (size_block - (i + 1)) + (\"0\" if len(hex_char) % 2 != 0 else '') + hex_char + ''.join(l)\n\n''' create custom block for the padding'''\n\ndef block_padding(size_block, i):\n    l = []\n    for t in range(0, i + 1):\n        l.append((\"0\" if len(hex(i + 1).split('0x')[1]) % 2 != 0 else '') + (hex(i + 1).split('0x')[1]))\n    return \"00\" * (size_block - (i + 1)) + ''.join(l)\n\ndef hex_xor(s1, s2):\n    return hexlify(''.join(chr(ord(c1) ^ ord(c2)) for c1, c2 in zip(unhexlify(s1), cycle(unhexlify(s2)))))\n\ndef run(ciphertext, size_block):\n    ciphertext = ciphertext.upper()\n    found = False\n    valid_value = []\n    result = []\n    len_block = size_block * 2\n    cipher_block = split_len(ciphertext, len_block)\n    if len(cipher_block) == 1:\n        print \"[-] Abort there is only one block\"\n        sys.exit()\n    for block in reversed(range(1, len(cipher_block))):\n        if len(cipher_block[block]) != len_block:\n            print \"[-] Abort length block doesn't match the size_block\"\n            break\n        print \"[+] Search value block : \", block, \"\\n\"\n        for i in range(0, size_block):\n            for ct_pos in range(0, 256):\n                if ct_pos != i + 1 or (\n                                len(valid_value) > 0 and int(valid_value[len(valid_value) - 1], 16) == ct_pos):\n                    bk = block_search_byte(size_block, i, ct_pos, valid_value)\n                    bp = cipher_block[block - 1]\n                    bc = block_padding(size_block, i)\n                    tmp = hex_xor(bk, bp)\n                    cb = hex_xor(tmp, bc).upper()\n                    up_cipher = cb + cipher_block[block]\n                    response = oracle(up_cipher)\n                    exe = re.findall('..', cb)\n                    discover = ''.join(exe[size_block - i:size_block])\n                    current = ''.join(exe[size_block - i - 1:size_block - i])\n                    find_me = ''.join(exe[:-i - 1])\n                    sys.stdout.write(\n                        \"\\r[+] Test [Byte %03i/256 - Block %d ]: \\033[31m%s\\033[33m%s\\033[36m%s\\033[0m\" % (\n                            ct_pos, block, find_me, current, discover))\n                    sys.stdout.flush()\n                    if response:\n                        found = True\n                        value = re.findall('..', bk)\n                        valid_value.insert(0, value[size_block - (i + 1)])\n                        print ''\n                        print \"[+] Block M_Byte : %s\" % bk\n                        print \"[+] Block C_{i-1}: %s\" % bp\n                        print \"[+] Block Padding: %s\" % bc\n                        print ''\n                        bytes_found = ''.join(valid_value)\n                        print '\\033[36m' + '\\033[1m' + \"[+]\" + '\\033[0m' + \" Found\", i + 1, \"bytes :\", bytes_found\n                        print ''\n                        break\n            if not found:\n                print \"\\n[-] Error decryption failed\"\n                result.insert(0, ''.join(valid_value))\n                hex_r = ''.join(result)\n                print \"[+] Partial Decrypted value (HEX):\", hex_r.upper()\n                padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n                print \"[+] Partial Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n                sys.exit()\n            found = False\n        result.insert(0, ''.join(valid_value))\n        valid_value = []\n    print ''\n    hex_r = ''.join(result)\n    print \"[+] Decrypted value (HEX):\", hex_r.upper()\n    padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n    print \"[+] Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n\ndef long_to_bytes(flag):\n    flag = str(hex(flag))[2:-1]\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(data):\n    return int(data.encode('hex'), 16)\n\nct = base64.b64decode(\n    \"9aMTHPS1oP9VQA9Hxz5",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a webpage with Neo going to Oracle.",
+      "next_step": "",
+      "fallback": "If we provide our own base64 data in the form the page says that AES decryption failed.",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "neo-crypto-200p",
+      "phase": "analysis",
+      "title": "Neo (Crypto, 200p)",
+      "action": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with prev",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport re\nimport urllib\nimport urllib2\nimport sys\nfrom binascii import hexlify, unhexlify\nfrom itertools import cycle\n\n# most of the code comes from https://github.com/mpgn/Padding-oracle-attack/blob/master/exploit.py\n'''\n    Padding Oracle Attack implementation of this article https://not.burntout.org/blog/Padding_Oracle_Attack/\n    Check the readme for a full cryptographic explanation\n    Author: mpgn \n    Date: 2016\n'''\n\ndef oracle(data):\n    url = \"http://crypto.chal.csaw.io:8001/\"\n    bytes_data = long_to_bytes(int(data, 16))\n    values = {'matrix-id': base64.b64encode(bytes_data)}\n    data = urllib.urlencode(values)\n    req = urllib2.Request(url, data)\n    response = urllib2.urlopen(req)\n    the_page = response.read()\n    if \"exception\" in the_page:\n        return False\n    else:\n        return True\n\ndef split_len(seq, length):\n    return [seq[i:i + length] for i in range(0, len(seq), length)]\n\n''' create custom block for the byte we search'''\n\ndef block_search_byte(size_block, i, pos, l):\n    hex_char = hex(pos).split('0x')[1]\n    return \"00\" * (size_block - (i + 1)) + (\"0\" if len(hex_char) % 2 != 0 else '') + hex_char + ''.join(l)\n\n''' create custom block for the padding'''\n\ndef block_padding(size_block, i):\n    l = []\n    for t in range(0, i + 1):\n        l.append((\"0\" if len(hex(i + 1).split('0x')[1]) % 2 != 0 else '') + (hex(i + 1).split('0x')[1]))\n    return \"00\" * (size_block - (i + 1)) + ''.join(l)\n\ndef hex_xor(s1, s2):\n    return hexlify(''.join(chr(ord(c1) ^ ord(c2)) for c1, c2 in zip(unhexlify(s1), cycle(unhexlify(s2)))))\n\ndef run(ciphertext, size_block):\n    ciphertext = ciphertext.upper()\n    found = False\n    valid_value = []\n    result = []\n    len_block = size_block * 2\n    cipher_block = split_len(ciphertext, len_block)\n    if len(cipher_block) == 1:\n        print \"[-] Abort there is only one block\"\n        sys.exit()\n    for block in reversed(range(1, len(cipher_block))):\n        if len(cipher_block[block]) != len_block:\n            print \"[-] Abort length block doesn't match the size_block\"\n            break\n        print \"[+] Search value block : \", block, \"\\n\"\n        for i in range(0, size_block):\n            for ct_pos in range(0, 256):\n                if ct_pos != i + 1 or (\n                                len(valid_value) > 0 and int(valid_value[len(valid_value) - 1], 16) == ct_pos):\n                    bk = block_search_byte(size_block, i, ct_pos, valid_value)\n                    bp = cipher_block[block - 1]\n                    bc = block_padding(size_block, i)\n                    tmp = hex_xor(bk, bp)\n                    cb = hex_xor(tmp, bc).upper()\n                    up_cipher = cb + cipher_block[block]\n                    response = oracle(up_cipher)\n                    exe = re.findall('..', cb)\n                    discover = ''.join(exe[size_block - i:size_block])\n                    current = ''.join(exe[size_block - i - 1:size_block - i])\n                    find_me = ''.join(exe[:-i - 1])\n                    sys.stdout.write(\n                        \"\\r[+] Test [Byte %03i/256 - Block %d ]: \\033[31m%s\\033[33m%s\\033[36m%s\\033[0m\" % (\n                            ct_pos, block, find_me, current, discover))\n                    sys.stdout.flush()\n                    if response:\n                        found = True\n                        value = re.findall('..', bk)\n                        valid_value.insert(0, value[size_block - (i + 1)])\n                        print ''\n                        print \"[+] Block M_Byte : %s\" % bk\n                        print \"[+] Block C_{i-1}: %s\" % bp\n                        print \"[+] Block Padding: %s\" % bc\n                        print ''\n                        bytes_found = ''.join(valid_value)\n                        print '\\033[36m' + '\\033[1m' + \"[+]\" + '\\033[0m' + \" Found\", i + 1, \"bytes :\", bytes_found\n                        print ''\n                        break\n            if not found:\n                print \"\\n[-] Error decryption failed\"\n                result.insert(0, ''.join(valid_value))\n                hex_r = ''.join(result)\n                print \"[+] Partial Decrypted value (HEX):\", hex_r.upper()\n                padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n                print \"[+] Partial Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n                sys.exit()\n            found = False\n        result.insert(0, ''.join(valid_value))\n        valid_value = []\n    print ''\n    hex_r = ''.join(result)\n    print \"[+] Decrypted value (HEX):\", hex_r.upper()\n    padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n    print \"[+] Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n\ndef long_to_bytes(flag):\n    flag = str(hex(flag))[2:-1]\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(data):\n    return int(data.encode('hex'), 16)\n\nct = base64.b64decode(\n    \"9aMTHPS1oP9VQA9Hxz5",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a webpage with Neo going to Oracle.",
+      "next_step": "",
+      "fallback": "If we provide our own base64 data in the form the page says that AES decryption failed.",
+      "risk": "low"
+    },
+    {
+      "id": "neo-crypto-200p-command-2",
+      "phase": "analysis",
+      "title": "Neo (Crypto, 200p) (command 2)",
+      "action": "ENG PL The task shows a webpage with Neo going to Oracle. There is a html form with some base64 encoded data. Decoding gives some random 80 bytes blob. Once every few seconds the data changes, most likely there is embedded timestamp. If we provide our own base64 data in the form the page says that AES decryption failed. This all points to Padding Oracle Attack - vulnerability which allows us to decode n-1 blocks of block cipher ciphertext in CBC mode. In CBC mode the plaintext is XORed with prev",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import base64\nimport re\nimport urllib\nimport urllib2\nimport sys\nfrom binascii import hexlify, unhexlify\nfrom itertools import cycle\n\n# most of the code comes from https://github.com/mpgn/Padding-oracle-attack/blob/master/exploit.py\n'''\n    Padding Oracle Attack implementation of this article https://not.burntout.org/blog/Padding_Oracle_Attack/\n    Check the readme for a full cryptographic explanation\n    Author: mpgn \n    Date: 2016\n'''\n\ndef oracle(data):\n    url = \"http://crypto.chal.csaw.io:8001/\"\n    bytes_data = long_to_bytes(int(data, 16))\n    values = {'matrix-id': base64.b64encode(bytes_data)}\n    data = urllib.urlencode(values)\n    req = urllib2.Request(url, data)\n    response = urllib2.urlopen(req)\n    the_page = response.read()\n    if \"exception\" in the_page:\n        return False\n    else:\n        return True\n\ndef split_len(seq, length):\n    return [seq[i:i + length] for i in range(0, len(seq), length)]\n\n''' create custom block for the byte we search'''\n\ndef block_search_byte(size_block, i, pos, l):\n    hex_char = hex(pos).split('0x')[1]\n    return \"00\" * (size_block - (i + 1)) + (\"0\" if len(hex_char) % 2 != 0 else '') + hex_char + ''.join(l)\n\n''' create custom block for the padding'''\n\ndef block_padding(size_block, i):\n    l = []\n    for t in range(0, i + 1):\n        l.append((\"0\" if len(hex(i + 1).split('0x')[1]) % 2 != 0 else '') + (hex(i + 1).split('0x')[1]))\n    return \"00\" * (size_block - (i + 1)) + ''.join(l)\n\ndef hex_xor(s1, s2):\n    return hexlify(''.join(chr(ord(c1) ^ ord(c2)) for c1, c2 in zip(unhexlify(s1), cycle(unhexlify(s2)))))\n\ndef run(ciphertext, size_block):\n    ciphertext = ciphertext.upper()\n    found = False\n    valid_value = []\n    result = []\n    len_block = size_block * 2\n    cipher_block = split_len(ciphertext, len_block)\n    if len(cipher_block) == 1:\n        print \"[-] Abort there is only one block\"\n        sys.exit()\n    for block in reversed(range(1, len(cipher_block))):\n        if len(cipher_block[block]) != len_block:\n            print \"[-] Abort length block doesn't match the size_block\"\n            break\n        print \"[+] Search value block : \", block, \"\\n\"\n        for i in range(0, size_block):\n            for ct_pos in range(0, 256):\n                if ct_pos != i + 1 or (\n                                len(valid_value) > 0 and int(valid_value[len(valid_value) - 1], 16) == ct_pos):\n                    bk = block_search_byte(size_block, i, ct_pos, valid_value)\n                    bp = cipher_block[block - 1]\n                    bc = block_padding(size_block, i)\n                    tmp = hex_xor(bk, bp)\n                    cb = hex_xor(tmp, bc).upper()\n                    up_cipher = cb + cipher_block[block]\n                    response = oracle(up_cipher)\n                    exe = re.findall('..', cb)\n                    discover = ''.join(exe[size_block - i:size_block])\n                    current = ''.join(exe[size_block - i - 1:size_block - i])\n                    find_me = ''.join(exe[:-i - 1])\n                    sys.stdout.write(\n                        \"\\r[+] Test [Byte %03i/256 - Block %d ]: \\033[31m%s\\033[33m%s\\033[36m%s\\033[0m\" % (\n                            ct_pos, block, find_me, current, discover))\n                    sys.stdout.flush()\n                    if response:\n                        found = True\n                        value = re.findall('..', bk)\n                        valid_value.insert(0, value[size_block - (i + 1)])\n                        print ''\n                        print \"[+] Block M_Byte : %s\" % bk\n                        print \"[+] Block C_{i-1}: %s\" % bp\n                        print \"[+] Block Padding: %s\" % bc\n                        print ''\n                        bytes_found = ''.join(valid_value)\n                        print '\\033[36m' + '\\033[1m' + \"[+]\" + '\\033[0m' + \" Found\", i + 1, \"bytes :\", bytes_found\n                        print ''\n                        break\n            if not found:\n                print \"\\n[-] Error decryption failed\"\n                result.insert(0, ''.join(valid_value))\n                hex_r = ''.join(result)\n                print \"[+] Partial Decrypted value (HEX):\", hex_r.upper()\n                padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n                print \"[+] Partial Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n                sys.exit()\n            found = False\n        result.insert(0, ''.join(valid_value))\n        valid_value = []\n    print ''\n    hex_r = ''.join(result)\n    print \"[+] Decrypted value (HEX):\", hex_r.upper()\n    padding = int(hex_r[len(hex_r) - 2:len(hex_r)], 16)\n    print \"[+] Decrypted value (ASCII):\", hex_r[0:-(padding * 2)].decode(\"hex\")\n\ndef long_to_bytes(flag):\n    flag = str(hex(flag))[2:-1]\n    return \"\".join([chr(int(flag[i:i + 2], 16)) for i in range(0, len(flag), 2)])\n\ndef bytes_to_long(data):\n    return int(data.encode('hex'), 16)\n\nct = base64.b64decode(\n    \"9aMTHPS1oP9VQA9Hxz5",
+      "language": "python",
+      "tool": "",
+      "expected": "shows a webpage with Neo going to Oracle.",
+      "next_step": "",
+      "fallback": "If we provide our own base64 data in the form the page says that AES decryption failed.",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:47:22.925884+00:00",
+  "updated_at": "2026-11-26T14:19:17.348242+00:00"
+}

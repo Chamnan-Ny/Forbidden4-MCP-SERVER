@@ -1,0 +1,194 @@
+{
+  "id": "pwning-public-writeup-aaae9250b5eb",
+  "technique_id": "TECH-94A800B9788D0295",
+  "name": "Weff - Pwn 1000 problem",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "heap_exploitation",
+  "platform": "Codegate 2015",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Node.js"
+  ],
+  "description": "Weff was a caching HTTP proxy server. It supports two protocols, http:// and file:// (limited only to files in /home/weff_webserver/webserver). Responses are cached in a binary tree. Cache entries are keyed by a hash of the request URI and contain the response, as well as the creation time of the cache entry. When a cache entry is looked up, if its age is greater than 30 seconds, the cache entry is deleted and a cache miss happens. The server is a fork/accept service, so addresses did not change across connections. It also supported up to 1024 HTTP requests per connection, which was useful for triggering the vulnerability multiple times. We were given a 32-bit Linux binary (with PIE, NX, and full RELRO) as well as a copy of the libc from the system.",
+  "concept": "Weff was a caching HTTP proxy server. It supports two protocols, http:// and file:// (limited only to files in /home/weff_webserver/webserver). Responses are cached in a binary tree. Cache entries are keyed by a hash of the request URI and contain the response, as well as the creation time of the cache entry. When a cache entry is looked up, if its age is greater than 30 seconds, the cache entry is deleted and a cache miss happens. The server is a fork/accept service, so addresses did not change across connections. It also supported up to 1024 HTTP requests per connection, which was useful for triggering the vulnerability multiple times. We were given a 32-bit Linux binary (with PIE, NX, and full RELRO) as well as a copy of the libc from the system.",
+  "objective": "Reproduce the documented solution for Weff - Pwn 1000 problem and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Vulnerabilities",
+    "Vulnerabilities (command 2)",
+    "Getting a shell"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/codegate2015/pwn1000-weff/writeup.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "codegate2015/pwn1000-weff/writeup.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:49:33.948557+00:00",
+    "content_sha256": "24d788f5c57852dc2965c1b3614b3713d38e53edeafb265b686eaf60fb2b8751",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "d3d00658042e376e2ad3191dd40e8d6326fcee80146d21a75ad9387a92ba77cc",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/codegate2015/pwn1000-weff/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/codegate2015/pwn1000-weff/writeup.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:49:33.948590+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Weff - Pwn 1000 problem",
+      "heap_exploitation",
+      "Codegate 2015"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "vulnerabilities",
+      "phase": "analysis",
+      "title": "Vulnerabilities",
+      "action": "There were a couple of bugs in this program. First, the cache entries are looked up only by the hash of the URI, which are easy to collide - the full URI is not checked. More interestingly, there is a use-after-free in the cache expiry code. The code for deleting a cache entry look like: The function takes the root of a binary tree and potentially returns a new root (when cache entry being deleted is at the root of the tree). The correct way to call this code looks something like: But the progra",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct cache_entry {\n  unsigned int hash;\n  char *response;\n  time_t creation_time;\n  size_t response_len;\n  struct cache_entry *left;\n  struct cache_entry *right;\n} cache_entry;\n\n...\n\ncache_entry *cache_delete(cache_entry *root, unsigned int hash) {\n  if (!root) return NULL;\n\n  if (root->hash > hash) {\n    root->left = cache_delete(root->left, hash);\n    return root;\n  }\n\n  if (root->hash right = cache_delete(root->right, hash);\n    return root;\n  }\n\n  cache_entry *new_root = root->right;\n  if (root->right) {\n    if (root->left) {\n      cache_entry *left_most = get_left_most(root->right);\n      root->hash = left_most->hash;\n      free(root->response);\n      root->response = left_most->response;\n      root->response_len = left_most->response_len;\n      root->time = left_most->response_len;\n      root->right = cache_delete(root->right, left_most->hash);\n      return root;\n    }\n  } else {\n    new_root = root->left;\n  }\n\n  free(root->response);\n  memset(root, 0, sizeof(*root));\n  free(root);\n  return new_root;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns a new root (when cache entry being deleted is at the root of the tree).",
+      "next_step": "Getting a shell",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerabilities-command-2",
+      "phase": "analysis",
+      "title": "Vulnerabilities (command 2)",
+      "action": "There were a couple of bugs in this program. First, the cache entries are looked up only by the hash of the URI, which are easy to collide - the full URI is not checked. More interestingly, there is a use-after-free in the cache expiry code. The code for deleting a cache entry look like: The function takes the root of a binary tree and potentially returns a new root (when cache entry being deleted is at the root of the tree). The correct way to call this code looks something like: But the progra",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cache_root = cache_delete(cache_root, hash);",
+      "language": "c",
+      "tool": "",
+      "expected": "returns a new root (when cache entry being deleted is at the root of the tree).",
+      "next_step": "Getting a shell",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-a-shell",
+      "phase": "exploitation",
+      "title": "Getting a shell",
+      "action": "Now that we have some interesting addresses, we need to figure out a way to use this bug to write something interesting to get code execution. Unfortunately, without doing pretty advanced heap feng shui, the ability to control cache_root (with no null bytes) gives us pretty limited capabilities. The two main primitives we use are: 1. We can forge the left/right pointers in cache_root and use this to write a new cache_entry into for example, cache_root->right->right. This is useful because we con\n\nDocumented artifact:\nroot\n          /\n     free_hook (0)\n      /         \\\n whatever     (system)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "proxy_stuff_hm",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "vulnerabilities",
+      "phase": "analysis",
+      "title": "Vulnerabilities",
+      "action": "There were a couple of bugs in this program. First, the cache entries are looked up only by the hash of the URI, which are easy to collide - the full URI is not checked. More interestingly, there is a use-after-free in the cache expiry code. The code for deleting a cache entry look like: The function takes the root of a binary tree and potentially returns a new root (when cache entry being deleted is at the root of the tree). The correct way to call this code looks something like: But the progra",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "typedef struct cache_entry {\n  unsigned int hash;\n  char *response;\n  time_t creation_time;\n  size_t response_len;\n  struct cache_entry *left;\n  struct cache_entry *right;\n} cache_entry;\n\n...\n\ncache_entry *cache_delete(cache_entry *root, unsigned int hash) {\n  if (!root) return NULL;\n\n  if (root->hash > hash) {\n    root->left = cache_delete(root->left, hash);\n    return root;\n  }\n\n  if (root->hash right = cache_delete(root->right, hash);\n    return root;\n  }\n\n  cache_entry *new_root = root->right;\n  if (root->right) {\n    if (root->left) {\n      cache_entry *left_most = get_left_most(root->right);\n      root->hash = left_most->hash;\n      free(root->response);\n      root->response = left_most->response;\n      root->response_len = left_most->response_len;\n      root->time = left_most->response_len;\n      root->right = cache_delete(root->right, left_most->hash);\n      return root;\n    }\n  } else {\n    new_root = root->left;\n  }\n\n  free(root->response);\n  memset(root, 0, sizeof(*root));\n  free(root);\n  return new_root;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns a new root (when cache entry being deleted is at the root of the tree).",
+      "next_step": "Getting a shell",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vulnerabilities-command-2",
+      "phase": "analysis",
+      "title": "Vulnerabilities (command 2)",
+      "action": "There were a couple of bugs in this program. First, the cache entries are looked up only by the hash of the URI, which are easy to collide - the full URI is not checked. More interestingly, there is a use-after-free in the cache expiry code. The code for deleting a cache entry look like: The function takes the root of a binary tree and potentially returns a new root (when cache entry being deleted is at the root of the tree). The correct way to call this code looks something like: But the progra",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "cache_root = cache_delete(cache_root, hash);",
+      "language": "c",
+      "tool": "",
+      "expected": "returns a new root (when cache entry being deleted is at the root of the tree).",
+      "next_step": "Getting a shell",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "getting-a-shell",
+      "phase": "exploitation",
+      "title": "Getting a shell",
+      "action": "Now that we have some interesting addresses, we need to figure out a way to use this bug to write something interesting to get code execution. Unfortunately, without doing pretty advanced heap feng shui, the ability to control cache_root (with no null bytes) gives us pretty limited capabilities. The two main primitives we use are: 1. We can forge the left/right pointers in cache_root and use this to write a new cache_entry into for example, cache_root->right->right. This is useful because we con\n\nDocumented artifact:\nroot\n          /\n     free_hook (0)\n      /         \\\n whatever     (system)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "proxy_stuff_hm",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "strings",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:49:34.280009+00:00",
+  "updated_at": "2026-11-26T13:49:34.280026+00:00"
+}

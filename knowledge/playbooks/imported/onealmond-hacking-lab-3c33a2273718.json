@@ -1,0 +1,163 @@
+{
+  "id": "onealmond-hacking-lab-3c33a2273718",
+  "technique_id": "TECH-7050CECFEE52D907",
+  "name": "bean counter",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "aes",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http",
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The flag was in an encrypted PNG file with AES-ECB, as *StepUpCounter* was initialized with *step_up=False*, IV wasn't updated during encryption. Considering the plain text is a PNG file, the header is known, the key size is 16, so use the first 16 bytes of cipher text to xor the first 16 bytes of PNG header to leak the key. Once got the key, xor it with each block of the cipher text to recover the PNG file. The following script implemented the solution, in recovered PNG file, the flag was *\"<REDACTED_FLAG>\"*. The full code is here.",
+  "concept": "The flag was in an encrypted PNG file with AES-ECB, as *StepUpCounter* was initialized with *step_up=False*, IV wasn't updated during encryption. Considering the plain text is a PNG file, the header is known, the key size is 16, so use the first 16 bytes of cipher text to xor the first 16 bytes of PNG header to leak the key. Once got the key, xor it with each block of the cipher text to recover the PNG file. The following script implemented the solution, in recovered PNG file, the flag was *\"<REDACTED_FLAG>\"*. The full code is here.",
+  "objective": "Reproduce the documented solution for bean counter and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Documented command 1",
+    "Documented command 2"
+  ],
+  "flag_method": {
+    "method": "The write-up states: The flag was in an encrypted PNG file with AES-ECB, as *StepUpCounter* was initialized with *step_up=False*, IV wasn't updated during encryption",
+    "location": "solution text",
+    "format": "crypto{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "onealmond/hacking-lab",
+    "url": "https://github.com/onealmond/hacking-lab/blob/631e615944add02db3c2afef47bf1de7171eb065/cryptohack/bean-counter/writeup.md",
+    "author": "onealmond",
+    "license": "MIT",
+    "path": "cryptohack/bean-counter/writeup.md",
+    "commit": "631e615944add02db3c2afef47bf1de7171eb065",
+    "retrieved_at": "2026-11-26T11:40:56.248637+00:00",
+    "content_sha256": "85d5b14e1eddff5464bad02c3a218a00fa65f996bbc05675b4bd821a09b8c57b",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "ed0b55607367faf84b884e3da9281e68250fdbe70e4c8f16e16b014e541a37eb",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/onealmond/hacking-lab/blob/631e615944add02db3c2afef47bf1de7171eb065/cryptohack/bean-counter/writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/onealmond/hacking-lab/blob/631e615944add02db3c2afef47bf1de7171eb065/cryptohack/bean-counter/writeup.md"
+  ],
+  "source_repository": "onealmond/hacking-lab",
+  "author": "onealmond",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:40:56.248652+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "bean counter",
+      "aes",
+      "Unknown"
+    ],
+    "services": [
+      "http",
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "class StepUpCounter(object):\n    def __init__(self, value=os.urandom(16), step_up=False):\n        self.value = value.hex()\n        self.step = 1\n        self.stup = step_up\n\n    def increment(self):\n        if self.stup:\n            self.newIV = hex(int(self.value, 16) + self.step)\n        else:\n            self.newIV = hex(int(self.value, 16) - self.stup)\n        self.value = self.newIV[2:len(self.newIV)]\n        return bytes.fromhex(self.value.zfill(32))\n\n    def __repr__(self):\n        self.increment()\n        return self.value\n\ndef encrypt():\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ctr = StepUpCounter()\n\n    out = []\n    with open(\"challenge_files/bean_flag.png\", 'rb') as f:\n        block = f.read(16)\n        while block:\n            keystream = cipher.encrypt(ctr.increment())\n            xored = [a^b for a, b in zip(block, keystream)]\n            out.append(bytes(xored).hex())\n            block = f.read(16)\n\n    return {\"encrypted\": ''.join(out)}",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def encrypt():\n    url = \"http://aes.cryptohack.org/bean_counter/encrypt/\"\n    rsp = requests.get(url)\n    return rsp.json()['encrypted']\n\npng_hdr = bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])\nencrypted = bytes.fromhex(encrypt())\n\nkeystream = []\nfor i in range(len(png_hdr)):\n    keystream.append(png_hdr[i] ^ encrypted[i])\n\nprint(keystream)\n\npng = [0]*len(encrypted)\nfor i in range(len(encrypted)):\n    png[i] = encrypted[i] ^ keystream[i%len(keystream)]\n\nwith open('bean_counter.png', 'wb') as fd:\n    fd.write(bytes(png))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "documented-command-1",
+      "phase": "analysis",
+      "title": "Documented command 1",
+      "action": "Run the documented command 1 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "class StepUpCounter(object):\n    def __init__(self, value=os.urandom(16), step_up=False):\n        self.value = value.hex()\n        self.step = 1\n        self.stup = step_up\n\n    def increment(self):\n        if self.stup:\n            self.newIV = hex(int(self.value, 16) + self.step)\n        else:\n            self.newIV = hex(int(self.value, 16) - self.stup)\n        self.value = self.newIV[2:len(self.newIV)]\n        return bytes.fromhex(self.value.zfill(32))\n\n    def __repr__(self):\n        self.increment()\n        return self.value\n\ndef encrypt():\n    cipher = AES.new(KEY, AES.MODE_ECB)\n    ctr = StepUpCounter()\n\n    out = []\n    with open(\"challenge_files/bean_flag.png\", 'rb') as f:\n        block = f.read(16)\n        while block:\n            keystream = cipher.encrypt(ctr.increment())\n            xored = [a^b for a, b in zip(block, keystream)]\n            out.append(bytes(xored).hex())\n            block = f.read(16)\n\n    return {\"encrypted\": ''.join(out)}",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "documented-command-2",
+      "phase": "exploitation",
+      "title": "Documented command 2",
+      "action": "Run the documented command 2 and inspect its output.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def encrypt():\n    url = \"http://aes.cryptohack.org/bean_counter/encrypt/\"\n    rsp = requests.get(url)\n    return rsp.json()['encrypted']\n\npng_hdr = bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])\nencrypted = bytes.fromhex(encrypt())\n\nkeystream = []\nfor i in range(len(png_hdr)):\n    keystream.append(png_hdr[i] ^ encrypted[i])\n\nprint(keystream)\n\npng = [0]*len(encrypted)\nfor i in range(len(encrypted)):\n    png[i] = encrypted[i] ^ keystream[i%len(keystream)]\n\nwith open('bean_counter.png', 'wb') as fd:\n    fd.write(bytes(png))",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:40:56.506396+00:00",
+  "updated_at": "2026-11-26T11:40:56.506413+00:00"
+}

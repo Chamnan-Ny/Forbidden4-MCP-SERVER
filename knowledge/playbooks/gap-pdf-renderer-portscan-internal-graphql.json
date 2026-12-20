@@ -1,0 +1,395 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "PDF export XSS",
+    "Puppeteer SSRF",
+    "headless Chrome port scan",
+    "Prisma query engine"
+  ],
+  "related_techniques": [
+    "ssrf",
+    "xss"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "HTML injection rendered in the PDF",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Open internal port and GraphQL response",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "PDF text containing the leaked data",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "HTML injection confirmed",
+      "Internal port found",
+      "GraphQL data captured in PDF"
+    ],
+    "artifacts": [
+      "PDF",
+      "form payload",
+      "port list"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Form POST blocked",
+      "likely_cause": "CORS or JSON content type",
+      "alternative": "Use enctype=text/plain and a top-level form submission",
+      "next_technique": "ssrf"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 45,
+    "max_minutes": 120,
+    "notes": "Port scan reliability and form encoding are the main variables."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-pdf-renderer-portscan-internal-graphql",
+  "technique_id": "TECH-7510E576EB556EC1",
+  "name": "PDF renderer XSS — browser port scan and internal GraphQL read",
+  "category": "web",
+  "schema_category": "",
+  "subcategory": "ssrf",
+  "platform": "Headless Chrome/Puppeteer PDF export",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Puppeteer",
+    "Chromium",
+    "GraphQL",
+    "Prisma",
+    "HTML forms"
+  ],
+  "description": "An endpoint renders user-controlled HTML to PDF with headless Chrome. Inject HTML/JS, use the browser to scan localhost ports, then submit a text/plain form that sends JSON to an internal GraphQL/Prisma query engine; the rendered PDF captures the cross-origin response.",
+  "concept": "The PDF renderer is a browser with access to internal services; a form POST is not blocked by CORS, and the PDF prints the response.",
+  "objective": "Read data from an internal service through a PDF-rendering browser.",
+  "prerequisites": [],
+  "indicators": [
+    "Puppeteer/Playwright page.pdf()",
+    "HTML template uses naive string replacement",
+    "Internal service on localhost/random port",
+    "PDF output endpoint returns a generated document"
+  ],
+  "flag_method": {
+    "method": "Read the internal response printed in the generated PDF.",
+    "location": "PDF text or internal service response.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "A PDF renderer is a browser with internal network access.",
+    "text/plain forms send JSON-shaped bodies cross-origin without CORS.",
+    "The PDF itself is the exfiltration channel."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from the source writeup; not independently executed.",
+    "evidence": "local corpus writeup",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T15:57:34.380217+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from the source writeup; not independently executed. local corpus writeup",
+  "when": {
+    "signals": [
+      "PDF export",
+      "headless Chrome",
+      "HTML injection",
+      "internal GraphQL"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "inject",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Find and confirm HTML injection",
+      "action": "Identify the PDF endpoint and the template substitution; inject a benign tag and see it rendered.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s 'http://{target}/_internal/pdf?title=<b>probe</b>&email=a@b&content=x' -o out.pdf; pdftotext out.pdf - | head",
+      "commands": [
+        {
+          "shell": "curl -s 'http://{target}/_internal/pdf?title=<b>probe</b>&email=a@b&content=x' -o out.pdf; pdftotext out.pdf - | head",
+          "description": "",
+          "expected": "The injected markup appears in the rendered PDF."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The injected markup appears in the rendered PDF.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try each parameter (title, email, content) separately.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scan",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Scan localhost from the rendered page",
+      "action": "Inject JS that probes localhost ports and writes the open ones into the page.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# inject a script that fetches/img-probes 127.0.0.1:<range> and writes 'Port N open' into the DOM",
+      "commands": [
+        {
+          "shell": "# inject a script that fetches/img-probes 127.0.0.1:<range> and writes 'Port N open' into the DOM",
+          "description": "",
+          "expected": "The PDF lists the internal service's random port."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The PDF lists the internal service's random port.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use timing or image onload/onerror probes if fetch is blocked.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "post",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Send JSON via a text/plain form",
+      "action": "Build an auto-submitting form with enctype=text/plain to bypass CORS and POST a GraphQL query to the internal port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# <form action=\"http://127.0.0.1:<port>/\" method=POST enctype=text/plain> with a JSON body field",
+      "commands": [
+        {
+          "shell": "# <form action=\"http://127.0.0.1:<port>/\" method=POST enctype=text/plain> with a JSON body field",
+          "description": "",
+          "expected": "The internal service returns the query result, which the PDF prints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The internal service returns the query result, which the PDF prints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a hidden iframe/form target and capture the rendered text.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "read",
+      "order": 4,
+      "phase": "verification",
+      "title": "Parse the PDF and extract the flag",
+      "action": "Convert the PDF to text and search for the leaked field.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "pdftotext out.pdf - | grep -iE 'flag|download|secret'",
+      "commands": [
+        {
+          "shell": "pdftotext out.pdf - | grep -iE 'flag|download|secret'",
+          "description": "",
+          "expected": "The internal response or flag in the PDF text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The internal response or flag in the PDF text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use PyPDF2 if pdftotext is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "inject",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Find and confirm HTML injection",
+      "action": "Identify the PDF endpoint and the template substitution; inject a benign tag and see it rendered.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -s 'http://{target}/_internal/pdf?title=<b>probe</b>&email=a@b&content=x' -o out.pdf; pdftotext out.pdf - | head",
+      "commands": [
+        {
+          "shell": "curl -s 'http://{target}/_internal/pdf?title=<b>probe</b>&email=a@b&content=x' -o out.pdf; pdftotext out.pdf - | head",
+          "description": "",
+          "expected": "The injected markup appears in the rendered PDF."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The injected markup appears in the rendered PDF.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Try each parameter (title, email, content) separately.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "scan",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Scan localhost from the rendered page",
+      "action": "Inject JS that probes localhost ports and writes the open ones into the page.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# inject a script that fetches/img-probes 127.0.0.1:<range> and writes 'Port N open' into the DOM",
+      "commands": [
+        {
+          "shell": "# inject a script that fetches/img-probes 127.0.0.1:<range> and writes 'Port N open' into the DOM",
+          "description": "",
+          "expected": "The PDF lists the internal service's random port."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The PDF lists the internal service's random port.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use timing or image onload/onerror probes if fetch is blocked.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "post",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Send JSON via a text/plain form",
+      "action": "Build an auto-submitting form with enctype=text/plain to bypass CORS and POST a GraphQL query to the internal port.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "# <form action=\"http://127.0.0.1:<port>/\" method=POST enctype=text/plain> with a JSON body field",
+      "commands": [
+        {
+          "shell": "# <form action=\"http://127.0.0.1:<port>/\" method=POST enctype=text/plain> with a JSON body field",
+          "description": "",
+          "expected": "The internal service returns the query result, which the PDF prints."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The internal service returns the query result, which the PDF prints.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a hidden iframe/form target and capture the rendered text.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "read",
+      "order": 4,
+      "phase": "verification",
+      "title": "Parse the PDF and extract the flag",
+      "action": "Convert the PDF to text and search for the leaked field.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "pdftotext out.pdf - | grep -iE 'flag|download|secret'",
+      "commands": [
+        {
+          "shell": "pdftotext out.pdf - | grep -iE 'flag|download|secret'",
+          "description": "",
+          "expected": "The internal response or flag in the PDF text."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The internal response or flag in the PDF text.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use PyPDF2 if pdftotext is unavailable.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "curl",
+    "puppeteer",
+    "python3",
+    "PyPDF2",
+    "chromium"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T15:57:34.380448+00:00",
+  "updated_at": "2026-12-02T15:57:34.380453+00:00"
+}

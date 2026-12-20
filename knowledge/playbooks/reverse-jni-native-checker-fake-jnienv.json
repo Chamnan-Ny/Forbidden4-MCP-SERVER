@@ -1,0 +1,354 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Android APK containing an x86_64 JNI shared library with an exported Java_* checker",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "code",
+      "description": "JNIEnv vtable offsets and native boolean-checking logic",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 10,
+    "max_minutes": 30,
+    "notes": "Most time is spent mapping JNIEnv offsets and writing the small fake-JNIEnv host harness."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-jni-native-checker-fake-jnienv",
+  "technique_id": "TECH-FFD811A1CFE0E768",
+  "name": "Android JNI native checker — host dlopen harness with fake JNIEnv",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "android_jni",
+  "platform": "Android APK with exported Java_pkg_Class_method symbol in lib/<abi>/*.so",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Android APK",
+    "DEX",
+    "JNI",
+    "ELF x86-64",
+    "C"
+  ],
+  "description": "An APK delegates its real passphrase check to a native JNI function returning jboolean. Extract the .so, reverse the JNI string-length and string-chars calls to locate the checker, recover or solve the input constraint, then verify by dlopen-ing the actual x86_64 .so from a host binary and supplying a minimal fake JNIEnv function table.",
+  "concept": "Validate or exercise an exported JNI boolean checker without an Android device by calling the shared library through a fake JNIEnv.",
+  "objective": "Validate or exercise an exported JNI boolean checker without an Android device by calling the shared library through a fake JNIEnv.",
+  "prerequisites": [],
+  "indicators": [
+    "APK contains classes.dex plus lib/<abi>/lib*.so and Java code declares a native boolean check(String)",
+    "readelf -sW shows an exported Java_<package>_<class>_<method> symbol",
+    "Disassembly loads function pointers from JNIEnv at offsets such as 0x540/0x548/0x550",
+    "A plaintext legacy PIN exists in Java but is explicitly rejected before the native call"
+  ],
+  "flag_method": {
+    "method": "Recover the input that makes the native JNI checker return true and confirm it against the real x86_64 .so.",
+    "location": "Input constraint is enforced by the native library's JNI function; the passphrase itself is not stored plaintext.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "JNIEnv* is a pointer to a structure whose first word is the function-table pointer; passing the table address directly causes a null dereference.",
+    "Resolve JNI vtable offsets from jni.h rather than guessing: 0x540/0x548/0x550 correspond here to GetStringUTFLength/GetStringUTFChars/ReleaseStringUTFChars.",
+    "Always test rejected plaintext decoys against the real native checker; Java-layer decoys often look like flags but are never accepted.",
+    "Compare arm64 and x86_64 .rodata to confirm both ABIs enforce the same constraint before verifying on the easier x86_64 library."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-19"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on an Android APK with an x86_64 JNI boolean checker: fake JNIEnv harness returned true for the algebraically recovered 39-byte candidate and false for a Java-layer decoy and a wrong candidate.",
+    "evidence": "Exported JNI symbol, disassembled vtable offsets, .rodata table inversion, and dlopen harness output for positive and negative inputs.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-19T12:58:08.483139+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on an Android APK with an x86_64 JNI boolean checker: fake JNIEnv harness returned true for the algebraically recovered 39-byte candidate and false for a Java-layer decoy and a wrong candidate. Exported JNI symbol, disassembled vtable offsets, .rodata table inversion, and dlopen harness output for positive and negative inputs.",
+  "when": {
+    "signals": [
+      "Android APK native JNI boolean check",
+      "x86_64 lib in APK can be loaded on Linux",
+      "no emulator/device required"
+    ],
+    "services": [],
+    "os": "Linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "decompile-apk",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Decompile Java layer and identify native boundary",
+      "action": "Inspect classes.dex with jadx. Find System.loadLibrary and the native method declaration, and separate deliberate decoy constants from paths that reach the native checker.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "jadx -d out app.apk && sed -n '1,120p' out/sources/PKG/Class.java",
+      "commands": [
+        {
+          "shell": "jadx -d out app.apk && sed -n '1,120p' out/sources/PKG/Class.java",
+          "description": "",
+          "expected": "Java validation flow ending in a call to a native boolean method, plus any clearly rejected decoy passphrases."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Java validation flow ending in a call to a native boolean method, plus any clearly rejected decoy passphrases.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use apktool/smali or `strings classes.dex` if jadx output is incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "identify-jni-calls",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map JNIEnv vtable offsets in the native checker",
+      "action": "Extract the x86_64 .so and disassemble the exported Java_ symbol. Resolve vtable offsets against jni.h (GetStringUTFLength, GetStringUTFChars, ReleaseStringUTFChars) so the string length and byte-pointer access are clear.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -q app.apk -d apk && readelf -sW apk/lib/x86_64/libTARGET.so | grep Java_ && objdump -d -M intel --disassemble=Java_PKG_CLASS_METHOD apk/lib/x86_64/libTARGET.so",
+      "commands": [
+        {
+          "shell": "unzip -q app.apk -d apk && readelf -sW apk/lib/x86_64/libTARGET.so | grep Java_ && objdump -d -M intel --disassemble=Java_PKG_CLASS_METHOD apk/lib/x86_64/libTARGET.so",
+          "description": "",
+          "expected": "Length check against a fixed N and table/arithmetic checks over UTF-8 bytes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Length check against a fixed N and table/arithmetic checks over UTF-8 bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compile a tiny C program including jni.h and print offsetof for the JNIEnv function table to resolve offsets.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-check",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Recover the accepted passphrase candidate",
+      "action": "Extract lookup tables from .rodata and invert the per-byte check. Verify the forward constraint and compare arm64/x86_64 .rodata tables to confirm the same challenge data across ABIs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ro = open('rodata.bin','rb').read()\ntable = ro[TABLE_OFFSET:TABLE_OFFSET+TABLE_SIZE]\ntarget = ro[TARGET_OFFSET:TARGET_OFFSET+N]\n# Invert the byte equations from the disassembly here.\nprint(candidate)",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the required byte length whose forward transform equals the stored target.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Re-check whether the state update uses XOR before/after table lookup, and whether the index scalar increments by a constant each iteration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "call-real-so-with-fake-jnienv",
+      "order": 4,
+      "phase": "verification",
+      "title": "Exercise the real .so using a fake JNIEnv",
+      "action": "Write a small C host program that builds a fake JNIEnv pointer-to-function-table, installs callbacks for GetStringUTFLength, GetStringUTFChars, and ReleaseStringUTFChars, dlopens the APK's x86_64 .so, and calls the exported JNI checker.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gcc -O2 harness.c -o harness -ldl && ./harness apk/lib/x86_64/libTARGET.so 'CANDIDATE_PLACEHOLDER'",
+      "commands": [
+        {
+          "shell": "gcc -O2 harness.c -o harness -ldl && ./harness apk/lib/x86_64/libTARGET.so 'CANDIDATE_PLACEHOLDER'",
+          "description": "",
+          "expected": "result=1 for the recovered candidate and result=0 for wrong candidates or rejected plaintext decoys."
+        }
+      ],
+      "code": "/* Compile with: gcc -O2 harness.c -ldl */\n#include <string.h>\n#include <dlfcn.h>\n#include <stdio.h>\ntypedef unsigned char jboolean;\ntypedef int jsize;\nstatic jsize f_len(void *e, void *s){(void)e;return strlen((char*)s);}\nstatic const char *f_chars(void *e, void *s, unsigned char *c){(void)e;if(c)*c=0;return (char*)s;}\nstatic void f_rel(void *e, void *s, const char *c){(void)e;(void)s;(void)c;}\ntypedef jboolean (*fn_t)(void*,void*,void*);\nint main(int argc,char **argv){\n  void *h=dlopen(argv[1],RTLD_NOW);\n  fn_t fn=(fn_t)dlsym(h,\"EXPORTED_SYMBOL_PLACEHOLDER\");\n  void *table[256]={0};\n  table[168]=(void*)f_len;     /* 0x540 GetStringUTFLength */\n  table[169]=(void*)f_chars;   /* 0x548 GetStringUTFChars */\n  table[170]=(void*)f_rel;     /* 0x550 ReleaseStringUTFChars */\n  struct { void **functions; } env;\n  env.functions=table;\n  jboolean r=fn(&env,0,(void*)argv[2]);\n  printf(\"result=%u\\n\",(unsigned)r);\n  return r?0:1;\n}",
+      "language": "python",
+      "tool": "",
+      "expected": "result=1 for the recovered candidate and result=0 for wrong candidates or rejected plaintext decoys.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Ensure JNIEnv* points to a word containing the function-table pointer (not directly to the table), and confirm the vtable offsets from jni.h.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "decompile-apk",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Decompile Java layer and identify native boundary",
+      "action": "Inspect classes.dex with jadx. Find System.loadLibrary and the native method declaration, and separate deliberate decoy constants from paths that reach the native checker.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "jadx -d out app.apk && sed -n '1,120p' out/sources/PKG/Class.java",
+      "commands": [
+        {
+          "shell": "jadx -d out app.apk && sed -n '1,120p' out/sources/PKG/Class.java",
+          "description": "",
+          "expected": "Java validation flow ending in a call to a native boolean method, plus any clearly rejected decoy passphrases."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Java validation flow ending in a call to a native boolean method, plus any clearly rejected decoy passphrases.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use apktool/smali or `strings classes.dex` if jadx output is incomplete.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "identify-jni-calls",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Map JNIEnv vtable offsets in the native checker",
+      "action": "Extract the x86_64 .so and disassemble the exported Java_ symbol. Resolve vtable offsets against jni.h (GetStringUTFLength, GetStringUTFChars, ReleaseStringUTFChars) so the string length and byte-pointer access are clear.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "unzip -q app.apk -d apk && readelf -sW apk/lib/x86_64/libTARGET.so | grep Java_ && objdump -d -M intel --disassemble=Java_PKG_CLASS_METHOD apk/lib/x86_64/libTARGET.so",
+      "commands": [
+        {
+          "shell": "unzip -q app.apk -d apk && readelf -sW apk/lib/x86_64/libTARGET.so | grep Java_ && objdump -d -M intel --disassemble=Java_PKG_CLASS_METHOD apk/lib/x86_64/libTARGET.so",
+          "description": "",
+          "expected": "Length check against a fixed N and table/arithmetic checks over UTF-8 bytes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Length check against a fixed N and table/arithmetic checks over UTF-8 bytes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Compile a tiny C program including jni.h and print offsetof for the JNIEnv function table to resolve offsets.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert-check",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Recover the accepted passphrase candidate",
+      "action": "Extract lookup tables from .rodata and invert the per-byte check. Verify the forward constraint and compare arm64/x86_64 .rodata tables to confirm the same challenge data across ABIs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "ro = open('rodata.bin','rb').read()\ntable = ro[TABLE_OFFSET:TABLE_OFFSET+TABLE_SIZE]\ntarget = ro[TARGET_OFFSET:TARGET_OFFSET+N]\n# Invert the byte equations from the disassembly here.\nprint(candidate)",
+      "language": "python",
+      "tool": "",
+      "expected": "A printable candidate of the required byte length whose forward transform equals the stored target.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Re-check whether the state update uses XOR before/after table lookup, and whether the index scalar increments by a constant each iteration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "call-real-so-with-fake-jnienv",
+      "order": 4,
+      "phase": "verification",
+      "title": "Exercise the real .so using a fake JNIEnv",
+      "action": "Write a small C host program that builds a fake JNIEnv pointer-to-function-table, installs callbacks for GetStringUTFLength, GetStringUTFChars, and ReleaseStringUTFChars, dlopens the APK's x86_64 .so, and calls the exported JNI checker.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gcc -O2 harness.c -o harness -ldl && ./harness apk/lib/x86_64/libTARGET.so 'CANDIDATE_PLACEHOLDER'",
+      "commands": [
+        {
+          "shell": "gcc -O2 harness.c -o harness -ldl && ./harness apk/lib/x86_64/libTARGET.so 'CANDIDATE_PLACEHOLDER'",
+          "description": "",
+          "expected": "result=1 for the recovered candidate and result=0 for wrong candidates or rejected plaintext decoys."
+        }
+      ],
+      "code": "/* Compile with: gcc -O2 harness.c -ldl */\n#include <string.h>\n#include <dlfcn.h>\n#include <stdio.h>\ntypedef unsigned char jboolean;\ntypedef int jsize;\nstatic jsize f_len(void *e, void *s){(void)e;return strlen((char*)s);}\nstatic const char *f_chars(void *e, void *s, unsigned char *c){(void)e;if(c)*c=0;return (char*)s;}\nstatic void f_rel(void *e, void *s, const char *c){(void)e;(void)s;(void)c;}\ntypedef jboolean (*fn_t)(void*,void*,void*);\nint main(int argc,char **argv){\n  void *h=dlopen(argv[1],RTLD_NOW);\n  fn_t fn=(fn_t)dlsym(h,\"EXPORTED_SYMBOL_PLACEHOLDER\");\n  void *table[256]={0};\n  table[168]=(void*)f_len;     /* 0x540 GetStringUTFLength */\n  table[169]=(void*)f_chars;   /* 0x548 GetStringUTFChars */\n  table[170]=(void*)f_rel;     /* 0x550 ReleaseStringUTFChars */\n  struct { void **functions; } env;\n  env.functions=table;\n  jboolean r=fn(&env,0,(void*)argv[2]);\n  printf(\"result=%u\\n\",(unsigned)r);\n  return r?0:1;\n}",
+      "language": "python",
+      "tool": "",
+      "expected": "result=1 for the recovered candidate and result=0 for wrong candidates or rejected plaintext decoys.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Ensure JNIEnv* points to a word containing the function-table pointer (not directly to the table), and confirm the vtable offsets from jni.h.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "jadx",
+    "unzip",
+    "readelf",
+    "objdump",
+    "python3",
+    "gcc",
+    "libdl"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-19T12:58:08.483938+00:00",
+  "updated_at": "2026-12-19T12:58:11.674405+00:00"
+}

@@ -1,0 +1,194 @@
+{
+  "id": "pwning-public-writeup-10cb848c5937",
+  "technique_id": "TECH-0200968C07FB528F",
+  "name": "super hexagon",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "Hitcon 2018",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Super Hexagon is a AArch64 bios that sets up a full OS stack—with code running at different privilege levels (“rings”, in x86 terminology)—as well as making use of ARM’s “TrustZone” features (which more-or-less just acts as a couple of additional privilege levels). The qemu emulator running this bios has been modified with additional model-specific registers that contain a unique flag for each privilege level they are called from. So, there are six flags available in this challenge, and the goal is to gain code execution within each privilege level to read out the flag via the MSRs.",
+  "concept": "Super Hexagon is a AArch64 bios that sets up a full OS stack—with code running at different privilege levels (“rings”, in x86 terminology)—as well as making use of ARM’s “TrustZone” features (which more-or-less just acts as a couple of additional privilege levels). The qemu emulator running this bios has been modified with additional model-specific registers that contain a unique flag for each privilege level they are called from. So, there are six flags available in this challenge, and the goal is to gain code execution within each privilege level to read out the flag via the MSRs.",
+  "objective": "Reproduce the documented solution for super hexagon and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Exploiting S-EL0",
+    "Exploiting EL2",
+    "Exploiting EL2 (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/super_hexagon/README.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "hitcon2018/super_hexagon/README.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:50:09.692867+00:00",
+    "content_sha256": "f9a8402f31ad4206cf5355698707d3150475acb71504bfd3096daca31f2e1de9",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8a714f4b877e7594b0195b983c31aafdc5e86158e73709f8c8a41bcde61cc201",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/super_hexagon/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hitcon2018/super_hexagon/README.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:50:09.692922+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "super hexagon",
+      "general",
+      "Hitcon 2018"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "exploiting-s-el0",
+      "phase": "exploitation",
+      "title": "Exploiting S-EL0",
+      "action": "S-EL0 is a chunk of Thumb-2 code that actually comes from within the EL0 ELF (the TA_BIN global, for those following along). The EL0 ELF \"uploads\" this Thumb-2 code via its special tc_init_trustlet() syscall. At higher privilege levels, the BIOS starts up this code inside S-EL0. Then, the EL0 ELF uses its tc_register_wsm() and tc_tci_call() syscalls to establish shared memory regions and interact with the S-EL0 Thumb-2 code. You can’t just use EL0 code exec to upload a print-flag program into S-",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *malloc(unsigned size) {\n  if(!malloc_initlaized)\n    initialize_malloc();\n  size += 0x1f;\n  if(size <= 0x1f)\n    size = 0x20\n  else\n    size &= 0xFFFFFFF0;\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploiting EL2",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploiting-el2",
+      "phase": "exploitation",
+      "title": "Exploiting EL2",
+      "action": "EL2 (the hypervisor) only has one interesting hypercall: el2_map_ipa(ipa, flags) This maps an IPA into the kernel's \"physical\" address space. This implementation look like this: The bug is that the checks can be bypassed by placing address bits in the flags parameter and page table flags bits in the ipa parameter. This allows mapping RWX memory out of bounds of the reserved memory region in EL2. The exploit does: This maps the virtualization translation table from EL2 into the kernel address spa",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void el2_map_ipa(uint64_t ipa, uint64_t flags) {\n  uint64_t idx = (ipa >> 12) & 0x1FF;\n  if (pa == 0x3b000) {\n    // Special case for mapping UART.\n    ...\n    return;\n  }\n\n  // Ensure the requested IPA falls within the reserved kernel memory\n  // range at [0x40000000, 0x4003c000)\n  if (ipa >= 0x3c000) {\n    panic(\"[VMM] Invalid IPA\")\n  }\n\n  // Prohibit mapping the IPAs reserved for kernel code writable (not\n  // relevant for exploiting EL2).\n  if (ipa > 21 << 9)] = (ipa + 0x40000000) | flags;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploiting-el2-command-2",
+      "phase": "exploitation",
+      "title": "Exploiting EL2 (command 2)",
+      "action": "EL2 (the hypervisor) only has one interesting hypercall: el2_map_ipa(ipa, flags) This maps an IPA into the kernel's \"physical\" address space. This implementation look like this: The bug is that the checks can be bypassed by placing address bits in the flags parameter and page table flags bits in the ipa parameter. This allows mapping RWX memory out of bounds of the reserved memory region in EL2. The exploit does: This maps the virtualization translation table from EL2 into the kernel address spa",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# ipa_table_base is the address of vttbr_el2_translation_tables inside\n# the hypervisor\nipa_table_base = 0x40107000\nipa_table_ipa = 0x7000\n# Put the writable flag into the IPA param and or the address into the\n# flags param. The resulting translation table entry (made by orring these\n# two together) will map IPA 0x7000 RW to 0x40107000 in el2.\nmap_ipa(ipa_table_ipa | 0x80, 0x443 | ipa_table_base)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "exploiting-s-el0",
+      "phase": "exploitation",
+      "title": "Exploiting S-EL0",
+      "action": "S-EL0 is a chunk of Thumb-2 code that actually comes from within the EL0 ELF (the TA_BIN global, for those following along). The EL0 ELF \"uploads\" this Thumb-2 code via its special tc_init_trustlet() syscall. At higher privilege levels, the BIOS starts up this code inside S-EL0. Then, the EL0 ELF uses its tc_register_wsm() and tc_tci_call() syscalls to establish shared memory regions and interact with the S-EL0 Thumb-2 code. You can’t just use EL0 code exec to upload a print-flag program into S-",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void *malloc(unsigned size) {\n  if(!malloc_initlaized)\n    initialize_malloc();\n  size += 0x1f;\n  if(size <= 0x1f)\n    size = 0x20\n  else\n    size &= 0xFFFFFFF0;\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Exploiting EL2",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploiting-el2",
+      "phase": "exploitation",
+      "title": "Exploiting EL2",
+      "action": "EL2 (the hypervisor) only has one interesting hypercall: el2_map_ipa(ipa, flags) This maps an IPA into the kernel's \"physical\" address space. This implementation look like this: The bug is that the checks can be bypassed by placing address bits in the flags parameter and page table flags bits in the ipa parameter. This allows mapping RWX memory out of bounds of the reserved memory region in EL2. The exploit does: This maps the virtualization translation table from EL2 into the kernel address spa",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void el2_map_ipa(uint64_t ipa, uint64_t flags) {\n  uint64_t idx = (ipa >> 12) & 0x1FF;\n  if (pa == 0x3b000) {\n    // Special case for mapping UART.\n    ...\n    return;\n  }\n\n  // Ensure the requested IPA falls within the reserved kernel memory\n  // range at [0x40000000, 0x4003c000)\n  if (ipa >= 0x3c000) {\n    panic(\"[VMM] Invalid IPA\")\n  }\n\n  // Prohibit mapping the IPAs reserved for kernel code writable (not\n  // relevant for exploiting EL2).\n  if (ipa > 21 << 9)] = (ipa + 0x40000000) | flags;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploiting-el2-command-2",
+      "phase": "exploitation",
+      "title": "Exploiting EL2 (command 2)",
+      "action": "EL2 (the hypervisor) only has one interesting hypercall: el2_map_ipa(ipa, flags) This maps an IPA into the kernel's \"physical\" address space. This implementation look like this: The bug is that the checks can be bypassed by placing address bits in the flags parameter and page table flags bits in the ipa parameter. This allows mapping RWX memory out of bounds of the reserved memory region in EL2. The exploit does: This maps the virtualization translation table from EL2 into the kernel address spa",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# ipa_table_base is the address of vttbr_el2_translation_tables inside\n# the hypervisor\nipa_table_base = 0x40107000\nipa_table_ipa = 0x7000\n# Put the writable flag into the IPA param and or the address into the\n# flags param. The resulting translation table entry (made by orring these\n# two together) will map IPA 0x7000 RW to 0x40107000 in el2.\nmap_ipa(ipa_table_ipa | 0x80, 0x443 | ipa_table_base)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "netcat",
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:50:10.023893+00:00",
+  "updated_at": "2026-11-26T13:50:10.023917+00:00"
+}

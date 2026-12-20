@@ -1,0 +1,151 @@
+{
+  "id": "pascalctf-pascalctf-2026-88a4820c418a",
+  "technique_id": "TECH-BB95DFEA973D698F",
+  "name": "logging",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "PascalCTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "define _POSIX_C_SOURCE 200809L include \"entities.h\" include  include  include  include  include  include \"lives.h\"",
+  "concept": "define _POSIX_C_SOURCE 200809L include \"entities.h\" include  include  include  include  include  include \"lives.h\"",
+  "objective": "Use the documented logging script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "logging",
+    "miscellaneous"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "PascalCTF/PascalCTF-2026",
+    "url": "https://github.com/PascalCTF/PascalCTF-2026/blob/20b80a2173b1d9459eba553c6576e4eee39f5179/pwn05/src/logging.c",
+    "author": "PascalCTF",
+    "license": "GPL",
+    "path": "pwn05/src/logging.c",
+    "commit": "20b80a2173b1d9459eba553c6576e4eee39f5179",
+    "retrieved_at": "2026-11-27T10:13:39.252349+00:00",
+    "content_sha256": "796f5ab5f737cce9b3ad567ec5e9163bf3fdb814ed86358066c7f7436f21c413",
+    "usage_note": "Derived methodology; source repository license: GPL.",
+    "playbook_sha256": "aa40b90ce8dd24c055b1384831514f552337463f20237b10f0842c74e6a648a7",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/PascalCTF/PascalCTF-2026/blob/20b80a2173b1d9459eba553c6576e4eee39f5179/pwn05/src/logging.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/PascalCTF/PascalCTF-2026/blob/20b80a2173b1d9459eba553c6576e4eee39f5179/pwn05/src/logging.c"
+  ],
+  "source_repository": "PascalCTF/PascalCTF-2026",
+  "author": "PascalCTF",
+  "license": "GPL",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:13:39.252368+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "logging",
+      "miscellaneous"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _POSIX_C_SOURCE 200809L include \"entities.h\" include  include  include  include  include  include \"lives.h\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "logging",
+      "phase": "exploitation",
+      "title": "logging",
+      "action": "Run the documented logging script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _POSIX_C_SOURCE 200809L\n#include \"entities.h\"\n#include \n#include \n#include \n#include \n#include \n#include \"lives.h\"\n\nstatic struct LogBuffer log_buffer;\n\n// Initializes the logging system.\nint init_logging() {\n  if (pthread_mutex_init(&log_buffer.mutex, NULL) != 0) {\n    return -1;\n  }\n\n  log_buffer.is_running = true;\n\n  if (thrd_create(&log_buffer.thread, log_thread, &log_buffer) != thrd_success) {\n    return -1;\n  }\n\n  return 0;\n}\n\n// Signals log_thread to reset the logging system.\nvoid reset_logging() {\n  pthread_mutex_lock(&log_buffer.mutex);\n  log_buffer.reset = true;\n  pthread_mutex_unlock(&log_buffer.mutex);\n  \n  // Wait for log_thread to process the reset\n  while (log_buffer.reset) {\n    thrd_sleep(&(struct timespec){.tv_nsec = 100000000}, NULL);  // 100ms\n  }\n}\n\n// Guarantees thread-safe access to the log buffer. Returns NULL if the log\n// buffer is full.\nstruct Log *get_log() {\n  if (log_buffer.index >= LOG_BUFFER_SIZE) {\n    return NULL;\n  }\n\n  struct Log *log = malloc(sizeof(struct Log));\n  if (!log) {\n    exit(1);\n  }\n  memset(log, 0, sizeof(struct Log));\n\n  log_buffer.logs[log_buffer.index++] = log;\n\n  return log;\n}\n\n// Creates a new log entry by adding message to queue. Returns -1 if queue is full.\nint log_message(char *message) {\n  pthread_mutex_lock(&log_buffer.mutex);\n  if (log_buffer.queue_index >= LOG_QUEUE_SIZE) {\n    pthread_mutex_unlock(&log_buffer.mutex);\n    return -1;\n  }\n  strncpy(log_buffer.queue[log_buffer.queue_index++], message, PACKET_DATA_SIZE - 1);\n  pthread_mutex_unlock(&log_buffer.mutex);\n  return 0;\n}\n\nvoid show_logs() {\n  pthread_mutex_lock(&log_buffer.mutex);\n\n  for (int i = 0; i message);\n  }\n\n  pthread_mutex_unlock(&log_buffer.mutex);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "define _POSIX_C_SOURCE 200809L include \"entities.h\" include  include  include  include  include  include \"lives.h\"",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "logging",
+      "phase": "exploitation",
+      "title": "logging",
+      "action": "Run the documented logging script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#define _POSIX_C_SOURCE 200809L\n#include \"entities.h\"\n#include \n#include \n#include \n#include \n#include \n#include \"lives.h\"\n\nstatic struct LogBuffer log_buffer;\n\n// Initializes the logging system.\nint init_logging() {\n  if (pthread_mutex_init(&log_buffer.mutex, NULL) != 0) {\n    return -1;\n  }\n\n  log_buffer.is_running = true;\n\n  if (thrd_create(&log_buffer.thread, log_thread, &log_buffer) != thrd_success) {\n    return -1;\n  }\n\n  return 0;\n}\n\n// Signals log_thread to reset the logging system.\nvoid reset_logging() {\n  pthread_mutex_lock(&log_buffer.mutex);\n  log_buffer.reset = true;\n  pthread_mutex_unlock(&log_buffer.mutex);\n  \n  // Wait for log_thread to process the reset\n  while (log_buffer.reset) {\n    thrd_sleep(&(struct timespec){.tv_nsec = 100000000}, NULL);  // 100ms\n  }\n}\n\n// Guarantees thread-safe access to the log buffer. Returns NULL if the log\n// buffer is full.\nstruct Log *get_log() {\n  if (log_buffer.index >= LOG_BUFFER_SIZE) {\n    return NULL;\n  }\n\n  struct Log *log = malloc(sizeof(struct Log));\n  if (!log) {\n    exit(1);\n  }\n  memset(log, 0, sizeof(struct Log));\n\n  log_buffer.logs[log_buffer.index++] = log;\n\n  return log;\n}\n\n// Creates a new log entry by adding message to queue. Returns -1 if queue is full.\nint log_message(char *message) {\n  pthread_mutex_lock(&log_buffer.mutex);\n  if (log_buffer.queue_index >= LOG_QUEUE_SIZE) {\n    pthread_mutex_unlock(&log_buffer.mutex);\n    return -1;\n  }\n  strncpy(log_buffer.queue[log_buffer.queue_index++], message, PACKET_DATA_SIZE - 1);\n  pthread_mutex_unlock(&log_buffer.mutex);\n  return 0;\n}\n\nvoid show_logs() {\n  pthread_mutex_lock(&log_buffer.mutex);\n\n  for (int i = 0; i message);\n  }\n\n  pthread_mutex_unlock(&log_buffer.mutex);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:13:40.088634+00:00",
+  "updated_at": "2026-11-27T10:13:40.088649+00:00"
+}

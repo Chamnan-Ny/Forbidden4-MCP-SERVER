@@ -1,0 +1,261 @@
+{
+  "id": "nate-br-ethiopian-ctf-writeups-848a5834ee25",
+  "technique_id": "TECH-81595227D6CD2A4F",
+  "name": "The Ransom — XOR Decryption",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "registry_analysis",
+  "platform": "EACAS",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Node.js",
+    "Python"
+  ],
+  "description": "We found the attacker's encryption script on the compromised file server. It's the exact tool they used to lock the customer billing database. The encrypted database file was recovered alongside the script. The encryption key appears to be embedded somewhere in the code but the attacker used obfuscation to hide it. Files: artifacts.zip → encrypt_db.py (encryption script), customer_db.enc (encrypted database, 1664 bytes)",
+  "concept": "We found the attacker's encryption script on the compromised file server. It's the exact tool they used to lock the customer billing database. The encrypted database file was recovered alongside the script. The encryption key appears to be embedded somewhere in the code but the attacker used obfuscation to hide it. Files: artifacts.zip → encrypt_db.py (encryption script), customer_db.enc (encrypted database, 1664 bytes)",
+  "objective": "Reproduce the documented solution for The Ransom — XOR Decryption and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "2. Reverse the Key Derivation",
+    "3. Reverse the XOR Cipher",
+    "5. Decrypt",
+    "5. Decrypt (command 2)"
+  ],
+  "flag_method": {
+    "method": "The attacker obfuscated the key as a byte array labeled \"System Validation Token\" and added key-stretching via iterative MD5, but the core cipher was a simple XOR — trivially reversible once the key derivation is understood.",
+    "location": "Flag",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "Obfuscation ≠ encryption strength: a key hidden in a byte array with MD5 key-stretching still boils down to XOR — reversible with the same script.",
+    "Custom file formats need their headers parsed and skipped before decryption (magic TCDB, version 0x0201, original size field).",
+    "Position-dependent XOR shifts (i * 7 + 3) are deterministic and easily inverted."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "Nate-br/ethiopian-ctf-writeups",
+    "url": "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/forensics/The%20Ransom%20—%20XOR%20Decryption.md",
+    "author": "Nate-br",
+    "license": "MIT",
+    "path": "BunaByte/EACAS/forensics/The Ransom — XOR Decryption.md",
+    "commit": "d4d7fb1eb4726f6088db6b8db57db8802e6d1712",
+    "retrieved_at": "2026-11-27T10:21:28.713838+00:00",
+    "content_sha256": "c026ab2afd399dc61651a4abb33c4a8b5b43d2a44cd2ab03ce78b0da113b1aba",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "ea463e707028c17a4e0b1079f8f0b768c64cc743ea9180152bf7dce9dd90a6a2",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/forensics/The%20Ransom%20—%20XOR%20Decryption.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Nate-br/ethiopian-ctf-writeups/blob/d4d7fb1eb4726f6088db6b8db57db8802e6d1712/BunaByte/EACAS/forensics/The%20Ransom%20—%20XOR%20Decryption.md"
+  ],
+  "source_repository": "Nate-br/ethiopian-ctf-writeups",
+  "author": "Nate-br",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:21:28.713888+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "The Ransom — XOR Decryption",
+      "registry_analysis",
+      "EACAS"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "2-reverse-the-key-derivation",
+      "phase": "analysis",
+      "title": "2. Reverse the Key Derivation",
+      "action": "The _derive_session_key function applies iterative MD5 hashing: Result: ae90062283a6d83ff217c1770602a1ed",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "raw_key = bytes(_SYS_VALIDATION)   # b\"T3l3c0m_K3y_2026\"\nderived = raw_key\nfor i in range(3):\n    h = hashlib.md5()\n    h.update(derived)\n    h.update(b\"cbsc-primary-node-07\")\n    h.update(struct.pack(\">I\", i))\n    derived = h.digest()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Reverse the XOR Cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-reverse-the-xor-cipher",
+      "phase": "analysis",
+      "title": "3. Reverse the XOR Cipher",
+      "action": "The _apply_cipher function XORs each byte with both the key byte and a position-dependent shift:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "k = session_key[i % 16]\nshift = (i * 7 + 3) & 0xFF\nplaintext[i] = ciphertext[i] ^ k ^ shift",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Decrypt",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-decrypt",
+      "phase": "exploitation",
+      "title": "5. Decrypt",
+      "action": "Output:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct, hashlib\n\n_SYS_VALIDATION = [0x54,0x33,0x6C,0x33,0x63,0x30,0x6D,\n                   0x5F,0x4B,0x33,0x79,0x5F,0x32,0x30,0x32,0x36]\n_SALT = b\"cbsc-primary-node-07\"\n\nraw_key = bytes(_SYS_VALIDATION)\nderived = raw_key\nfor i in range(3):\n    h = hashlib.md5()\n    h.update(derived); h.update(_SALT); h.update(struct.pack(\">I\", i))\n    derived = h.digest()\n\ndata = open(\"customer_db.enc\",\"rb\").read()\nciphertext = data[32:]  # skip header\n\nresult = bytearray(len(ciphertext))\nfor i in range(len(ciphertext)):\n    k = derived[i % 16]\n    shift = (i * 7 + 3) & 0xFF\n    result[i] = ciphertext[i] ^ k ^ shift\n\n# Strip PKCS7 padding\npad = result[-1]\nplaintext = bytes(result[:-pad])\n\nprint(plaintext.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-decrypt-command-2",
+      "phase": "exploitation",
+      "title": "5. Decrypt (command 2)",
+      "action": "Output:\n\nDocumented artifact:\n+--------------------------------------------------------------+\n|           TELECOM CORP - CUSTOMER BILLING DATABASE           |\n|                    CONFIDENTIAL - INTERNAL                   |\n+--------------------------------------------------------------+\n|  Database: CBSC-PRIMARY                                      |\n|  Server:   billing-db-01.telecom-corp.local                  |\n|  Records:  5,247,831 customer accounts                       |\n|  Last Backup: 2026-06-13 23:45:00 UTC                        |\n+--------------------------------------------------------------+\n|                                                              |\n|  RECOVERY VERIFICATION TOKEN:                                |\n|                                                              |\n|  [REDACTED]                       |\n|                                                              |\n+--------------------------------------------------------------+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "The attacker obfuscated the key as a byte array labeled \"System Validation Token\" and added key-stretching via iterative MD5, but the core cipher was a simple XOR — trivially reversible once the key derivation is understood.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "2-reverse-the-key-derivation",
+      "phase": "analysis",
+      "title": "2. Reverse the Key Derivation",
+      "action": "The _derive_session_key function applies iterative MD5 hashing: Result: ae90062283a6d83ff217c1770602a1ed",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "raw_key = bytes(_SYS_VALIDATION)   # b\"T3l3c0m_K3y_2026\"\nderived = raw_key\nfor i in range(3):\n    h = hashlib.md5()\n    h.update(derived)\n    h.update(b\"cbsc-primary-node-07\")\n    h.update(struct.pack(\">I\", i))\n    derived = h.digest()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "3. Reverse the XOR Cipher",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "3-reverse-the-xor-cipher",
+      "phase": "analysis",
+      "title": "3. Reverse the XOR Cipher",
+      "action": "The _apply_cipher function XORs each byte with both the key byte and a position-dependent shift:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "k = session_key[i % 16]\nshift = (i * 7 + 3) & 0xFF\nplaintext[i] = ciphertext[i] ^ k ^ shift",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "5. Decrypt",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-decrypt",
+      "phase": "exploitation",
+      "title": "5. Decrypt",
+      "action": "Output:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "import struct, hashlib\n\n_SYS_VALIDATION = [0x54,0x33,0x6C,0x33,0x63,0x30,0x6D,\n                   0x5F,0x4B,0x33,0x79,0x5F,0x32,0x30,0x32,0x36]\n_SALT = b\"cbsc-primary-node-07\"\n\nraw_key = bytes(_SYS_VALIDATION)\nderived = raw_key\nfor i in range(3):\n    h = hashlib.md5()\n    h.update(derived); h.update(_SALT); h.update(struct.pack(\">I\", i))\n    derived = h.digest()\n\ndata = open(\"customer_db.enc\",\"rb\").read()\nciphertext = data[32:]  # skip header\n\nresult = bytearray(len(ciphertext))\nfor i in range(len(ciphertext)):\n    k = derived[i % 16]\n    shift = (i * 7 + 3) & 0xFF\n    result[i] = ciphertext[i] ^ k ^ shift\n\n# Strip PKCS7 padding\npad = result[-1]\nplaintext = bytes(result[:-pad])\n\nprint(plaintext.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "5-decrypt-command-2",
+      "phase": "exploitation",
+      "title": "5. Decrypt (command 2)",
+      "action": "Output:\n\nDocumented artifact:\n+--------------------------------------------------------------+\n|           TELECOM CORP - CUSTOMER BILLING DATABASE           |\n|                    CONFIDENTIAL - INTERNAL                   |\n+--------------------------------------------------------------+\n|  Database: CBSC-PRIMARY                                      |\n|  Server:   billing-db-01.telecom-corp.local                  |\n|  Records:  5,247,831 customer accounts                       |\n|  Last Backup: 2026-06-13 23:45:00 UTC                        |\n+--------------------------------------------------------------+\n|                                                              |\n|  RECOVERY VERIFICATION TOKEN:                                |\n|                                                              |\n|  [REDACTED]                       |\n|                                                              |\n+--------------------------------------------------------------+",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "The attacker obfuscated the key as a byte array labeled \"System Validation Token\" and added key-stretching via iterative MD5, but the core cipher was a simple XOR — trivially reversible once the key derivation is understood.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "[REDACTED]",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:21:29.921509+00:00",
+  "updated_at": "2026-11-27T10:21:29.921526+00:00"
+}

@@ -1,0 +1,223 @@
+{
+  "id": "dvd848-ctfs-e5703ae344ff",
+  "technique_id": "TECH-42659FDEB7E3D972",
+  "name": "sword",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "mitigations",
+  "platform": "picoCTF",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without resetting the sword_lists[slot] to default: In addition, we see that equip_sword() will execute its logic without making sure that sword_lists[slot_1].is_used. We will use both bugs in order to spawn a s",
+  "concept": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without resetting the sword_lists[slot] to default: In addition, we see that equip_sword() will execute its logic without making sure that sword_lists[slot_1].is_used. We will use both bugs in order to spawn a s",
+  "objective": "Reproduce the documented solution for sword and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Description:",
+    "Solution:",
+    "Solution: (command 2)",
+    "Solution: (command 3)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "PREFIX{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Dvd848/CTFs",
+    "url": "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/sword.md",
+    "author": "Dvd848",
+    "license": "not stated",
+    "path": "2018_picoCTF/sword.md",
+    "commit": "eaad41f2cb9679fd9be8ce6ab36018ec48008228",
+    "retrieved_at": "2026-11-26T13:53:43.937983+00:00",
+    "content_sha256": "8b10289760fd78f2fc211b11e39f8ff2b748eb1c68adb7bace1695a90d979fec",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "c13a086846f19dc840e5714a3be32191234adb78dc7d12be49013fa144dc3b9f",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 4,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/sword.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/Dvd848/CTFs/blob/eaad41f2cb9679fd9be8ce6ab36018ec48008228/2018_picoCTF/sword.md"
+  ],
+  "source_repository": "Dvd848/CTFs",
+  "author": "Dvd848",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:53:43.938043+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "sword",
+      "mitigations",
+      "picoCTF"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "Can you spawn a shell and get the flag?",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n\n#define MAX_SWORD_NUM\t\t\t6\n#define READ_INT_BUF_LEN\t\t32\n#define MAX_SWORD_LEN\t\t\t0x100\n#define FORGE_TIME\t\t\t2\n#define ALARM_TIME\t\t\t30\n\nstruct sword_s {\n\tint name_len;\n\tint weight;\n\t\n\tchar *sword_name;\n\tvoid (*use_sword)(char *ptr);\n\tint is_hardened;\n};\n\nstruct sword_list_s {\n\tint is_used;\n\tstruct sword_s *sword;\n};\n\nstruct sword_list_s sword_lists[MAX_SWORD_NUM];\n\nvoid show_menu() {\n\tprintf(\"/* Welcome! */\\n\"\n\t\t   \"1. Forge a sword.\\n\"\n\t\t   \"2. Synthesise two sword.\\n\"\n\t\t   \"3. Show a sword.\\n\"\n\t\t   \"4. Destroy a sword.\\n\"\n\t\t   \"5. Harden a sword.\\n\"\n\t\t   \"6. Equip a sword.\\n\"\n\t\t   \"7. Quit.\\n\");\n}\n\nvoid free_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tsword_lists[slot].is_used = 0;\n\tchar *name = sword_lists[slot].sword->sword_name;\n\n\tfree(sword_lists[slot].sword);\n\tfree(name);\n}\n\nint get_int(void) {\n\tchar str[READ_INT_BUF_LEN];\n\tchar ch;\n\tint i;\n\n\tfor (i = 0; (read(STDIN_FILENO, &ch, 1), ch) != '\\n' &&\n\t\ti = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tif (sword_lists[slot].is_used == 0) {\n\t\tprintf(\"Haha!!! There is a hacker!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"The weight is %u\\n\",\n\t\t(unsigned int)sword_lists[slot].sword->weight);\n\tprintf(\"The name is %s\\n\", sword_lists[slot].sword->sword_name);\n}\n\nvoid hoo(char *name) {\n\tprintf(\"I use sword %s..... It's so cooool!\\n\", name);\n}\n\nvoid harden_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tif (sword_lists[slot].sword->is_hardened) {\n\t\tprintf(\"This sword is already hardened!\\n\");\n\t\treturn;\n\t}\n\n\tprintf(\"What's the length of the sword name?\\n\");\n\t\n\t/* Get name_len. */\n\tint len = get_int();\n\tif (len  MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n\n\tsword_lists[slot].sword->name_len = len;\n\n\t/* Get sword name. */\n\tsword_lists[slot].sword->sword_name = malloc(len + 1);\n\n\tif (!sword_lists[slot].sword->sword_name) {\n\t        puts(\"malloc() returned NULL. Out of Memory\\n\");\n\t\texit(-1);\n\t}\n\t\n\tprintf(\"Plz input the sword name.\\n\");\n\n\tchar ch;\n\tint i;\n\tfor (i = 0; (read(STDIN_FILENO, &ch, 1), ch) != '\\n' &&\n\t\ti sword_name[i] = ch;\n\t}\n\tsword_lists[slot].sword->sword_name[i] = '\\x00';\n\n\t/* Get sword weight. */\n\tprintf(\"What's the weight of the sword?\\n\");\n\tint weight = get_int();\n\t\n\tprintf(\"OK....Plz wait for forging the sword..........\\n\");\n\tsleep((weight + 1) * 10000000);\n\n\tsword_lists[slot].sword->weight = weight;\n\tsword_lists[slot].sword->use_sword = hoo;\n\tsword_lists[slot].sword->is_hardened = 1;\n}\n\nvoid equip_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].sword) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\t/* Apparently there should be system('/bin/sh'). */\n\t(sword_lists[slot].sword->use_sword)(sword_lists[slot].sword->sword_name);\n}\n\n/* Vuln. */\nvoid synthe_sword() {\n\tint slot_1, slot_2;\n\tprintf(\"What's the index of the first sword?\\n\");\n\tslot_1 = get_int();\n\tif (slot_1 = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot_1].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"What's the index of the second sword?\\n\");\n\tslot_2 = get_int();\n\tif (slot_2 = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot_2].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"OK.... Forge two swords now!!\\n\");\n\tstruct sword_list_s sword1_list = sword_lists[slot_1];\n\tstruct sword_list_s sword2_list = sword_lists[slot_2];\n\n\t/* Two swords are lost. */\n\tsword1_list.is_used = sword2_list.is_used = 0;\n\n\tsleep(FORGE_TIME);\n\n\t/* Combinne two names together. */\n\tsword2_list.sword->sword_name = realloc(sword2_list.sword->sword_name,\n\t\tsword1_list.sword->name_len + sword2_list.sword->name_len + 1);\n\tif (!sword2_list.sword->sword_name) {\n\t\texit(-1);\n\t}\n\n\tmemcpy(sword2_list.sword->sword_name + sword2_list.sword->name_len,\n\t\tsword1_list.sword->sword_name, sword1_list.sword->name_len);\n\n\tsword2_list.sword->name_len += sword1_list.sword->name_len;\n\t\n\t/* New sword is created. */\n\tsword2_list.is",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void harden_sword() {\n...\n\tif (len > MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct sword_list_s {\n\tint is_used;\n\tstruct sword_s *sword;\n};\n\nstruct sword_list_s sword_lists[MAX_SWORD_NUM];",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "printf(\"What's the length of the sword name?\\n\");\n\t\n\t/* Get name_len. */\n\tint len = get_int();\n\tif (len  MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n\n\tsword_lists[slot].sword->name_len = len;\n\n\t/* Get sword name. */\n\tsword_lists[slot].sword->sword_name = malloc(len + 1);",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "description",
+      "phase": "analysis",
+      "title": "Description:",
+      "action": "Can you spawn a shell and get the flag?",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \n#include \n#include \n#include \n#include \n\n#define MAX_SWORD_NUM\t\t\t6\n#define READ_INT_BUF_LEN\t\t32\n#define MAX_SWORD_LEN\t\t\t0x100\n#define FORGE_TIME\t\t\t2\n#define ALARM_TIME\t\t\t30\n\nstruct sword_s {\n\tint name_len;\n\tint weight;\n\t\n\tchar *sword_name;\n\tvoid (*use_sword)(char *ptr);\n\tint is_hardened;\n};\n\nstruct sword_list_s {\n\tint is_used;\n\tstruct sword_s *sword;\n};\n\nstruct sword_list_s sword_lists[MAX_SWORD_NUM];\n\nvoid show_menu() {\n\tprintf(\"/* Welcome! */\\n\"\n\t\t   \"1. Forge a sword.\\n\"\n\t\t   \"2. Synthesise two sword.\\n\"\n\t\t   \"3. Show a sword.\\n\"\n\t\t   \"4. Destroy a sword.\\n\"\n\t\t   \"5. Harden a sword.\\n\"\n\t\t   \"6. Equip a sword.\\n\"\n\t\t   \"7. Quit.\\n\");\n}\n\nvoid free_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tsword_lists[slot].is_used = 0;\n\tchar *name = sword_lists[slot].sword->sword_name;\n\n\tfree(sword_lists[slot].sword);\n\tfree(name);\n}\n\nint get_int(void) {\n\tchar str[READ_INT_BUF_LEN];\n\tchar ch;\n\tint i;\n\n\tfor (i = 0; (read(STDIN_FILENO, &ch, 1), ch) != '\\n' &&\n\t\ti = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tif (sword_lists[slot].is_used == 0) {\n\t\tprintf(\"Haha!!! There is a hacker!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"The weight is %u\\n\",\n\t\t(unsigned int)sword_lists[slot].sword->weight);\n\tprintf(\"The name is %s\\n\", sword_lists[slot].sword->sword_name);\n}\n\nvoid hoo(char *name) {\n\tprintf(\"I use sword %s..... It's so cooool!\\n\", name);\n}\n\nvoid harden_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tif (sword_lists[slot].sword->is_hardened) {\n\t\tprintf(\"This sword is already hardened!\\n\");\n\t\treturn;\n\t}\n\n\tprintf(\"What's the length of the sword name?\\n\");\n\t\n\t/* Get name_len. */\n\tint len = get_int();\n\tif (len  MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n\n\tsword_lists[slot].sword->name_len = len;\n\n\t/* Get sword name. */\n\tsword_lists[slot].sword->sword_name = malloc(len + 1);\n\n\tif (!sword_lists[slot].sword->sword_name) {\n\t        puts(\"malloc() returned NULL. Out of Memory\\n\");\n\t\texit(-1);\n\t}\n\t\n\tprintf(\"Plz input the sword name.\\n\");\n\n\tchar ch;\n\tint i;\n\tfor (i = 0; (read(STDIN_FILENO, &ch, 1), ch) != '\\n' &&\n\t\ti sword_name[i] = ch;\n\t}\n\tsword_lists[slot].sword->sword_name[i] = '\\x00';\n\n\t/* Get sword weight. */\n\tprintf(\"What's the weight of the sword?\\n\");\n\tint weight = get_int();\n\t\n\tprintf(\"OK....Plz wait for forging the sword..........\\n\");\n\tsleep((weight + 1) * 10000000);\n\n\tsword_lists[slot].sword->weight = weight;\n\tsword_lists[slot].sword->use_sword = hoo;\n\tsword_lists[slot].sword->is_hardened = 1;\n}\n\nvoid equip_sword() {\n\tint slot;\n\tprintf(\"What's the index of the sword?\\n\");\n\tslot = get_int();\n\tif (slot = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot].sword) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\t/* Apparently there should be system('/bin/sh'). */\n\t(sword_lists[slot].sword->use_sword)(sword_lists[slot].sword->sword_name);\n}\n\n/* Vuln. */\nvoid synthe_sword() {\n\tint slot_1, slot_2;\n\tprintf(\"What's the index of the first sword?\\n\");\n\tslot_1 = get_int();\n\tif (slot_1 = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot_1].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"What's the index of the second sword?\\n\");\n\tslot_2 = get_int();\n\tif (slot_2 = MAX_SWORD_NUM ||\n\t\t!sword_lists[slot_2].is_used) {\n\t\tprintf(\"I don't trust your number!!!!\\n\");\n\t\texit(-1);\n\t}\n\n\tprintf(\"OK.... Forge two swords now!!\\n\");\n\tstruct sword_list_s sword1_list = sword_lists[slot_1];\n\tstruct sword_list_s sword2_list = sword_lists[slot_2];\n\n\t/* Two swords are lost. */\n\tsword1_list.is_used = sword2_list.is_used = 0;\n\n\tsleep(FORGE_TIME);\n\n\t/* Combinne two names together. */\n\tsword2_list.sword->sword_name = realloc(sword2_list.sword->sword_name,\n\t\tsword1_list.sword->name_len + sword2_list.sword->name_len + 1);\n\tif (!sword2_list.sword->sword_name) {\n\t\texit(-1);\n\t}\n\n\tmemcpy(sword2_list.sword->sword_name + sword2_list.sword->name_len,\n\t\tsword1_list.sword->sword_name, sword1_list.sword->name_len);\n\n\tsword2_list.sword->name_len += sword1_list.sword->name_len;\n\t\n\t/* New sword is created. */\n\tsword2_list.is",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution:",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution:",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void harden_sword() {\n...\n\tif (len > MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution: (command 2)",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct sword_list_s {\n\tint is_used;\n\tstruct sword_s *sword;\n};\n\nstruct sword_list_s sword_lists[MAX_SWORD_NUM];",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-3",
+      "phase": "exploitation",
+      "title": "Solution: (command 3)",
+      "action": "The provided program allows us to perform various operations related to swords. From inspecting the source, we can find several bugs in the implementation. First, we see that sword_s is a structure representing a sword, and in the current implementation is always allocated on the heap. It contains a sword_name pointer, which also points to data allocated on the heap. However, in one case we can cause the pointer to the sword_s structure to be freed without freeing the sword_name, and without res",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "printf(\"What's the length of the sword name?\\n\");\n\t\n\t/* Get name_len. */\n\tint len = get_int();\n\tif (len  MAX_SWORD_LEN) {\n\t\tprintf(\"The name is too long.\\n\");\n\t\tfree(sword_lists[slot].sword);\n\t\treturn;\n\t}\n\n\tsword_lists[slot].sword->name_len = len;\n\n\t/* Get sword name. */\n\tsword_lists[slot].sword->sword_name = malloc(len + 1);",
+      "language": "c",
+      "tool": "",
+      "expected": "root@kali:/media/sf_CTFs/pico/sword# python exploit.py\n[*] '/media/sf_CTFs/pico/sword/sword'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n    RPATH:    './'\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n    Arch:     amd64-64-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      PIE enabled\n[+] Opening connection to 2018shell3.picoctf.com on port 44116: Done\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] Forged sword: 2\n[*] Forged sword: 3\n[*] Sword #0 pseudo-freed\n[*] Sword #1 hardened with name '0800000000000000602060000000000000000000000000000000000000000000' (length: 32, weight: -1)\n[*] Forged sword: 0\n[*] Forged sword: 1\n[*] '/media/sf_CTFs/pico/sword/libc.so.6'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/sword'\n[*] '/media/sf_CTFs/pico/sword/swor",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:53:44.298794+00:00",
+  "updated_at": "2026-11-26T14:20:07.174285+00:00"
+}

@@ -1,0 +1,317 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "steghide",
+    "steghide extraction",
+    "steghide passphrase",
+    "steghide brute force"
+  ],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [
+    "missing_required_evidence",
+    "missing_estimated_time"
+  ],
+  "id": "jpeg-steghide-stegseek-passphrase-recovery",
+  "technique_id": "TECH-79CA1C2DF3ABB2D1",
+  "name": "JPEG steghide payload with wordlist-recovered passphrase",
+  "category": "stego",
+  "schema_category": "",
+  "subcategory": "jpeg_steghide",
+  "platform": "Generic CTF (validated on HackCTF 'Stark's Hidden Protocol')",
+  "difficulty": "easy",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "JPEG",
+    "steghide",
+    "stegseek"
+  ],
+  "description": "A JPEG carries a steghide-embedded file whose passphrase is not in metadata but is a themed word or in a wordlist. Recover it with a small themed candidate list or stegseek, then extract and verify the payload.",
+  "concept": "Recover the passphrase protecting a steghide payload and extract the embedded file.",
+  "objective": "Recover the passphrase protecting a steghide payload and extract the embedded file.",
+  "prerequisites": [],
+  "indicators": [
+    "JPEG with no EXIF/XMP/COM metadata and no appended data after FFD9, yet hints say a picture carries more than pixels",
+    "steghide info reports capacity but rejects an empty passphrase",
+    "Challenge theme supplies an obvious candidate password (character, object, franchise word)",
+    "steghide",
+    "steghide extraction",
+    "steghide passphrase",
+    "steghide brute force"
+  ],
+  "flag_method": {
+    "method": "Decrypt and extract the embedded file with the recovered passphrase.",
+    "location": "steghide payload (AES/rijndael-128 CBC) inside JPEG DCT coefficients.",
+    "format": "HackCTF{...}"
+  },
+  "lessons_learned": [
+    "The passphrase is frequently the obvious theme word; try a 5-10 word list before rockyou.",
+    "stegseek reports the original embedded filename, which is useful corroboration.",
+    "Do not feed xxd multi-line output to a flag regex: the split hexdump corrupts the candidate. Record the plaintext value separately."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-11-27"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on an 800x800 JPEG with no metadata/trailer; passphrase matched the image subject; extraction reproduced twice with identical 26-byte output.",
+    "evidence": "sha256 of carrier recorded; steghide info listed embedded secret.txt (26 bytes, rijndael-128 CBC); stegseek found the passphrase from a 7-entry themed list.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-27T04:22:14.134924+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on an 800x800 JPEG with no metadata/trailer; passphrase matched the image subject; extraction reproduced twice with identical 26-byte output. sha256 of carrier recorded; steghide info listed embedded secret.txt (26 bytes, rijndael-128 CBC); stegseek found the passphrase from a 7-entry themed list.",
+  "when": {
+    "signals": [
+      "JPEG with no EXIF/XMP/COM metadata and no appended data after FFD9, yet hints say a picture carries more than pixels",
+      "steghide info reports capacity but rejects an empty passphrase",
+      "Challenge theme supplies an obvious candidate password (character, object, franchise word)",
+      "steghide",
+      "steghide extraction",
+      "steghide passphrase",
+      "steghide brute force"
+    ],
+    "not_for": [],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the carrier and rule out trailer/metadata hiding",
+      "action": "Hash the file, parse JPEG markers, check for data after FFD9 and for EXIF/XMP/COM segments. This prevents chasing appended-data theories when the payload is steghide.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sha256sum challenge.jpg; exiftool challenge.jpg; binwalk challenge.jpg; python3 -c \"d=open('challenge.jpg','rb').read(); print(len(d), d.rfind(b'\\xff\\xd9'), len(d)-2)\"",
+      "commands": [
+        {
+          "shell": "sha256sum challenge.jpg; exiftool challenge.jpg; binwalk challenge.jpg; python3 -c \"d=open('challenge.jpg','rb').read(); print(len(d), d.rfind(b'\\xff\\xd9'), len(d)-2)\"",
+          "description": "",
+          "expected": "Single EOI at end of file, no suspicious segments; steghide remains the likely carrier."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Single EOI at end of file, no suspicious segments; steghide remains the likely carrier.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Carve trailers with binwalk/foremost and check EXIF thumbnails before continuing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "probe-empty-pass",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Probe steghide with the empty passphrase and themed candidates",
+      "action": "steghide info reveals whether a payload exists when the passphrase is empty; then try a tiny themed candidate list (challenge subject, character, filename stem).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "steghide info challenge.jpg -p \"\"; printf 'theme1\\ntheme2\\nchallenge\\n' > wl.txt; stegseek --crack challenge.jpg wl.txt",
+      "commands": [
+        {
+          "shell": "steghide info challenge.jpg -p \"\"; printf 'theme1\\ntheme2\\nchallenge\\n' > wl.txt; stegseek --crack challenge.jpg wl.txt",
+          "description": "",
+          "expected": "Either the payload is listed directly, or stegseek reports a found passphrase and the original embedded filename."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Either the payload is listed directly, or stegseek reports a found passphrase and the original embedded filename.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Expand to a general wordlist such as rockyou.txt; stegseek is fast enough for multi-megabyte lists.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-verify",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Extract with the recovered passphrase and verify bytes twice",
+      "action": "Extract to a controlled output path and repeat with -xf to prove reproducibility. Dump with xxd so byte content, not terminal rendering, is the evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "steghide extract -sf challenge.jpg -p '<passphrase>' -f -xf out.txt; steghide info challenge.jpg -p '<passphrase>'; xxd out.txt",
+      "commands": [
+        {
+          "shell": "steghide extract -sf challenge.jpg -p '<passphrase>' -f -xf out.txt; steghide info challenge.jpg -p '<passphrase>'; xxd out.txt",
+          "description": "",
+          "expected": "steghide reports the embedded filename and size; extracted bytes contain the flag in the stated format."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "steghide reports the embedded filename and size; extracted bytes contain the flag in the stated format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If extraction fails, re-check passphrase casing and the embedded filename; try steghide --extract with -sf/-p ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the carrier and rule out trailer/metadata hiding",
+      "action": "Hash the file, parse JPEG markers, check for data after FFD9 and for EXIF/XMP/COM segments. This prevents chasing appended-data theories when the payload is steghide.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sha256sum challenge.jpg; exiftool challenge.jpg; binwalk challenge.jpg; python3 -c \"d=open('challenge.jpg','rb').read(); print(len(d), d.rfind(b'\\xff\\xd9'), len(d)-2)\"",
+      "commands": [
+        {
+          "shell": "sha256sum challenge.jpg; exiftool challenge.jpg; binwalk challenge.jpg; python3 -c \"d=open('challenge.jpg','rb').read(); print(len(d), d.rfind(b'\\xff\\xd9'), len(d)-2)\"",
+          "description": "",
+          "expected": "Single EOI at end of file, no suspicious segments; steghide remains the likely carrier."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Single EOI at end of file, no suspicious segments; steghide remains the likely carrier.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Carve trailers with binwalk/foremost and check EXIF thumbnails before continuing.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "probe-empty-pass",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Probe steghide with the empty passphrase and themed candidates",
+      "action": "steghide info reveals whether a payload exists when the passphrase is empty; then try a tiny themed candidate list (challenge subject, character, filename stem).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "steghide info challenge.jpg -p \"\"; printf 'theme1\\ntheme2\\nchallenge\\n' > wl.txt; stegseek --crack challenge.jpg wl.txt",
+      "commands": [
+        {
+          "shell": "steghide info challenge.jpg -p \"\"; printf 'theme1\\ntheme2\\nchallenge\\n' > wl.txt; stegseek --crack challenge.jpg wl.txt",
+          "description": "",
+          "expected": "Either the payload is listed directly, or stegseek reports a found passphrase and the original embedded filename."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Either the payload is listed directly, or stegseek reports a found passphrase and the original embedded filename.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Expand to a general wordlist such as rockyou.txt; stegseek is fast enough for multi-megabyte lists.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "extract-verify",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Extract with the recovered passphrase and verify bytes twice",
+      "action": "Extract to a controlled output path and repeat with -xf to prove reproducibility. Dump with xxd so byte content, not terminal rendering, is the evidence.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "steghide extract -sf challenge.jpg -p '<passphrase>' -f -xf out.txt; steghide info challenge.jpg -p '<passphrase>'; xxd out.txt",
+      "commands": [
+        {
+          "shell": "steghide extract -sf challenge.jpg -p '<passphrase>' -f -xf out.txt; steghide info challenge.jpg -p '<passphrase>'; xxd out.txt",
+          "description": "",
+          "expected": "steghide reports the embedded filename and size; extracted bytes contain the flag in the stated format."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "steghide reports the embedded filename and size; extracted bytes contain the flag in the stated format.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If extraction fails, re-check passphrase casing and the embedded filename; try steghide --extract with -sf/-p ordering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "steghide",
+    "stegseek",
+    "exiftool",
+    "binwalk",
+    "xxd"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T04:22:14.135053+00:00",
+  "updated_at": "2026-11-29T13:39:22.496248+00:00"
+}

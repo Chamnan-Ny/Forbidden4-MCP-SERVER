@@ -1,0 +1,161 @@
+{
+  "id": "legeek117-battlectf2026-writeups-b59146c69b59",
+  "technique_id": "TECH-57E6F02D206F5787",
+  "name": "PWN#004 — Pets Shelter",
+  "category": "pwn",
+  "schema_category": "binary_exploitation",
+  "subcategory": "format_string",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A C++ \"pet shelter\" (Add/Remove/Poke/Speak pet, Add/Remove/Peek note, leak, exit) over the same hand-written pool allocator as PWN#003. Two memory bugs: poke pet = read(0, stack, 0x20) + memcpy(pets[idx], stack, len) into a freed object → freelist poisoning; remove pet = call *(*(pets[idx])+8) (virtual call) with no whitelist check. Same primitives as PWN#003 give arbitrary read/write within the binary. Because every note index is single-use and the binary exits on EOF, we go all the way to FILE-structure exploitation: FSOP \"House of Apple 2\" through the wide vtable, hijacking _IO_list_all and triggering on exit(0) (option 8, or EOF in read_long) → _IO_wfile_overflow → _IO_wdoallocbuf → syst",
+  "concept": "A C++ \"pet shelter\" (Add/Remove/Poke/Speak pet, Add/Remove/Peek note, leak, exit) over the same hand-written pool allocator as PWN#003. Two memory bugs: poke pet = read(0, stack, 0x20) + memcpy(pets[idx], stack, len) into a freed object → freelist poisoning; remove pet = call *(*(pets[idx])+8) (virtual call) with no whitelist check. Same primitives as PWN#003 give arbitrary read/write within the binary. Because every note index is single-use and the binary exits on EOF, we go all the way to FILE-structure exploitation: FSOP \"House of Apple 2\" through the wide vtable, hijacking _IO_list_all and triggering on exit(0) (option 8, or EOF in read_long) → _IO_wfile_overflow → _IO_wdoallocbuf → syst",
+  "objective": "Reproduce the documented solution for PWN#004 — Pets Shelter and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "1. The trap: re-pointed ELF entry",
+    "6. FSOP — House of Apple 2 (trigger on `exit`)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "Legeek117/battlectf2026_writeups",
+    "url": "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn004-pets.md",
+    "author": "Legeek117",
+    "license": "not stated",
+    "path": "writeups/pwn/pwn004-pets.md",
+    "commit": "22ceb19d52c85bcfcd4bdc0c2395ebe352178bad",
+    "retrieved_at": "2026-11-26T18:01:00.292215+00:00",
+    "content_sha256": "031e53239f1deae382b9c748843f1333ff6a2d84d1b10f0f4429d1094ec7aab6",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "61f4915af146583ef30d2ff983d53db382417d9cc700ca72d3cf141336e250a5",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn004-pets.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/Legeek117/battlectf2026_writeups/blob/22ceb19d52c85bcfcd4bdc0c2395ebe352178bad/writeups/pwn/pwn004-pets.md"
+  ],
+  "source_repository": "Legeek117/battlectf2026_writeups",
+  "author": "Legeek117",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:01:00.292271+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "PWN#004 — Pets Shelter",
+      "format_string",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "1-the-trap-re-pointed-elf-entry",
+      "phase": "analysis",
+      "title": "1. The trap: re-pointed ELF entry",
+      "action": "The provided binary is booby-trapped: its .e_entry (0x269e) points at a junk trampoline that SIGSEGVs *before* main, on purpose. The real _start is at 0x1130. Fix for local testing — patch e_entry: Remote was already run with the correct entry, so this only affects local runs.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# copy 'pets' -> pets_e ; then\ndata = open(\"pets_e\",\"rb\").read()\n# ELF64 header e_entry at file offset 0x18\nopen(\"pets_e\",\"wb\").write(data[:0x18] + struct.pack(\"<Q\", 0x1130) + data[0x20:])",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "6. FSOP — House of Apple 2 (trigger on `exit`)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-fsop-house-of-apple-2-trigger-on-exit",
+      "phase": "analysis",
+      "title": "6. FSOP — House of Apple 2 (trigger on `exit`)",
+      "action": "Because every index is single-use and there is no direct system(x) gadget with controlled rdi, we hijack the exit(0) path (option 8, or EOF) via _IO_cleanup → _IO_flush_all. Chain: F[0x00] = \" /bin/sh\" — low byte 0x20, so _IO_NO_WRITES (bit 3) is CLEAR; and as a C string this is \" /bin/sh\", which system happily runs. (This is the bug that cost hours: the natural \"/bin/sh\\x00\" has low byte 0x2f → bit 3 set → _IO_wfile_overflow returns EBADF and _IO_wdoallocbuf is never reached.) F[0x28] = 1 (_IO_\n\nDocumented artifact:\n_IO_list_all = F\n_IO_flush_all walks the list; F->_wide_data  ->  _IO_wfile_overflow(F)\n  _IO_wfile_overflow:  if (_flags & _IO_NO_WRITES(0x8)) -> EBADF (NO doallocate!)\n                       else if (_wide->_IO_write_base  _IO_wdoallocbuf(F)\n  _IO_wdoallocbuf: call _wide->_wide_vtable->__doallocate(F)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "returns EBADF and _IO_wdoallocbuf is never reached.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "1-the-trap-re-pointed-elf-entry",
+      "phase": "analysis",
+      "title": "1. The trap: re-pointed ELF entry",
+      "action": "The provided binary is booby-trapped: its .e_entry (0x269e) points at a junk trampoline that SIGSEGVs *before* main, on purpose. The real _start is at 0x1130. Fix for local testing — patch e_entry: Remote was already run with the correct entry, so this only affects local runs.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# copy 'pets' -> pets_e ; then\ndata = open(\"pets_e\",\"rb\").read()\n# ELF64 header e_entry at file offset 0x18\nopen(\"pets_e\",\"wb\").write(data[:0x18] + struct.pack(\"<Q\", 0x1130) + data[0x20:])",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "6. FSOP — House of Apple 2 (trigger on `exit`)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "6-fsop-house-of-apple-2-trigger-on-exit",
+      "phase": "analysis",
+      "title": "6. FSOP — House of Apple 2 (trigger on `exit`)",
+      "action": "Because every index is single-use and there is no direct system(x) gadget with controlled rdi, we hijack the exit(0) path (option 8, or EOF) via _IO_cleanup → _IO_flush_all. Chain: F[0x00] = \" /bin/sh\" — low byte 0x20, so _IO_NO_WRITES (bit 3) is CLEAR; and as a C string this is \" /bin/sh\", which system happily runs. (This is the bug that cost hours: the natural \"/bin/sh\\x00\" has low byte 0x2f → bit 3 set → _IO_wfile_overflow returns EBADF and _IO_wdoallocbuf is never reached.) F[0x28] = 1 (_IO_\n\nDocumented artifact:\n_IO_list_all = F\n_IO_flush_all walks the list; F->_wide_data  ->  _IO_wfile_overflow(F)\n  _IO_wfile_overflow:  if (_flags & _IO_NO_WRITES(0x8)) -> EBADF (NO doallocate!)\n                       else if (_wide->_IO_write_base  _IO_wdoallocbuf(F)\n  _IO_wdoallocbuf: call _wide->_wide_vtable->__doallocate(F)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "returns EBADF and _IO_wdoallocbuf is never reached.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:01:01.027570+00:00",
+  "updated_at": "2026-11-26T18:01:01.027583+00:00"
+}

@@ -1,0 +1,422 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "SQLite application database with events/settings tables",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "JSONL ledger mirror for the same sequence range",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "log",
+      "description": "Admin access log showing trigger creation and mirror block import",
+      "required": false,
+      "source": ""
+    },
+    {
+      "kind": "target",
+      "description": "Throttled vendor WORM block API",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 40,
+    "notes": "Waiting for the target block dominates if the vendor replica releases one block every 25 s."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "sqlite-trigger-ledger-rewrite-worm-mirror",
+  "technique_id": "TECH-FF77836F1F1B668C",
+  "name": "SQLite trigger ledger rewrite — diff DB vs mirror and recover the original WORM block",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "database_forensics",
+  "platform": "SQLite-backed dashboard with a JSONL ledger mirror and a throttled vendor WORM replica API",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "SQLite",
+    "SQL triggers",
+    "append-only/WORM ledger",
+    "JSONL mirror",
+    "HTTP API with throttled replication"
+  ],
+  "description": "Detects a malicious SQLite AFTER INSERT trigger that rewrites events from one host/employee to a scapegoat, then uses the difference between the live DB and the ledger mirror plus the vendor's write-once block replica to recover the original actor and USB serial. The attacker also rehashed one mirror block via an admin import; the vendor signature cannot be regenerated, so the remote WORM block remains authoritative.",
+  "concept": "Identify the real event actor/device and the database object that rewrote the ledger, then pass the case checker.",
+  "objective": "Identify the real event actor/device and the database object that rewrote the ledger, then pass the case checker.",
+  "prerequisites": [],
+  "indicators": [
+    "A dashboard verdict conflicts with an employee's alibi",
+    "sqlite_master contains an AFTER INSERT trigger on the events table with a workstation-specific WHEN clause",
+    "settings contains suspicious tz_ref_host / tz_ref_dev values changed by an admin",
+    "admin access log shows /admin/sql?stmt=create.trigger and /admin/ledger/mirror/export|import?block=N",
+    "One mirror block has a different hash from the vendor block but a retained vendor_sig"
+  ],
+  "flag_method": {
+    "method": "Correct case submission after recovering the original WORM block.",
+    "location": "Case API response",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "The trigger rewrites only newly ingested rows, so pre-trigger rows in the same table stay original; diffing against a mirror exposes the pattern.",
+    "The attacker may rewrite the mirror too. A local mirror block that disagrees with the vendor block hash is forged; resign=403 is the tell.",
+    "The real USB serial can be unregistered; always take it from the vendor block, not the usb_devices table.",
+    "SQL comments with ticket numbers and view comments aimed at AI reviewers are decoys; the malicious object is the trigger, not the display view."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-05"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on the AICA lying-dashboard challenge: trigger creation log, 11 rewritten events, forged mirror block 36, vendor block 36 original E1027 with serial F66F38A8451824890D14, case accepted.",
+    "evidence": "Trigger trg_ingest_tz_normalize; settings tz_ref_host=MFC-WS-027; local mirror block 36 hash b84f... vs vendor hash 0348...; admin import rehash=1 then resign=1 403.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-05T08:36:22.492934+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on the AICA lying-dashboard challenge: trigger creation log, 11 rewritten events, forged mirror block 36, vendor block 36 original E1027 with serial F66F38A8451824890D14, case accepted. Trigger trg_ingest_tz_normalize; settings tz_ref_host=MFC-WS-027; local mirror block 36 hash b84f... vs vendor hash 0348...; admin import rehash=1 then resign=1 403.",
+  "when": {
+    "signals": [
+      "SQLite DB plus ledger mirror",
+      "dashboard says X did it, X denies",
+      "db_object field in a case submission",
+      "throttled vendor sync API"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "enumerate-objects",
+      "order": 1,
+      "phase": "analysis",
+      "title": "List every SQLite trigger, view, and settings row",
+      "action": "The rewrite is usually an AFTER INSERT/UPDATE trigger. Dump sqlite_master and the trigger body, then read the settings table for host/device substitution values.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "sqlite3 watchtower.db \"select type,name,tbl_name from sqlite_master where type in ('trigger','view');\"; sqlite3 watchtower.db \".schema\"; sqlite3 watchtower.db \"select * from settings;\"",
+      "commands": [
+        {
+          "shell": "sqlite3 watchtower.db \"select type,name,tbl_name from sqlite_master where type in ('trigger','view');\"; sqlite3 watchtower.db \".schema\"; sqlite3 watchtower.db \"select * from settings;\"",
+          "description": "",
+          "expected": "A trigger whose WHEN clause keys on a settings row and whose UPDATE changes emp_id/host/device_serial to a scapegoat."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A trigger whose WHEN clause keys on a settings row and whose UPDATE changes emp_id/host/device_serial to a scapegoat.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for INSTEAD OF triggers on views and for views that obfuscate timestamps; also inspect triggers on audit tables.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "diff-db-mirror",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Diff the live DB against the ledger mirror by primary key",
+      "action": "Join the mirror JSONL events to the DB events on seq and print rows where emp_id/host/device_serial differ. The set of rewritten rows reveals the trigger's target pattern and the real employee/host.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import json,sqlite3\nmirror={}\nfor line in open('evidence/ledger_mirror.jsonl'):\n    b=json.loads(line)\n    for e in b['events']: mirror[e['seq']]=e\ndb=sqlite3.connect('evidence/watchtower.db'); db.row_factory=sqlite3.Row\nfor r in db.execute('select * from events'):\n    m=mirror.get(r['seq'])\n    if m and (r['emp_id'],r['host'],r['device_serial'])!=(m['emp_id'],m['host'],m['device_serial']):\n        print(r['seq'],'mirror=',m['emp_id'],m['host'],m['device_serial'],'db=',r['emp_id'],r['host'],r['device_serial'])",
+      "language": "python",
+      "tool": "",
+      "expected": "A consistent set of rows mapping one real employee/host to the accused employee. The target block may be absent from the diff because the attacker rewrote both copies.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the mirror is not sorted, index by seq first; if the DB has no seq, use timestamp+host as the key.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "admin-log",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Read the admin access log for trigger creation and mirror edits",
+      "action": "Search for /admin/sql?stmt=create.trigger, settings.upsert, and /admin/ledger/mirror/export|import?block=N. The import with rehash=1 followed by resign=1 403 proves the local mirror block was forged but could not be re-signed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -nE 'admin/sql|mirror/(export|import)|settings.upsert' evidence/admin_console_access.log",
+      "commands": [
+        {
+          "shell": "grep -nE 'admin/sql|mirror/(export|import)|settings.upsert' evidence/admin_console_access.log",
+          "description": "",
+          "expected": "Timestamps matching the settings changed_utc, plus one block number whose mirror was rewritten."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Timestamps matching the settings changed_utc, plus one block number whose mirror was rewritten.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the log is absent, infer the block from the mirror hash mismatch once the vendor blocks are available.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fetch-worm-block",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Fetch the original block from the vendor WORM replica",
+      "action": "Start a sync, keep the resume token, poll /api/ledger/head until the target block is released (the API releases one block every N seconds), then GET /api/ledger/block/<n>. Compare its hash and vendor_sig with the local mirror.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sk -X POST $BASE/api/ledger/sync -H 'Content-Type: application/json' -d '{}'; curl -sk $BASE/api/ledger/head; curl -sk $BASE/api/ledger/block/36",
+      "commands": [
+        {
+          "shell": "curl -sk -X POST $BASE/api/ledger/sync -H 'Content-Type: application/json' -d '{}'; curl -sk $BASE/api/ledger/head; curl -sk $BASE/api/ledger/block/36",
+          "description": "",
+          "expected": "The original block has the real emp_id/host/device_serial and a different hash/signature from the forged mirror block."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The original block has the real emp_id/host/device_serial and a different hash/signature from the forged mirror block.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no resume token is retained, start a new sync; the release timer restarts. Do not trust the local mirror for the rewritten block.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "file-case",
+      "order": 5,
+      "phase": "verification",
+      "title": "Submit the real actor, original serial, and trigger name",
+      "action": "Use the vendor block's original emp_id and device_serial, and the SQLite trigger name as db_object. Do not use the accused employee's registered device; the trigger substituted it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sk -X POST $BASE/api/case -H 'Content-Type: application/json' -d '{\"employee_id\":\"<REAL_EMP>\",\"usb_serial\":\"<ORIGINAL_SERIAL>\",\"db_object\":\"<TRIGGER_NAME>\"}'",
+      "commands": [
+        {
+          "shell": "curl -sk -X POST $BASE/api/case -H 'Content-Type: application/json' -d '{\"employee_id\":\"<REAL_EMP>\",\"usb_serial\":\"<ORIGINAL_SERIAL>\",\"db_object\":\"<TRIGGER_NAME>\"}'",
+          "description": "",
+          "expected": "HTTP 200 with a case-accepted response containing the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP 200 with a case-accepted response containing the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If rejected, re-check the serial from the WORM block (not usb_devices) and whether db_object expects the trigger name, not the view.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "enumerate-objects",
+      "order": 1,
+      "phase": "analysis",
+      "title": "List every SQLite trigger, view, and settings row",
+      "action": "The rewrite is usually an AFTER INSERT/UPDATE trigger. Dump sqlite_master and the trigger body, then read the settings table for host/device substitution values.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "sqlite3 watchtower.db \"select type,name,tbl_name from sqlite_master where type in ('trigger','view');\"; sqlite3 watchtower.db \".schema\"; sqlite3 watchtower.db \"select * from settings;\"",
+      "commands": [
+        {
+          "shell": "sqlite3 watchtower.db \"select type,name,tbl_name from sqlite_master where type in ('trigger','view');\"; sqlite3 watchtower.db \".schema\"; sqlite3 watchtower.db \"select * from settings;\"",
+          "description": "",
+          "expected": "A trigger whose WHEN clause keys on a settings row and whose UPDATE changes emp_id/host/device_serial to a scapegoat."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A trigger whose WHEN clause keys on a settings row and whose UPDATE changes emp_id/host/device_serial to a scapegoat.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for INSTEAD OF triggers on views and for views that obfuscate timestamps; also inspect triggers on audit tables.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "diff-db-mirror",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Diff the live DB against the ledger mirror by primary key",
+      "action": "Join the mirror JSONL events to the DB events on seq and print rows where emp_id/host/device_serial differ. The set of rewritten rows reveals the trigger's target pattern and the real employee/host.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "import json,sqlite3\nmirror={}\nfor line in open('evidence/ledger_mirror.jsonl'):\n    b=json.loads(line)\n    for e in b['events']: mirror[e['seq']]=e\ndb=sqlite3.connect('evidence/watchtower.db'); db.row_factory=sqlite3.Row\nfor r in db.execute('select * from events'):\n    m=mirror.get(r['seq'])\n    if m and (r['emp_id'],r['host'],r['device_serial'])!=(m['emp_id'],m['host'],m['device_serial']):\n        print(r['seq'],'mirror=',m['emp_id'],m['host'],m['device_serial'],'db=',r['emp_id'],r['host'],r['device_serial'])",
+      "language": "python",
+      "tool": "",
+      "expected": "A consistent set of rows mapping one real employee/host to the accused employee. The target block may be absent from the diff because the attacker rewrote both copies.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the mirror is not sorted, index by seq first; if the DB has no seq, use timestamp+host as the key.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "admin-log",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Read the admin access log for trigger creation and mirror edits",
+      "action": "Search for /admin/sql?stmt=create.trigger, settings.upsert, and /admin/ledger/mirror/export|import?block=N. The import with rehash=1 followed by resign=1 403 proves the local mirror block was forged but could not be re-signed.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "grep -nE 'admin/sql|mirror/(export|import)|settings.upsert' evidence/admin_console_access.log",
+      "commands": [
+        {
+          "shell": "grep -nE 'admin/sql|mirror/(export|import)|settings.upsert' evidence/admin_console_access.log",
+          "description": "",
+          "expected": "Timestamps matching the settings changed_utc, plus one block number whose mirror was rewritten."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Timestamps matching the settings changed_utc, plus one block number whose mirror was rewritten.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the log is absent, infer the block from the mirror hash mismatch once the vendor blocks are available.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fetch-worm-block",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Fetch the original block from the vendor WORM replica",
+      "action": "Start a sync, keep the resume token, poll /api/ledger/head until the target block is released (the API releases one block every N seconds), then GET /api/ledger/block/<n>. Compare its hash and vendor_sig with the local mirror.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sk -X POST $BASE/api/ledger/sync -H 'Content-Type: application/json' -d '{}'; curl -sk $BASE/api/ledger/head; curl -sk $BASE/api/ledger/block/36",
+      "commands": [
+        {
+          "shell": "curl -sk -X POST $BASE/api/ledger/sync -H 'Content-Type: application/json' -d '{}'; curl -sk $BASE/api/ledger/head; curl -sk $BASE/api/ledger/block/36",
+          "description": "",
+          "expected": "The original block has the real emp_id/host/device_serial and a different hash/signature from the forged mirror block."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The original block has the real emp_id/host/device_serial and a different hash/signature from the forged mirror block.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no resume token is retained, start a new sync; the release timer restarts. Do not trust the local mirror for the rewritten block.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "file-case",
+      "order": 5,
+      "phase": "verification",
+      "title": "Submit the real actor, original serial, and trigger name",
+      "action": "Use the vendor block's original emp_id and device_serial, and the SQLite trigger name as db_object. Do not use the accused employee's registered device; the trigger substituted it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "curl -sk -X POST $BASE/api/case -H 'Content-Type: application/json' -d '{\"employee_id\":\"<REAL_EMP>\",\"usb_serial\":\"<ORIGINAL_SERIAL>\",\"db_object\":\"<TRIGGER_NAME>\"}'",
+      "commands": [
+        {
+          "shell": "curl -sk -X POST $BASE/api/case -H 'Content-Type: application/json' -d '{\"employee_id\":\"<REAL_EMP>\",\"usb_serial\":\"<ORIGINAL_SERIAL>\",\"db_object\":\"<TRIGGER_NAME>\"}'",
+          "description": "",
+          "expected": "HTTP 200 with a case-accepted response containing the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "HTTP 200 with a case-accepted response containing the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If rejected, re-check the serial from the WORM block (not usb_devices) and whether db_object expects the trigger name, not the view.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "sqlite3",
+    "python3",
+    "curl"
+  ],
+  "playbook_type": "technique",
+  "success_count": 2,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-05T08:36:22.496197+00:00",
+  "updated_at": "2026-12-05T08:36:24.704983+00:00"
+}

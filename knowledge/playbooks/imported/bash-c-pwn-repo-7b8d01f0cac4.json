@@ -1,0 +1,164 @@
+{
+  "id": "bash-c-pwn-repo-7b8d01f0cac4",
+  "technique_id": "TECH-A59D337CFA11847D",
+  "name": "通过调试解释fastbin中的UAF",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "http"
+  ],
+  "technologies": [
+    "Node.js",
+    "Python"
+  ],
+  "description": "ptmalloc2的基本知识，如chunk，bin，fastbin，prev_size，size等，重点是下图： 有几点需要注意： 1. prev_size块在前一chunk不为空时，是前一chunk的data区 2. malloc返回的是user data开始的地址，32位下，也即是chunk的起始地址+8(prev_size + size) 3. chunk的实际大小=malloc的参数+8（32位下）",
+  "concept": "ptmalloc2的基本知识，如chunk，bin，fastbin，prev_size，size等，重点是下图： 有几点需要注意： 1. prev_size块在前一chunk不为空时，是前一chunk的data区 2. malloc返回的是user data开始的地址，32位下，也即是chunk的起始地址+8(prev_size + size) 3. chunk的实际大小=malloc的参数+8（32位下）",
+  "objective": "Reproduce the documented solution for 通过调试解释fastbin中的UAF and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "什么是UAF",
+    "pwnable.tw_hacknote"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "bash-c/pwn_repo",
+    "url": "https://github.com/bash-c/pwn_repo/blob/871b9ed5a7e0152b70964f2d55e511bb80a76377/pwnable_hacknote/fastbin_uaf.md",
+    "author": "bash-c",
+    "license": "not stated",
+    "path": "pwnable_hacknote/fastbin_uaf.md",
+    "commit": "871b9ed5a7e0152b70964f2d55e511bb80a76377",
+    "retrieved_at": "2026-11-26T11:29:33.682869+00:00",
+    "content_sha256": "afa5dc42fecb5cbc86cc3246da46bfebf75df8c64e0d770d4522bcb50ae3798b",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "5b9857441f396c12b2f7d3f73603ffcecbd0d96ede92519938cbd3cf5aced455",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/bash-c/pwn_repo/blob/871b9ed5a7e0152b70964f2d55e511bb80a76377/pwnable_hacknote/fastbin_uaf.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/bash-c/pwn_repo/blob/871b9ed5a7e0152b70964f2d55e511bb80a76377/pwnable_hacknote/fastbin_uaf.md"
+  ],
+  "source_repository": "bash-c/pwn_repo",
+  "author": "bash-c",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:29:33.682912+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "通过调试解释fastbin中的UAF",
+      "general",
+      "Unknown"
+    ],
+    "services": [
+      "http"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "uaf",
+      "phase": "analysis",
+      "title": "什么是UAF",
+      "action": "也就是说，当free一个指针，但并没有将其置为null时，就可以通过修改这个指针的指向来搞事情了。 在fastbin中，free的chunk并不会与其他的空闲块合并也不会很快将其还给系统内核，系统希望供下一次申请内存的操作使用，写一个demo很容易就能发现。 具体怎么用呢？以pwnable.tw的hacknote这道题目为例展开分析",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "pwnable_hacknote [master] cat demo.c \n/* gcc demo.c -o demo */\n#include \n#include \n\nint main()\n{\n\tchar *p1 = (char *)malloc(0x10);\n\tprintf(\"p1 -> %p\\n\", p1);\n\tfree(p1);\n\tchar *p2 = (char *)malloc(0x10);\n\tprintf(\"p2 -> %p\\n\", p2);\n\n\treturn 0;\n}\npwnable_hacknote [master] ./demo \np1 -> 0x55bcd54ea010\np2 -> 0x55bcd54ea010\npwnable_hacknote [master]",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "pwnable.tw_hacknote",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pwnable-tw-hacknote",
+      "phase": "analysis",
+      "title": "pwnable.tw_hacknote",
+      "action": "保护机制 32位动态链接的程序，开启了栈溢出保护和NX，在栈的利用上就造成了困难 程序流程 通过运行程序结合IDA分析程序流程，很容易得出程序有添加，删除，打印note三个功能，其中添加最多添加5个note，note的数据结构如下： 这里简单介绍一下如何在IDA中恢复结构体，我习惯使用添加local types的方法。 识别出结构体的形式后，IDA中使用快捷键shift + F1切换到Local Types界面，insert键插入，输入结构体定义，点击OK添加，如下图： shift + F9，切换到Structures界面，insert键插入，点击Add standerd structure，在弹出的窗口中拖到最下边找到我们插入的结构体，选中点击OK，如下图： 切换到结构体所在的位置，y设置变量类型，如下图： 伪代码页重新F5，就能看到修复好结构体的高度还原的伪代码了，下边是修复前后的对比图 这样每个note在内存中的布局如下： note_chunk中的prev_size和size为chunk的meta data，记录了chunk的一些信息，\\*print和\\*content为两个指针",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct NODE\n{\n\tvoid (*print)(struct NODE *);\n\tchar *content;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "pwnable_hacknote [master●●] cat ~/pwndbg/check.sh \n#!/usr/bin/env bash\n\nchecksec $1\nfile $1\npwnable_hacknote [master●●] check hacknote \n[*] '/home/m4x/pwn_repo/pwnable_hacknote/hacknote'\n    Arch:     i386-32-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x8048000)\nhacknote: ELF 32-bit LSB executable, Intel 80386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, for GNU/Linux 2.6.32, BuildID[sha1]=a32de99816727a2ffa1fe5f4a324238b2d59a606, stripped",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "uaf",
+      "phase": "analysis",
+      "title": "什么是UAF",
+      "action": "也就是说，当free一个指针，但并没有将其置为null时，就可以通过修改这个指针的指向来搞事情了。 在fastbin中，free的chunk并不会与其他的空闲块合并也不会很快将其还给系统内核，系统希望供下一次申请内存的操作使用，写一个demo很容易就能发现。 具体怎么用呢？以pwnable.tw的hacknote这道题目为例展开分析",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "pwnable_hacknote [master] cat demo.c \n/* gcc demo.c -o demo */\n#include \n#include \n\nint main()\n{\n\tchar *p1 = (char *)malloc(0x10);\n\tprintf(\"p1 -> %p\\n\", p1);\n\tfree(p1);\n\tchar *p2 = (char *)malloc(0x10);\n\tprintf(\"p2 -> %p\\n\", p2);\n\n\treturn 0;\n}\npwnable_hacknote [master] ./demo \np1 -> 0x55bcd54ea010\np2 -> 0x55bcd54ea010\npwnable_hacknote [master]",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "pwnable.tw_hacknote",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "pwnable-tw-hacknote",
+      "phase": "analysis",
+      "title": "pwnable.tw_hacknote",
+      "action": "保护机制 32位动态链接的程序，开启了栈溢出保护和NX，在栈的利用上就造成了困难 程序流程 通过运行程序结合IDA分析程序流程，很容易得出程序有添加，删除，打印note三个功能，其中添加最多添加5个note，note的数据结构如下： 这里简单介绍一下如何在IDA中恢复结构体，我习惯使用添加local types的方法。 识别出结构体的形式后，IDA中使用快捷键shift + F1切换到Local Types界面，insert键插入，输入结构体定义，点击OK添加，如下图： shift + F9，切换到Structures界面，insert键插入，点击Add standerd structure，在弹出的窗口中拖到最下边找到我们插入的结构体，选中点击OK，如下图： 切换到结构体所在的位置，y设置变量类型，如下图： 伪代码页重新F5，就能看到修复好结构体的高度还原的伪代码了，下边是修复前后的对比图 这样每个note在内存中的布局如下： note_chunk中的prev_size和size为chunk的meta data，记录了chunk的一些信息，\\*print和\\*content为两个指针",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct NODE\n{\n\tvoid (*print)(struct NODE *);\n\tchar *content;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "pwnable_hacknote [master●●] cat ~/pwndbg/check.sh \n#!/usr/bin/env bash\n\nchecksec $1\nfile $1\npwnable_hacknote [master●●] check hacknote \n[*] '/home/m4x/pwn_repo/pwnable_hacknote/hacknote'\n    Arch:     i386-32-little\n    RELRO:    Partial RELRO\n    Stack:    Canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x8048000)\nhacknote: ELF 32-bit LSB executable, Intel 80386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, for GNU/Linux 2.6.32, BuildID[sha1]=a32de99816727a2ffa1fe5f4a324238b2d59a606, stripped",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "gdb",
+    "checksec",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:29:33.888337+00:00",
+  "updated_at": "2026-11-26T11:29:33.888351+00:00"
+}

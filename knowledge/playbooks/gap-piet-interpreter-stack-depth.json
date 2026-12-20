@@ -1,0 +1,367 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "Piet pwn",
+    "Piet 2",
+    "stack_depth corruption",
+    "esolang interpreter exploitation"
+  ],
+  "related_techniques": [
+    "vm-opcode-corruption",
+    "stack-pivot"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Piet opcode decode and interpreter handlers",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "stack_depth/roll corruption trace",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Pivot or control-flow proof",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "depth controlled",
+      "OOB write to saved rbp",
+      "Pivot/ROP and flag"
+    ],
+    "artifacts": [
+      "Piet program",
+      "gdb trace",
+      "ROP chain"
+    ],
+    "confidence": "medium"
+  },
+  "failure_modes": [
+    {
+      "symptom": "roll refuses the index",
+      "likely_cause": "depth not aligned with the stack top",
+      "alternative": "Adjust pushes or use up/down to fix depth",
+      "next_technique": "vm-opcode-corruption"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 60,
+    "max_minutes": 180,
+    "notes": "Encoding the Piet image and mapping the frame are the slow parts."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-piet-interpreter-stack-depth",
+  "technique_id": "TECH-CF3733BF8760A13B",
+  "name": "Piet interpreter — stack_depth corruption and forged-frame pivot",
+  "category": "pwn",
+  "schema_category": "",
+  "subcategory": "vm_exploitation",
+  "platform": "Piet esolang interpreter (C)",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Piet",
+    "C",
+    "ROP",
+    "x86-64"
+  ],
+  "description": "The interpreter stores stack_depth separately from the data stack. The up/down opcodes write it without bounds, and roll ignores d <= stack_depth. Setting depth to an arbitrary value turns push/pop into OOB read/write of the interpreter frame; roll can overwrite a saved rbp, producing a forged-frame pivot and leakless libc ROP.",
+  "concept": "Esolang opcodes that manipulate interpreter metadata (depth, roll) can become arbitrary native read/write when the metadata is trusted.",
+  "objective": "Use Piet opcodes to corrupt interpreter state and pivot to a controlled ROP frame.",
+  "prerequisites": [],
+  "indicators": [
+    "Piet interpreter challenge",
+    "up/down/roll opcodes manipulating stack_depth",
+    "Missing upper bound on depth",
+    "roll accepts d <= stack_depth"
+  ],
+  "flag_method": {
+    "method": "Pivot to a ROP chain and read the flag from a shell.",
+    "location": "Spawned shell or win function.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Esolang metadata (depth, roll) is a memory-corruption surface.",
+    "A forged saved rbp gives a pivot without a stack leak.",
+    "Encoding the program is part of the exploit; build a small emitter."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from 2026 CTF write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and mechanics extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T10:27:20.228243+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from 2026 CTF write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and mechanics extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      "Piet image/codel",
+      "stack_depth field",
+      "up/down/roll handlers",
+      "saved rbp overwrite"
+    ],
+    "services": [],
+    "os": "linux",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "disasm",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Disassemble the Piet program and interpreter",
+      "action": "Decode the image into opcodes and locate up/down/roll handlers in the binary.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npiet -t ./prog.png 2>&1 | head; objdump -d ./interp | grep -A20 -E 'case|roll|depth'",
+      "commands": [
+        {
+          "shell": "npiet -t ./prog.png 2>&1 | head; objdump -d ./interp | grep -A20 -E 'case|roll|depth'",
+          "description": "",
+          "expected": "Opcode sequence and the interpreter functions that mutate stack_depth."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Opcode sequence and the interpreter functions that mutate stack_depth.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Write a small Piet encoder to emit the needed opcodes directly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "depth",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Set stack_depth to a target index",
+      "action": "Emit up/down operations until depth points at the saved rbp or return slot.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# emit N 'up' ops to raise stack_depth\nprog = piet_program([('up', n), ('push', value), ('roll', d, n)])",
+      "language": "python",
+      "tool": "",
+      "expected": "depth equals the index of the target native slot.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Account for pushes that also change depth.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "roll",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Use roll to write out of bounds",
+      "action": "Exploit the missing d <= stack_depth check to move a value onto the saved rbp.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gdb -q ./interp -ex 'b roll_handler' -ex run",
+      "commands": [
+        {
+          "shell": "gdb -q ./interp -ex 'b roll_handler' -ex run",
+          "description": "",
+          "expected": "Saved rbp/return overwritten with the chosen value."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Saved rbp/return overwritten with the chosen value.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a negative roll count or a depth larger than the stack to reach the frame.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pivot",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Forge the frame and pivot",
+      "action": "Leave the function so the corrupted saved rbp is loaded, then return into a controlled frame.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# place a fake frame in writable memory, overwrite saved rbp with its address\n# next 'leave; ret' pivots rsp to the fake frame\nrop = p64(pop_rdi) + p64(binsh) + p64(system)",
+      "language": "python",
+      "tool": "",
+      "expected": "Pivot to the fake frame and execute the ROP chain.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If rbp is not usable, overwrite the return address directly with roll.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "disasm",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Disassemble the Piet program and interpreter",
+      "action": "Decode the image into opcodes and locate up/down/roll handlers in the binary.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "npiet -t ./prog.png 2>&1 | head; objdump -d ./interp | grep -A20 -E 'case|roll|depth'",
+      "commands": [
+        {
+          "shell": "npiet -t ./prog.png 2>&1 | head; objdump -d ./interp | grep -A20 -E 'case|roll|depth'",
+          "description": "",
+          "expected": "Opcode sequence and the interpreter functions that mutate stack_depth."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Opcode sequence and the interpreter functions that mutate stack_depth.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Write a small Piet encoder to emit the needed opcodes directly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "depth",
+      "order": 2,
+      "phase": "exploitation",
+      "title": "Set stack_depth to a target index",
+      "action": "Emit up/down operations until depth points at the saved rbp or return slot.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# emit N 'up' ops to raise stack_depth\nprog = piet_program([('up', n), ('push', value), ('roll', d, n)])",
+      "language": "python",
+      "tool": "",
+      "expected": "depth equals the index of the target native slot.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Account for pushes that also change depth.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "roll",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Use roll to write out of bounds",
+      "action": "Exploit the missing d <= stack_depth check to move a value onto the saved rbp.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "gdb -q ./interp -ex 'b roll_handler' -ex run",
+      "commands": [
+        {
+          "shell": "gdb -q ./interp -ex 'b roll_handler' -ex run",
+          "description": "",
+          "expected": "Saved rbp/return overwritten with the chosen value."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Saved rbp/return overwritten with the chosen value.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use a negative roll count or a depth larger than the stack to reach the frame.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "pivot",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Forge the frame and pivot",
+      "action": "Leave the function so the corrupted saved rbp is loaded, then return into a controlled frame.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "# place a fake frame in writable memory, overwrite saved rbp with its address\n# next 'leave; ret' pivots rsp to the fake frame\nrop = p64(pop_rdi) + p64(binsh) + p64(system)",
+      "language": "python",
+      "tool": "",
+      "expected": "Pivot to the fake frame and execute the ROP chain.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If rbp is not usable, overwrite the return address directly with roll.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "gdb",
+    "pwntools",
+    "npiet"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T10:27:20.228694+00:00",
+  "updated_at": "2026-12-02T10:27:20.228704+00:00"
+}

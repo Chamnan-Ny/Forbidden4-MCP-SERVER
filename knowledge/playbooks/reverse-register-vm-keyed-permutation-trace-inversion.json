@@ -1,0 +1,420 @@
+{
+  "schema_version": "1.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "Disassembly or decompilation of the VM dispatch loop and handler set",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Decoded instruction trace and target 16-byte state",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered input verified by forward execution to the target",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "runtime",
+      "description": "Local binary or authorized service accepted the recovered input",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 30,
+    "max_minutes": 120,
+    "notes": "Most time is mapping the dispatch/handlers and validating block-repeat and branch semantics; inversion itself is fast."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "reverse-register-vm-keyed-permutation-trace-inversion",
+  "technique_id": "TECH-53BA5AA34767511D",
+  "name": "Custom register-VM keyed permutation — branch-decision trace inversion",
+  "category": "reverse",
+  "schema_category": "",
+  "subcategory": "custom_vm",
+  "platform": "Stripped PIE ELF with a keyed bytecode register VM (CTF reverse)",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "x86-64",
+    "ELF",
+    "custom VM",
+    "ARX",
+    "bytecode"
+  ],
+  "description": "A wrapper supplies a keyed bytecode program plus a 16-byte target. The binary decodes the wrapper into instruction words, derives an S-box from a seed, and runs a small register VM whose primitives are invertible (add/sub/xor/rotates/odd multiply/swap/not/mix). A state-dependent skip opcode and a block-repeat opcode add control flow. Instead of brute-forcing the 16-byte input, invert the finalizer, enumerate the state-dependent branch decisions, replay the resulting instruction trace backward, and verify the recovered input forward.",
+  "concept": "Recover the exact input accepted by a keyed register-VM checker by inverting its instruction trace and enumerating branch decisions.",
+  "objective": "Recover the exact input accepted by a keyed register-VM checker by inverting its instruction trace and enumerating branch decisions.",
+  "prerequisites": [],
+  "indicators": [
+    "Protocol asks for WRAP <hex>, TARGET <hex>, APPLE <hex> or similar keyed bytecode plus target",
+    "Wrapper starts with a magic value, a seed, a count, packed instruction words, and a checksum",
+    "An S-box/permutation is generated from the seed with an LCG Fisher-Yates shuffle",
+    "Dispatch table with ~16 tiny subroutines operating on four 32-bit registers",
+    "Subroutines implement add/sub/xor/rol/ror/mul-by-odd/swap/not/mix",
+    "A conditional-skip opcode reads a bit of the current state; a block-repeat opcode repeats a sub-range",
+    "A finalizer applies a fixed ARX round before memcmp against the target",
+    "A debug environment variable prints a decoy flag-shaped string"
+  ],
+  "flag_method": {
+    "method": "Recover each box's 16-byte input by inverting the keyed VM trace, submit it to the service, and read the flag printed after the final box.",
+    "location": "The remote service prints the flag after all boxes are accepted; the local binary's debug string is a decoy.",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A debug environment variable that prints a flag-shaped string can be a decoy; always check the normal validation path and the remote service.",
+    "When every VM state primitive is invertible, inversion from the target is dramatically faster than searching the input space.",
+    "State-dependent branches do not prevent inversion: enumerate their decisions, build each trace, and let the forward check reject inconsistent candidates.",
+    "Instrumenting the interpreter with gdb and logging (program, operands, register state) is the fastest way to validate a hand-written emulator.",
+    "Block-repeat and conditional-skip semantics must be modeled exactly; off-by-one block ends or a wrong bit index produce no solutions.",
+    "Keep the finalizer inverse separate from the wrapper inverse and verify both with the real binary."
+  ],
+  "negative_results": [],
+  "source": {},
+  "source_urls": [],
+  "source_repository": "",
+  "author": "",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Validated on a stripped x86-64 PIE keyed register VM. The Python emulator matched the binary's final output for known inputs, the recovered apples passed the local memcmp, and the remote TLS service accepted all 24 boxes and printed the flag. No live flag is stored here.",
+    "evidence": "Local success message and memcmp equality; remote service advanced through 24/24 boxes and printed the flag.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-04T05:25:31.392164+00:00"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Validated on a stripped x86-64 PIE keyed register VM. The Python emulator matched the binary's final output for known inputs, the recovered apples passed the local memcmp, and the remote TLS service accepted all 24 boxes and printed the flag. No live flag is stored here. Local success message and memcmp equality; remote service advanced through 24/24 boxes and printed the flag.",
+  "when": {
+    "signals": [
+      "Stripped binary with a small dispatch loop and a 16-entry jump table",
+      "Input is 16 bytes compared to a 16-byte target after a keyed transformation",
+      "Per-box time limit makes 2^128 search impossible but inversion milliseconds-fast",
+      "VM operations are all invertible and branches depend only on current register bits"
+    ],
+    "not_for": [],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage and identify the keyed VM",
+      "action": "Inspect the ELF, strings, and the validation path. Identify the WRAP/TARGET/APPLE protocol, the magic/seed/count/checksum wrapper layout, and the final memcmp. Note any debug print that returns a decoy flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "file apple; checksec --file=apple; strings -a apple | head -100; objdump -d -Mintel apple | grep -nE 'memcmp|getenv|sscanf'",
+      "commands": [
+        {
+          "shell": "file apple; checksec --file=apple; strings -a apple | head -100; objdump -d -Mintel apple | grep -nE 'memcmp|getenv|sscanf'",
+          "description": "",
+          "expected": "A stripped PIE with an embedded bytecode interpreter, a 16-byte final comparison, and a debug-only decoy string."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A stripped PIE with an embedded bytecode interpreter, a 16-byte final comparison, and a debug-only decoy string.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use rizin/Ghidra to decompile the function referenced by the input prompt and the memcmp call site.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-wrapper",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Decode the wrapper and S-box",
+      "action": "Parse the wrapper: magic, little-endian seed, 16-bit instruction count, packed 32-bit instruction words, and trailing checksum. Rebuild the S-box with the same seed/LCG Fisher-Yates shuffle. Derive each instruction's opcode, register indices, byte immediate, 16-bit field, and 32-bit mixed immediate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "seed = u32(wrap[4:8]); n = u16(wrap[8:10]); words = u32list(wrap[10:10+4*n])\nsbox = fisher_yates(identity16, seed)\n# verify FNV-style checksum before trusting the wrapper",
+      "language": "python",
+      "tool": "",
+      "expected": "A decoded instruction list and a valid wrapper checksum.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Dump the runtime S-box and key array with gdb after the init_array constructor and compare with the Python decoder.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map-vm",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Map the VM primitives and control flow",
+      "action": "Disassemble the interpreter and each dispatch case. Record exact operand semantics and the finalizer. Identify the conditional-skip opcode (reads a bit of a register and advances 2..5 instructions) and the block-repeat opcode (repeats a sub-range a fixed number of times, with a depth limit).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A table of invertible primitives plus the skip and repeat semantics.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Instrument the interpreter with gdb, logging the program number, operands, and register state at every call for a known input, then match the trace to the decoder.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert the finalizer and enumerate branch decisions",
+      "action": "Invert the finalizer round symbolically/concretely to obtain the required wrapper output state. Enumerate the decisions of the state-dependent skip instructions (the first box had 7 static sites, so at most 2^7 traces). For each decision map, build the concrete instruction trace including repeated blocks, then apply the inverse of every primitive in reverse order to obtain a candidate input. Accept only candidates whose forward execution equals the target.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "state = inv_finalizer(target_words)\nfor decisions in product([0,1], repeat=len(branch_sites)):\n    trace = build_trace(instructions, decisions)\n    st = list(state)\n    for pc, prog, args in reversed(trace):\n        inv_apply(st, prog, args)\n    if finalizer(execute_wrapper(st)) == target_words:\n        return st",
+      "language": "python",
+      "tool": "",
+      "expected": "A unique 16-byte input per box, verified by forward execution.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the wrapper aborts on a trap opcode, model the abort as an early stop; if a branch is skipped, its decision is irrelevant. For larger branch counts use z3 with path conditions instead of full enumeration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-remote",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify locally and against the service",
+      "action": "Run the local binary with the recovered input and confirm the success message/memcmp equality. Then drive the TLS service: read each WRAP/TARGET pair, solve, send the apple, and repeat until the service prints the final flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "printf 'WRAP ...\\nTARGET ...\\nAPPLE ...\\n' | ./apple",
+      "commands": [
+        {
+          "shell": "printf 'WRAP ...\\nTARGET ...\\nAPPLE ...\\n' | ./apple",
+          "description": "",
+          "expected": "The local binary accepts the input and the remote service advances through all boxes and prints the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The local binary accepts the input and the remote service advances through all boxes and prints the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a box is rejected, re-check the finalizer inverse, the block-repeat end/count, the byte-swap vs rotate semantics, and the bit used by the conditional skip.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "triage",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Triage and identify the keyed VM",
+      "action": "Inspect the ELF, strings, and the validation path. Identify the WRAP/TARGET/APPLE protocol, the magic/seed/count/checksum wrapper layout, and the final memcmp. Note any debug print that returns a decoy flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "file apple; checksec --file=apple; strings -a apple | head -100; objdump -d -Mintel apple | grep -nE 'memcmp|getenv|sscanf'",
+      "commands": [
+        {
+          "shell": "file apple; checksec --file=apple; strings -a apple | head -100; objdump -d -Mintel apple | grep -nE 'memcmp|getenv|sscanf'",
+          "description": "",
+          "expected": "A stripped PIE with an embedded bytecode interpreter, a 16-byte final comparison, and a debug-only decoy string."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "A stripped PIE with an embedded bytecode interpreter, a 16-byte final comparison, and a debug-only decoy string.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use rizin/Ghidra to decompile the function referenced by the input prompt and the memcmp call site.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decode-wrapper",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Decode the wrapper and S-box",
+      "action": "Parse the wrapper: magic, little-endian seed, 16-bit instruction count, packed 32-bit instruction words, and trailing checksum. Rebuild the S-box with the same seed/LCG Fisher-Yates shuffle. Derive each instruction's opcode, register indices, byte immediate, 16-bit field, and 32-bit mixed immediate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "seed = u32(wrap[4:8]); n = u16(wrap[8:10]); words = u32list(wrap[10:10+4*n])\nsbox = fisher_yates(identity16, seed)\n# verify FNV-style checksum before trusting the wrapper",
+      "language": "python",
+      "tool": "",
+      "expected": "A decoded instruction list and a valid wrapper checksum.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Dump the runtime S-box and key array with gdb after the init_array constructor and compare with the Python decoder.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "map-vm",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Map the VM primitives and control flow",
+      "action": "Disassemble the interpreter and each dispatch case. Record exact operand semantics and the finalizer. Identify the conditional-skip opcode (reads a bit of a register and advances 2..5 instructions) and the block-repeat opcode (repeats a sub-range a fixed number of times, with a depth limit).",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A table of invertible primitives plus the skip and repeat semantics.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Instrument the interpreter with gdb, logging the program number, operands, and register state at every call for a known input, then match the trace to the decoder.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "invert",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Invert the finalizer and enumerate branch decisions",
+      "action": "Invert the finalizer round symbolically/concretely to obtain the required wrapper output state. Enumerate the decisions of the state-dependent skip instructions (the first box had 7 static sites, so at most 2^7 traces). For each decision map, build the concrete instruction trace including repeated blocks, then apply the inverse of every primitive in reverse order to obtain a candidate input. Accept only candidates whose forward execution equals the target.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "state = inv_finalizer(target_words)\nfor decisions in product([0,1], repeat=len(branch_sites)):\n    trace = build_trace(instructions, decisions)\n    st = list(state)\n    for pc, prog, args in reversed(trace):\n        inv_apply(st, prog, args)\n    if finalizer(execute_wrapper(st)) == target_words:\n        return st",
+      "language": "python",
+      "tool": "",
+      "expected": "A unique 16-byte input per box, verified by forward execution.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the wrapper aborts on a trap opcode, model the abort as an early stop; if a branch is skipped, its decision is irrelevant. For larger branch counts use z3 with path conditions instead of full enumeration.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "verify-remote",
+      "order": 5,
+      "phase": "verification",
+      "title": "Verify locally and against the service",
+      "action": "Run the local binary with the recovered input and confirm the success message/memcmp equality. Then drive the TLS service: read each WRAP/TARGET pair, solve, send the apple, and repeat until the service prints the final flag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "printf 'WRAP ...\\nTARGET ...\\nAPPLE ...\\n' | ./apple",
+      "commands": [
+        {
+          "shell": "printf 'WRAP ...\\nTARGET ...\\nAPPLE ...\\n' | ./apple",
+          "description": "",
+          "expected": "The local binary accepts the input and the remote service advances through all boxes and prints the flag."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The local binary accepts the input and the remote service advances through all boxes and prints the flag.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If a box is rejected, re-check the finalizer inverse, the block-repeat end/count, the byte-swap vs rotate semantics, and the bit used by the conditional skip.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "ghidra",
+    "rizin",
+    "gdb"
+  ],
+  "playbook_type": "technique",
+  "success_count": 1,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-04T05:25:31.393100+00:00",
+  "updated_at": "2026-12-04T07:22:53.241955+00:00"
+}

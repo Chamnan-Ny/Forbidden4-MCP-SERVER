@@ -1,0 +1,127 @@
+{
+  "id": "maple3142-my-ctf-challenges-80ba484061f3",
+  "technique_id": "TECH-E503BF930BD0482D",
+  "name": "B64DLE",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "AIS 3 Pre Exam 2022",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python",
+    ".NET"
+  ],
+  "description": "Wordle is too boring? Try this base64 wordle variant!",
+  "concept": "Wordle is too boring? Try this base64 wordle variant!",
+  "objective": "Reproduce the documented solution for B64DLE and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Pickle"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "maple3142/My-CTF-Challenges",
+    "url": "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/B64DLE/README.md",
+    "author": "maple3142",
+    "license": "not stated",
+    "path": "AIS3 Pre-exam 2022/B64DLE/README.md",
+    "commit": "7b3e786a2c20812f4da23536c7817bdfe8113dd6",
+    "retrieved_at": "2026-11-26T11:13:53.610569+00:00",
+    "content_sha256": "06fcae3929a5f20e8c564f7ba0270e3ea6bafb1de16947b8340e7a648b2ef90f",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "41f95263fda044f4dd65dce72f9bc9b81c27df119ee640b8b7e9a4b87736f406",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/B64DLE/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/maple3142/My-CTF-Challenges/blob/7b3e786a2c20812f4da23536c7817bdfe8113dd6/AIS3%20Pre-exam%202022/B64DLE/README.md"
+  ],
+  "source_repository": "maple3142/My-CTF-Challenges",
+  "author": "maple3142",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T11:13:53.610602+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "B64DLE",
+      "encoding",
+      "AIS 3 Pre Exam 2022"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "pickle",
+      "phase": "analysis",
+      "title": "Pickle",
+      "action": "然而 restricted_loads 限制非常的嚴格，只允許將 main.Player 給載入進來，所以這就我所知是沒有 RCE 的方法的。不過可以看到 Player.repr 裡面使用了 str.format，如果 profile_tmpl 是可控的話有 leak 出其他資料的機會: Python format string vulnerabilities。 從 pickle.dumps 出來的 Player 物件可知它是使用 REDUCE 把 Player 當作 constructor 呼叫的，沒有辦法設置 profile_tmpl 的值。繞過方法就是使用 pickle 的 BUILD 功能，它能夠讓你直接設定 dict 的內容，所以就能繞過 constructor 的限制控制 profile_tmpl 了。這邊要生成 payload 的話可以不用自己弄，只需要把 Player.reduce 刪除之後它自己就會改用 BUILD 來處理了。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "class Player:\n    def __init__(self, name, wins=0, words=[]):\n        self.name = name\n        self.wins = wins\n        self.words = words\n        self.profile_tmpl = \"=== Player {user.name} ===\\nWins: {user.wins}\\nGuessed words: {user.words}\\n\"\n\n    def __repr__(self):\n        return self.profile_tmpl.format(user=self)\n\n    def __reduce__(self):\n        return (\n            Player,\n            (\n                self.name,\n                self.wins,\n                self.words,\n            ),\n        )\n\nclass RestrictedUnpickler(pickle.Unpickler):\n    def find_class(self, module, name):\n        if module == __name__ and name == \"Player\":\n            return Player\n        raise pickle.UnpicklingError(\"global '%s.%s' is forbidden\" % (module, name))\n\ndef restricted_loads(s):\n    return RestrictedUnpickler(io.BytesIO(s)).load()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "pickle",
+      "phase": "analysis",
+      "title": "Pickle",
+      "action": "然而 restricted_loads 限制非常的嚴格，只允許將 main.Player 給載入進來，所以這就我所知是沒有 RCE 的方法的。不過可以看到 Player.repr 裡面使用了 str.format，如果 profile_tmpl 是可控的話有 leak 出其他資料的機會: Python format string vulnerabilities。 從 pickle.dumps 出來的 Player 物件可知它是使用 REDUCE 把 Player 當作 constructor 呼叫的，沒有辦法設置 profile_tmpl 的值。繞過方法就是使用 pickle 的 BUILD 功能，它能夠讓你直接設定 dict 的內容，所以就能繞過 constructor 的限制控制 profile_tmpl 了。這邊要生成 payload 的話可以不用自己弄，只需要把 Player.reduce 刪除之後它自己就會改用 BUILD 來處理了。",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "class Player:\n    def __init__(self, name, wins=0, words=[]):\n        self.name = name\n        self.wins = wins\n        self.words = words\n        self.profile_tmpl = \"=== Player {user.name} ===\\nWins: {user.wins}\\nGuessed words: {user.words}\\n\"\n\n    def __repr__(self):\n        return self.profile_tmpl.format(user=self)\n\n    def __reduce__(self):\n        return (\n            Player,\n            (\n                self.name,\n                self.wins,\n                self.words,\n            ),\n        )\n\nclass RestrictedUnpickler(pickle.Unpickler):\n    def find_class(self, module, name):\n        if module == __name__ and name == \"Player\":\n            return Player\n        raise pickle.UnpicklingError(\"global '%s.%s' is forbidden\" % (module, name))\n\ndef restricted_loads(s):\n    return RestrictedUnpickler(io.BytesIO(s)).load()",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T11:13:53.807100+00:00",
+  "updated_at": "2026-11-26T11:13:53.807112+00:00"
+}

@@ -1,0 +1,423 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "SQLite WAL",
+    "write-ahead log recovery",
+    "uncheckpointed frames"
+  ],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "SQLite database plus -wal/-shm files",
+      "required": true,
+      "source": "disk/backup"
+    },
+    {
+      "kind": "output",
+      "description": "WAL frame dump or recovered row",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [
+    {
+      "kind": "tool",
+      "description": "sqlite3 is installed",
+      "command": "sqlite3 --version",
+      "expected": "version output"
+    }
+  ],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Deleted row recovered and readable"
+    ],
+    "artifacts": [
+      "recovered row/page dump"
+    ],
+    "confidence": "high when WAL is uncheckpointed"
+  },
+  "failure_modes": [
+    {
+      "symptom": "WAL has no readable pages",
+      "likely_cause": "Checkpoint/truncate occurred",
+      "alternative": "Carve freelist pages from the main DB",
+      "next_technique": "SQLite freelist carving"
+    }
+  ],
+  "difficulty_rationale": "Requires the listed tooling and a correctly scoped lab target; steps are mechanical once prerequisites are met.",
+  "estimated_time": {
+    "min_minutes": 15,
+    "max_minutes": 45,
+    "notes": "Assumes authorized lab and tools installed."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "forensics-sqlite-wal-recovery-solver",
+  "technique_id": "TECH-D5C42BDE76BB03F4",
+  "name": "SQLite WAL recovery — recover erased rows from uncheckpointed frames",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "browser",
+  "platform": "Mobile/desktop SQLite forensics",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "SQLite WAL",
+    "iTunes backup",
+    "mobile forensics"
+  ],
+  "description": "Recover deleted or overwritten SQLite rows from a write-ahead log when the database was copied before checkpointing.",
+  "concept": "Recover erased SQLite rows from uncheckpointed write-ahead-log frames when the main database was copied cold.",
+  "objective": "Extract the pre-deletion row from a -wal file and reconstruct the record.",
+  "prerequisites": [
+    "sqlite3",
+    "Python 3",
+    "Hex/strings tooling"
+  ],
+  "indicators": [
+    "notes.sqlite-wal sidecar present",
+    "Main DB table or row missing",
+    "Cold copy or iTunes backup",
+    "-shm file present"
+  ],
+  "flag_method": {
+    "method": "Read the recovered note/row for the flag or key material",
+    "location": "recovered WAL page",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A cold copy may preserve WAL frames that a live DB would checkpoint.",
+    "Frame size is 24 + page_size."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "DHRUV-MULANI/zero-trace-ctf-writeups",
+    "url": "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Mobile/Ouroboros_Writeup.md",
+    "author": "DHRUV-MULANI",
+    "license": "see repository",
+    "path": "Mobile/Ouroboros_Writeup.md",
+    "commit": "1d1ac62c4855690109197871d1eea9d5e4b35b71",
+    "retrieved_at": "2026-11-28",
+    "source_urls": [
+      "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Mobile/Ouroboros_Writeup.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Mobile/Ouroboros_Writeup.md"
+  ],
+  "source_repository": "DHRUV-MULANI/zero-trace-ctf-writeups",
+  "author": "DHRUV-MULANI",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public source document. Not independently executed in this environment.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "source_document",
+    "reviewer": "",
+    "updated_at": "2026-11-28T08:19:39.413992+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public source document. Not independently executed in this environment.",
+  "when": {
+    "signals": [
+      "notes.sqlite-wal present",
+      "main DB missing table/row",
+      "iTunes backup or cold copy",
+      "WAL/SHM files present"
+    ],
+    "not_for": [
+      "WAL already checkpointed and truncated"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "confirm-the-wal-is-present",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the WAL is present",
+      "action": "Inspect the DB and sidecar files; check page size and WAL header.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "file notes.sqlite notes.sqlite-wal && xxd -l 32 notes.sqlite-wal",
+      "commands": [
+        {
+          "shell": "file notes.sqlite notes.sqlite-wal && xxd -l 32 notes.sqlite-wal",
+          "description": "",
+          "expected": "SQLite WAL header and 4096-byte page size"
+        }
+      ],
+      "code": "# WAL header is 32 bytes; each frame is 24-byte frame header + page_size data.\n# In the source case: page_size=4096, frame_size=4120, 13 frames.",
+      "language": "bash",
+      "tool": "",
+      "expected": "SQLite WAL header and 4096-byte page size",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for -shm and journal files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 30,
+      "risk": "low"
+    },
+    {
+      "id": "show-what-the-main-db-lost",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Show what the main DB lost",
+      "action": "Dump the main database to confirm the table/row is absent.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sqlite3 notes.sqlite '.dump'",
+      "commands": [
+        {
+          "shell": "sqlite3 notes.sqlite '.dump'",
+          "description": "",
+          "expected": "only schema/meta remains"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "only schema/meta remains",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Query sqlite_master for the missing table.",
+      "failure_alternatives": [],
+      "timeout_seconds": 30,
+      "risk": "low"
+    },
+    {
+      "id": "parse-wal-frames",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Parse WAL frames",
+      "action": "Walk frames (24-byte header + page_size) and extract page images; scan for the deleted row.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 parse_wal.py notes.sqlite-wal",
+      "commands": [
+        {
+          "shell": "python3 parse_wal.py notes.sqlite-wal",
+          "description": "",
+          "expected": "frame pages with printable deleted row"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "frame pages with printable deleted row",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings -el or a hex editor around candidate pages.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-and-validate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Reconstruct and validate",
+      "action": "Rebuild a temporary DB from the recovered page or extract the row text and verify schema/rowid.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sqlite3 recovered.db '.dump' | grep -i '<TABLE>'",
+      "commands": [
+        {
+          "shell": "sqlite3 recovered.db '.dump' | grep -i '<TABLE>'",
+          "description": "",
+          "expected": "deleted row recovered with expected rowid"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "deleted row recovered with expected rowid",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the WAL page image directly for string recovery.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "confirm-the-wal-is-present",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Confirm the WAL is present",
+      "action": "Inspect the DB and sidecar files; check page size and WAL header.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "file notes.sqlite notes.sqlite-wal && xxd -l 32 notes.sqlite-wal",
+      "commands": [
+        {
+          "shell": "file notes.sqlite notes.sqlite-wal && xxd -l 32 notes.sqlite-wal",
+          "description": "",
+          "expected": "SQLite WAL header and 4096-byte page size"
+        }
+      ],
+      "code": "# WAL header is 32 bytes; each frame is 24-byte frame header + page_size data.\n# In the source case: page_size=4096, frame_size=4120, 13 frames.",
+      "language": "bash",
+      "tool": "",
+      "expected": "SQLite WAL header and 4096-byte page size",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check for -shm and journal files.",
+      "failure_alternatives": [],
+      "timeout_seconds": 30,
+      "risk": "low"
+    },
+    {
+      "id": "show-what-the-main-db-lost",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Show what the main DB lost",
+      "action": "Dump the main database to confirm the table/row is absent.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sqlite3 notes.sqlite '.dump'",
+      "commands": [
+        {
+          "shell": "sqlite3 notes.sqlite '.dump'",
+          "description": "",
+          "expected": "only schema/meta remains"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "only schema/meta remains",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Query sqlite_master for the missing table.",
+      "failure_alternatives": [],
+      "timeout_seconds": 30,
+      "risk": "low"
+    },
+    {
+      "id": "parse-wal-frames",
+      "order": 3,
+      "phase": "exploitation",
+      "title": "Parse WAL frames",
+      "action": "Walk frames (24-byte header + page_size) and extract page images; scan for the deleted row.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "python3 parse_wal.py notes.sqlite-wal",
+      "commands": [
+        {
+          "shell": "python3 parse_wal.py notes.sqlite-wal",
+          "description": "",
+          "expected": "frame pages with printable deleted row"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "frame pages with printable deleted row",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use strings -el or a hex editor around candidate pages.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    },
+    {
+      "id": "reconstruct-and-validate",
+      "order": 4,
+      "phase": "verification",
+      "title": "Reconstruct and validate",
+      "action": "Rebuild a temporary DB from the recovered page or extract the row text and verify schema/rowid.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "sqlite3 recovered.db '.dump' | grep -i '<TABLE>'",
+      "commands": [
+        {
+          "shell": "sqlite3 recovered.db '.dump' | grep -i '<TABLE>'",
+          "description": "",
+          "expected": "deleted row recovered with expected rowid"
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "deleted row recovered with expected rowid",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use the WAL page image directly for string recovery.",
+      "failure_alternatives": [],
+      "timeout_seconds": 120,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "sqlite3",
+    "xxd",
+    "python3",
+    "strings"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://github.com/DHRUV-MULANI/zero-trace-ctf-writeups/blob/1d1ac62c4855690109197871d1eea9d5e4b35b71/Mobile/Ouroboros_Writeup.md",
+      "name": "SQLite WAL recovery — recover erased rows from uncheckpointed frames",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-28T00:00:00Z",
+      "note": "New solver-grade technique imported from public source; confirm accuracy and test in an authorized lab before promoting."
+    }
+  ],
+  "created_at": "2026-11-28T08:19:39.414162+00:00",
+  "updated_at": "2026-11-28T08:23:35.578470+00:00"
+}

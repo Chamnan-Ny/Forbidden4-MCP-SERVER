@@ -1,0 +1,163 @@
+{
+  "id": "airp0wer-alfactf2026-writeups-ab93691e0036",
+  "technique_id": "TECH-434CF69B327A89E1",
+  "name": "solver",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Angular"
+  ],
+  "description": "Information-optimal Monte-Carlo binary search on the sphere.",
+  "concept": "Information-optimal Monte-Carlo binary search on the sphere.",
+  "objective": "Use the documented solver script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "solver",
+    "miscellaneous",
+    "Angular"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "AirP0WeR/alfactf2026-writeups",
+    "url": "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/findmyring/solve/solver.py",
+    "author": "AirP0WeR",
+    "license": "MIT",
+    "path": "findmyring/solve/solver.py",
+    "commit": "102afb85e54e110ec842c864da9b7dbde45dfe9f",
+    "retrieved_at": "2026-11-27T10:17:31.415721+00:00",
+    "content_sha256": "6a86caba4b542b71dfe24f21615893f5e423ea33cbd8dec3856974a2671d8620",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "c3c60fbaf25e621daa39c24ca10a85ae3e08c0fcb0062c99522231758eafa6d8",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: invalid syntax (<step-2>, line 28)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/findmyring/solve/solver.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/AirP0WeR/alfactf2026-writeups/blob/102afb85e54e110ec842c864da9b7dbde45dfe9f/findmyring/solve/solver.py"
+  ],
+  "source_repository": "AirP0WeR/alfactf2026-writeups",
+  "author": "AirP0WeR",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:17:31.415805+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "solver",
+      "miscellaneous",
+      "Angular"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Information-optimal Monte-Carlo binary search on the sphere.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solver",
+      "phase": "exploitation",
+      "title": "solver",
+      "action": "Run the documented solver script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "\"\"\"Information-optimal Monte-Carlo binary search on the sphere.\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Callable, Iterable\n\nimport numpy as np\n\nfrom sphere import (\n    cluster_diameter_m,\n    haversine_m,\n    sample_uniform_sphere,\n    spherical_centroid,\n)\n\n@dataclass\nclass Probe:\n    lat: float\n    lon: float\n    radius_m: float\n    found: bool\n\n# Oracle takes (lat, lon, radius_m) and returns (found: bool, attempts_left: int|None).\nOracle = Callable[[float, float, float], tuple[bool, int | None]]\n\ndef _apply_constraint(lat: np.ndarray, lon: np.ndarray, p: Probe) -> np.ndarray:\n    d = haversine_m(p.lat, p.lon, lat, lon)\n    return d  p.radius_m\n\ndef _resample(\n    constraints: Iterable[Probe],\n    target: int,\n    rng: np.random.Generator,\n    bbox_center_lat: float,\n    bbox_center_lon: float,\n    bbox_radius_m: float,\n    *,\n    max_batches: int = 60,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generate ~target points satisfying every probe constraint.\n\n    Strategy: rejection sampling around current centroid with progressively\n    tighter proposal cap. The cap is parameterised by `bbox_radius_m`; we\n    sample uniformly inside that cap and keep points satisfying all probes.\n    \"\"\"\n    constraints = list(constraints)\n    kept_lat: list[np.ndarray] = []\n    kept_lon: list[np.ndarray] = []\n    kept = 0\n\n    # Sample uniformly inside a cap of given angular radius around (clat, clon).\n    # Use the formula: pick cos(theta) uniform in [cos(alpha), 1], phi uniform [0, 2π].\n    # Then rotate from north pole to (clat, clon).\n    alpha = bbox_radius_m / 6_371_000.0  # angular radius (radians)\n    cos_alpha = float(np.cos(alpha))\n\n    # Rotation: from north pole frame → (clat, clon)\n    clat = np.deg2rad(bbox_center_lat)\n    clon = np.deg2rad(bbox_center_lon)\n    # Build rotation matrix that maps (0,0,1) → centre vector.\n    cv = np.array(\n        [np.cos(clat) * np.cos(clon), np.cos(clat) * np.sin(clon), np.sin(clat)]\n    )\n    # Pick any axis perpendicular to z-axis and cv to rotate around.\n    # Use Rodrigues with axis = z × cv normalised.\n    z = np.array([0.0, 0.0, 1.0])\n    axis = np.cross(z, cv)\n    axis_norm = np.linalg.norm(axis)\n    if axis_norm  0 else np.diag([1.0, -1.0, -1.0])\n    else:\n        axis /= axis_norm\n        cos_t = cv[2]  # dot(z, cv)\n        sin_t = axis_norm\n        K = np.array(\n            [\n                [0, -axis[2], axis[1]],\n                [axis[2], 0, -axis[0]],\n                [-axis[1], axis[0], 0],\n            ]\n        )\n        R = np.eye(3) + sin_t * K + (1.0 - cos_t) * (K @ K)\n\n    batch_size = max(target * 4, 4096)\n    for _ in range(max_batches):\n        if kept >= target:\n            break\n        # Cap-uniform sampling\n        u = rng.random(batch_size)\n        cos_theta = cos_alpha + (1.0 - cos_alpha) * u\n        sin_theta = np.sqrt(np.clip(1.0 - cos_theta * cos_theta, 0.0, 1.0))\n        phi = rng.random(batch_size) * (2.0 * np.pi)\n        local = np.stack(\n            [sin_theta * np.cos(phi), sin_theta * np.sin(phi), cos_theta], axis=-1\n        )\n        world = local @ R.T  # rotate\n        lat = np.rad2deg(np.arcsin(np.clip(world[:, 2], -1.0, 1.0)))\n        lon = np.rad2deg(np.arctan2(world[:, 1], world[:, 0]))\n        mask = np.ones(batch_size, dtype=bool)\n        for p in constraints:\n            mask &= _apply_constraint(lat, lon, p)\n        if mask.any():\n            kept_lat.append(lat[mask])\n            kept_lon.append(lon[mask])\n            kept += int(mask.sum())\n\n    if kept == 0:\n        # Fallback: keep current centre alone — caller should treat as collapse.\n        return np.array([bbox_center_lat]), np.array([bbox_center_lon])\n    return np.concatenate(kept_lat)[:target], np.concatenate(kept_lon)[:target]\n\ndef _pick_probe_centre(\n    lat: np.ndarray,\n    lon: np.ndarray,\n    rng: np.random.Generator,\n    *,\n    trials: int = 12,\n) -> tuple[float, float, float]:\n    \"\"\"Pick (lat, lon, r) that minimises max post-split cluster diameter.\n\n    Tries several random candidate-points as probe centres, computes median\n    distance r, splits, and scores by max(diameter_inside, diameter_outside).\n    Picks the lowest score. For uniform clouds the choice is roughly equivalent\n    to a random candidate, but for elongated/annular clouds it favours probes\n    that cut perpendicular to the long axis.\n    \"\"\"\n    n = len(lat)\n    if n == 1:\n        return float(lat[0]), float(lon[0]), 1.0\n\n    # Limit candidate count for speed when n huge.\n    sample_idx = rng.integers(0, n, min(trials, n))\n    best_score = float(\"inf\")\n    best = None\n    for idx in sample_idx:\n        c_lat = float(lat[idx])\n        c_lon = float(lon[idx])\n        d = haversine_m(c_lat, c_lon, lat, lon)\n        r = float(np.median(d))\n        if r  tuple[float, float, list[Probe]]:\n    \"\"\"Run binary-search localisation. Returns (final_lat, final_lon, probes_log).\"\"\"\n    rng = np.random.default_rng(seed)\n    lat, lon = sample_uniform_sphere(initial_n, rng)\n    constraints: list[Probe] = []\n    attempts_left = initial_attempts\n\n    while attempts_left > 1:\n        # Diagnostics from centroid (only for logging / stop check).\n        cc_lat, cc_lon = spherical_centroid(lat, lon)\n        cc_d = haversine_m(cc_lat, cc_lon, lat, lon)\n        diameter = float(2.0 * cc_d.max())\n\n        if diameter  tuple[np.ndarray, np.ndarray]:\n    \"\"\"Densify by sampling existing points with replacement + small Gaussian\n    jitter, then re-applying constraints. Preserves spatial distribution.\n\n    Jitter sigma = max(cluster radius / 4, 1m).\n    \"\"\"\n    if len(lat) == 0:\n        return lat, lon\n    cc_lat, cc_lon = spherical_centroid(lat, lon)\n    radii = haversine_m(cc_lat, cc_lon, lat, lon)\n    sigma_m = max(float(radii.max()) / 4.0, 1.0)\n    # Convert metres to degrees: 1 deg lat ≈ 111_320 m; lon scaled by cos(lat).\n    deg_per_m_lat = 1.0 / 111_320.0\n    rounds = 0\n    out_lat: list[np.ndarray] = []\n    out_lon: list[np.ndarray] = []\n    have = 0\n    while have < target and rounds < 30:\n        rounds += 1\n        batch = max(target * 2, 4096)\n        idx = rng.integers(0, len(lat), batch)\n        nlat = lat[idx]\n        nlon = lon[idx]\n        jl = rng.normal(0.0, sigma_m * deg_per_m_lat, batch)\n        cos_lat = np.cos(np.deg2rad(nlat))\n        # avoid division by zero near poles\n        cos_lat = np.where(np.abs(cos_lat) < 1e-3, 1e-3, cos_lat)\n        jo = rng.normal(0.0, sigma_m * deg_per_m_lat, batch) / cos_lat\n        nlat = nlat + jl\n        nlon = nlon + jo\n        # clamp lat into [-90, 90]; wrap lon into [-180, 180]\n        nlat = np.clip(nlat, -89.999, 89.999)\n        nlon = ((nlon + 180.0) % 360.0) - 180.0\n        mask = np.ones(batch, dtype=bool)\n        for p in constraints:\n            mask &= _apply_constraint(nlat, nlon, p)\n        if mask.any():\n            out_lat.append(nlat[mask])\n            out_lon.append(nlon[mask])\n            have += int(mask.sum())\n    if have == 0:\n        return lat, lon\n    return np.concatenate(out_lat)[:target], np.concatenate(out_lon)[:target]",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "Information-optimal Monte-Carlo binary search on the sphere.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solver",
+      "phase": "exploitation",
+      "title": "solver",
+      "action": "Run the documented solver script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "\"\"\"Information-optimal Monte-Carlo binary search on the sphere.\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Callable, Iterable\n\nimport numpy as np\n\nfrom sphere import (\n    cluster_diameter_m,\n    haversine_m,\n    sample_uniform_sphere,\n    spherical_centroid,\n)\n\n@dataclass\nclass Probe:\n    lat: float\n    lon: float\n    radius_m: float\n    found: bool\n\n# Oracle takes (lat, lon, radius_m) and returns (found: bool, attempts_left: int|None).\nOracle = Callable[[float, float, float], tuple[bool, int | None]]\n\ndef _apply_constraint(lat: np.ndarray, lon: np.ndarray, p: Probe) -> np.ndarray:\n    d = haversine_m(p.lat, p.lon, lat, lon)\n    return d  p.radius_m\n\ndef _resample(\n    constraints: Iterable[Probe],\n    target: int,\n    rng: np.random.Generator,\n    bbox_center_lat: float,\n    bbox_center_lon: float,\n    bbox_radius_m: float,\n    *,\n    max_batches: int = 60,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Generate ~target points satisfying every probe constraint.\n\n    Strategy: rejection sampling around current centroid with progressively\n    tighter proposal cap. The cap is parameterised by `bbox_radius_m`; we\n    sample uniformly inside that cap and keep points satisfying all probes.\n    \"\"\"\n    constraints = list(constraints)\n    kept_lat: list[np.ndarray] = []\n    kept_lon: list[np.ndarray] = []\n    kept = 0\n\n    # Sample uniformly inside a cap of given angular radius around (clat, clon).\n    # Use the formula: pick cos(theta) uniform in [cos(alpha), 1], phi uniform [0, 2π].\n    # Then rotate from north pole to (clat, clon).\n    alpha = bbox_radius_m / 6_371_000.0  # angular radius (radians)\n    cos_alpha = float(np.cos(alpha))\n\n    # Rotation: from north pole frame → (clat, clon)\n    clat = np.deg2rad(bbox_center_lat)\n    clon = np.deg2rad(bbox_center_lon)\n    # Build rotation matrix that maps (0,0,1) → centre vector.\n    cv = np.array(\n        [np.cos(clat) * np.cos(clon), np.cos(clat) * np.sin(clon), np.sin(clat)]\n    )\n    # Pick any axis perpendicular to z-axis and cv to rotate around.\n    # Use Rodrigues with axis = z × cv normalised.\n    z = np.array([0.0, 0.0, 1.0])\n    axis = np.cross(z, cv)\n    axis_norm = np.linalg.norm(axis)\n    if axis_norm  0 else np.diag([1.0, -1.0, -1.0])\n    else:\n        axis /= axis_norm\n        cos_t = cv[2]  # dot(z, cv)\n        sin_t = axis_norm\n        K = np.array(\n            [\n                [0, -axis[2], axis[1]],\n                [axis[2], 0, -axis[0]],\n                [-axis[1], axis[0], 0],\n            ]\n        )\n        R = np.eye(3) + sin_t * K + (1.0 - cos_t) * (K @ K)\n\n    batch_size = max(target * 4, 4096)\n    for _ in range(max_batches):\n        if kept >= target:\n            break\n        # Cap-uniform sampling\n        u = rng.random(batch_size)\n        cos_theta = cos_alpha + (1.0 - cos_alpha) * u\n        sin_theta = np.sqrt(np.clip(1.0 - cos_theta * cos_theta, 0.0, 1.0))\n        phi = rng.random(batch_size) * (2.0 * np.pi)\n        local = np.stack(\n            [sin_theta * np.cos(phi), sin_theta * np.sin(phi), cos_theta], axis=-1\n        )\n        world = local @ R.T  # rotate\n        lat = np.rad2deg(np.arcsin(np.clip(world[:, 2], -1.0, 1.0)))\n        lon = np.rad2deg(np.arctan2(world[:, 1], world[:, 0]))\n        mask = np.ones(batch_size, dtype=bool)\n        for p in constraints:\n            mask &= _apply_constraint(lat, lon, p)\n        if mask.any():\n            kept_lat.append(lat[mask])\n            kept_lon.append(lon[mask])\n            kept += int(mask.sum())\n\n    if kept == 0:\n        # Fallback: keep current centre alone — caller should treat as collapse.\n        return np.array([bbox_center_lat]), np.array([bbox_center_lon])\n    return np.concatenate(kept_lat)[:target], np.concatenate(kept_lon)[:target]\n\ndef _pick_probe_centre(\n    lat: np.ndarray,\n    lon: np.ndarray,\n    rng: np.random.Generator,\n    *,\n    trials: int = 12,\n) -> tuple[float, float, float]:\n    \"\"\"Pick (lat, lon, r) that minimises max post-split cluster diameter.\n\n    Tries several random candidate-points as probe centres, computes median\n    distance r, splits, and scores by max(diameter_inside, diameter_outside).\n    Picks the lowest score. For uniform clouds the choice is roughly equivalent\n    to a random candidate, but for elongated/annular clouds it favours probes\n    that cut perpendicular to the long axis.\n    \"\"\"\n    n = len(lat)\n    if n == 1:\n        return float(lat[0]), float(lon[0]), 1.0\n\n    # Limit candidate count for speed when n huge.\n    sample_idx = rng.integers(0, n, min(trials, n))\n    best_score = float(\"inf\")\n    best = None\n    for idx in sample_idx:\n        c_lat = float(lat[idx])\n        c_lon = float(lon[idx])\n        d = haversine_m(c_lat, c_lon, lat, lon)\n        r = float(np.median(d))\n        if r  tuple[float, float, list[Probe]]:\n    \"\"\"Run binary-search localisation. Returns (final_lat, final_lon, probes_log).\"\"\"\n    rng = np.random.default_rng(seed)\n    lat, lon = sample_uniform_sphere(initial_n, rng)\n    constraints: list[Probe] = []\n    attempts_left = initial_attempts\n\n    while attempts_left > 1:\n        # Diagnostics from centroid (only for logging / stop check).\n        cc_lat, cc_lon = spherical_centroid(lat, lon)\n        cc_d = haversine_m(cc_lat, cc_lon, lat, lon)\n        diameter = float(2.0 * cc_d.max())\n\n        if diameter  tuple[np.ndarray, np.ndarray]:\n    \"\"\"Densify by sampling existing points with replacement + small Gaussian\n    jitter, then re-applying constraints. Preserves spatial distribution.\n\n    Jitter sigma = max(cluster radius / 4, 1m).\n    \"\"\"\n    if len(lat) == 0:\n        return lat, lon\n    cc_lat, cc_lon = spherical_centroid(lat, lon)\n    radii = haversine_m(cc_lat, cc_lon, lat, lon)\n    sigma_m = max(float(radii.max()) / 4.0, 1.0)\n    # Convert metres to degrees: 1 deg lat ≈ 111_320 m; lon scaled by cos(lat).\n    deg_per_m_lat = 1.0 / 111_320.0\n    rounds = 0\n    out_lat: list[np.ndarray] = []\n    out_lon: list[np.ndarray] = []\n    have = 0\n    while have < target and rounds < 30:\n        rounds += 1\n        batch = max(target * 2, 4096)\n        idx = rng.integers(0, len(lat), batch)\n        nlat = lat[idx]\n        nlon = lon[idx]\n        jl = rng.normal(0.0, sigma_m * deg_per_m_lat, batch)\n        cos_lat = np.cos(np.deg2rad(nlat))\n        # avoid division by zero near poles\n        cos_lat = np.where(np.abs(cos_lat) < 1e-3, 1e-3, cos_lat)\n        jo = rng.normal(0.0, sigma_m * deg_per_m_lat, batch) / cos_lat\n        nlat = nlat + jl\n        nlon = nlon + jo\n        # clamp lat into [-90, 90]; wrap lon into [-180, 180]\n        nlat = np.clip(nlat, -89.999, 89.999)\n        nlon = ((nlon + 180.0) % 360.0) - 180.0\n        mask = np.ones(batch, dtype=bool)\n        for p in constraints:\n            mask &= _apply_constraint(nlat, nlon, p)\n        if mask.any():\n            out_lat.append(nlat[mask])\n            out_lon.append(nlon[mask])\n            have += int(mask.sum())\n    if have == 0:\n        return lat, lon\n    return np.concatenate(out_lat)[:target], np.concatenate(out_lon)[:target]",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "numpy"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:17:32.939124+00:00",
+  "updated_at": "2026-11-27T10:17:32.939143+00:00"
+}

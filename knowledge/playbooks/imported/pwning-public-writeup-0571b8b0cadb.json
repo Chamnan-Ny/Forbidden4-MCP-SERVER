@@ -1,0 +1,192 @@
+{
+  "id": "pwning-public-writeup-0571b8b0cadb",
+  "technique_id": "TECH-342FD1F06079DEAA",
+  "name": "launchlink",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Hackasat 2020",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Satellite Internet brought to you by Launchdotcom, first generation prototype, ahead of its time. We've managed to download an early prototype of their payload module. Our team of reverse engineers have analyzed the prototype and developed a suitable emulator for executing the binary firmware extracted from the device. We've included the Emulator and Reverse Engineering notes from our analysis. Provided files are in rfmagic.zip. The challenge binary is challenge.rom which is little-endian MIPS32. A simulator vmips is provided but has some of its debugging functionality disabled.",
+  "concept": "As this is a MIPS binary, we cannot use our favorite tool, Hex-Rays, though this may change in the future. Instead, we used Ghidra for most of the reversing and bug hunting. Using your preferred reverse engineering tool, open the binary with a base address of 0xBFC00000. Additionally, you want to map some RAM at 0xA0000000. Thankfully, the simulator is kind enough to tell us the memory mapping for the hardware peripherals: At BFC004D4, we can see a loop that copies the data section from ROM to RAM. It is useful to do the same operation ourselves so that string references will work. If you are using IDA Pro, you can run something like: The main function initializes some structures then runs a",
+  "objective": "Reproduce the documented solution for launchlink and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Analysis",
+    "Solution",
+    "Solution (command 2)"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "pwning/public-writeup",
+    "url": "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hackasat2020/launchlink/readme.md",
+    "author": "pwning",
+    "license": "not stated",
+    "path": "hackasat2020/launchlink/readme.md",
+    "commit": "f335f8e27289ab8cc74a0bb76006b4c852e37af5",
+    "retrieved_at": "2026-11-26T13:49:52.747367+00:00",
+    "content_sha256": "e477c9d88a9433555eb20eebf78100d18494c0d554bd3e5b255970c9251e9549",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "872ecb511d4a8a00e28a2000134e3d342af0cefaff6bf4daad99cd3e7cc3b3bc",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hackasat2020/launchlink/readme.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/pwning/public-writeup/blob/f335f8e27289ab8cc74a0bb76006b4c852e37af5/hackasat2020/launchlink/readme.md"
+  ],
+  "source_repository": "pwning/public-writeup",
+  "author": "pwning",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:49:52.747400+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "launchlink",
+      "decompilation",
+      "Hackasat 2020"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "As this is a MIPS binary, we cannot use our favorite tool, Hex-Rays, though this may change in the future. Instead, we used Ghidra for most of the reversing and bug hunting. Using your preferred reverse engineering tool, open the binary with a base address of 0xBFC00000. Additionally, you want to map some RAM at 0xA0000000. Thankfully, the simulator is kind enough to tell us the memory mapping for the hardware peripherals: At BFC004D4, we can see a loop that copies the data section from ROM to R\n\nDocumented artifact:\nMapping ROM image (challenge.rom, 10019 words) to physical address 0x1fc00000\nMapping RAM module (host=..., 2048KB) to physical address 0x0\nMapping Timer device to physical address 0x01010000\nConnected IRQ7 to the Timer device\nMapping Flag Device to physical address 0x02008000\nMapping Synova UART to physical address 0x02000000\nConnected IRQ3 to the Synova UART\nMapping Synova UART to physical address 0x02000010\nConnected IRQ4 to the Synova UART\nConnected IRQ5 to the Synova UART",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "ida_bytes.patch_bytes(0xA0180000, ida_bytes.get_bytes(0xBFC08EF8, 0x9C8C - 0x8EF8))",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "First, we need to be able to talk to the binary. This requires understanding that the MAC layer packets have a 3 byte header: type, CRC-16 of data. There are two primary MAC packet types: 0x79 (change block size), and 0xe3 (data packet). By default, each MAC packet is exactly 32 bytes. By sending a change block size packet, we can increase this up to 192 bytes. This will be important because the upper layers may require us to send larger packets. The MAC layer sends the data from a data packet t\n\nDocumented artifact:\nuint reassemble_length(int st)\n{\n  uint uVar1;\n  uint uVar2;\n  int iVar3;\n\n  uVar1 = 0;\n  uVar2 = 0;\n  iVar3 = 4;\n  do {\n    iVar3 = *(int *)(st + iVar3 * 4);\n    if (iVar3 != 0) {\n      uVar1 = uVar1 + *(byte *)(iVar3 + 4) & 0xffff;\n    }\n    uVar2 = uVar2 + 1 & 0xff;\n    iVar3 = uVar2 + 4;\n  } while (uVar2 <= *(byte *)(st + 0x52));\n  return uVar1;\n}\n\nundefined4 do_reassemble(int st,int buf,uint bufsz,undefined2 *actualsz)\n{\n  uint uVar1;\n  undefined4 uVar2;\n  undefined4 *puVar3;\n  int *piVar4;\n  int iVar5;\n\n  uVar1 = reassemble_length();\n  uVar2 = 0;\n  if (uVar1 <= bufsz) {\n    piVar4 = (int *)(st + 0x10);\n    iVar5 = 0;\n    do {\n      puVar3 = (undefined4 *)*piVar4;\n      if (puVar3 != (undefined4 *)0x0) {\n        memcpy(buf + iVar5,*puVar3,(uint)*(byte *)(puVar3 + 1));\n        iVar5 = iVar5 + (uint)*(byte *)(*piVar4 + 4);\n      }\n      piVar4 = piVar4 + 1;\n      uVar2 = 1;\n    } while (piVar4 != (int *)(st + 0x50));\n    *actualsz = (short)iVar5;\n  }\n  return",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "First, we need to be able to talk to the binary. This requires understanding that the MAC layer packets have a 3 byte header: type, CRC-16 of data. There are two primary MAC packet types: 0x79 (change block size), and 0xe3 (data packet). By default, each MAC packet is exactly 32 bytes. By sending a change block size packet, we can increase this up to 192 bytes. This will be important because the upper layers may require us to send larger packets. The MAC layer sends the data from a data packet t\n\nDocumented artifact:\njal     malloc_\nmove    $a0, $s4\n...\nmove    $a2, $s2\nmove    $a1, $s0\nmove    $a0, $t0\n...\njal     memcpy\nnop\nlw      $a0, 0x30($s1)\nmove    $a1, $s3\njal     uart_transmit\nmove    $a2, $s4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "analysis",
+      "phase": "analysis",
+      "title": "Analysis",
+      "action": "As this is a MIPS binary, we cannot use our favorite tool, Hex-Rays, though this may change in the future. Instead, we used Ghidra for most of the reversing and bug hunting. Using your preferred reverse engineering tool, open the binary with a base address of 0xBFC00000. Additionally, you want to map some RAM at 0xA0000000. Thankfully, the simulator is kind enough to tell us the memory mapping for the hardware peripherals: At BFC004D4, we can see a loop that copies the data section from ROM to R\n\nDocumented artifact:\nMapping ROM image (challenge.rom, 10019 words) to physical address 0x1fc00000\nMapping RAM module (host=..., 2048KB) to physical address 0x0\nMapping Timer device to physical address 0x01010000\nConnected IRQ7 to the Timer device\nMapping Flag Device to physical address 0x02008000\nMapping Synova UART to physical address 0x02000000\nConnected IRQ3 to the Synova UART\nMapping Synova UART to physical address 0x02000010\nConnected IRQ4 to the Synova UART\nConnected IRQ5 to the Synova UART",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "ida_bytes.patch_bytes(0xA0180000, ida_bytes.get_bytes(0xBFC08EF8, 0x9C8C - 0x8EF8))",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "First, we need to be able to talk to the binary. This requires understanding that the MAC layer packets have a 3 byte header: type, CRC-16 of data. There are two primary MAC packet types: 0x79 (change block size), and 0xe3 (data packet). By default, each MAC packet is exactly 32 bytes. By sending a change block size packet, we can increase this up to 192 bytes. This will be important because the upper layers may require us to send larger packets. The MAC layer sends the data from a data packet t\n\nDocumented artifact:\nuint reassemble_length(int st)\n{\n  uint uVar1;\n  uint uVar2;\n  int iVar3;\n\n  uVar1 = 0;\n  uVar2 = 0;\n  iVar3 = 4;\n  do {\n    iVar3 = *(int *)(st + iVar3 * 4);\n    if (iVar3 != 0) {\n      uVar1 = uVar1 + *(byte *)(iVar3 + 4) & 0xffff;\n    }\n    uVar2 = uVar2 + 1 & 0xff;\n    iVar3 = uVar2 + 4;\n  } while (uVar2 <= *(byte *)(st + 0x52));\n  return uVar1;\n}\n\nundefined4 do_reassemble(int st,int buf,uint bufsz,undefined2 *actualsz)\n{\n  uint uVar1;\n  undefined4 uVar2;\n  undefined4 *puVar3;\n  int *piVar4;\n  int iVar5;\n\n  uVar1 = reassemble_length();\n  uVar2 = 0;\n  if (uVar1 <= bufsz) {\n    piVar4 = (int *)(st + 0x10);\n    iVar5 = 0;\n    do {\n      puVar3 = (undefined4 *)*piVar4;\n      if (puVar3 != (undefined4 *)0x0) {\n        memcpy(buf + iVar5,*puVar3,(uint)*(byte *)(puVar3 + 1));\n        iVar5 = iVar5 + (uint)*(byte *)(*piVar4 + 4);\n      }\n      piVar4 = piVar4 + 1;\n      uVar2 = 1;\n    } while (piVar4 != (int *)(st + 0x50));\n    *actualsz = (short)iVar5;\n  }\n  return",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "First, we need to be able to talk to the binary. This requires understanding that the MAC layer packets have a 3 byte header: type, CRC-16 of data. There are two primary MAC packet types: 0x79 (change block size), and 0xe3 (data packet). By default, each MAC packet is exactly 32 bytes. By sending a change block size packet, we can increase this up to 192 bytes. This will be important because the upper layers may require us to send larger packets. The MAC layer sends the data from a data packet t\n\nDocumented artifact:\njal     malloc_\nmove    $a0, $s4\n...\nmove    $a2, $s2\nmove    $a1, $s0\nmove    $a0, $t0\n...\njal     memcpy\nnop\nlw      $a0, 0x30($s1)\nmove    $a1, $s3\njal     uart_transmit\nmove    $a2, $s4",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "pwntools",
+    "ghidra",
+    "ida"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:49:53.057985+00:00",
+  "updated_at": "2026-11-26T13:49:53.057999+00:00"
+}

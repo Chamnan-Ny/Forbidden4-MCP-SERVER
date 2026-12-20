@@ -1,0 +1,231 @@
+{
+  "id": "secopssite-bhmea26-fa1315045ae1",
+  "technique_id": "TECH-6886E5148D3CDAD2",
+  "name": "upyx -- BlackHat MEA 2026",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "binary_patching",
+  "platform": "Unknown",
+  "difficulty": "hard",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "A UPX-packed PyInstaller (Python 3.13) Windows app whose verifier lives in compiled Cython modules and talks to itself over named pipes. The flag is 60 chars, checked per 16-byte block against a 960-byte embedded constant. The clean solve is a Frida instrumentation oracle: hook the Python C-API calls, recover the input incrementally, and let the app's own verifier tell you when each group is correct.",
+  "concept": "A UPX-packed PyInstaller (Python 3.13) Windows app whose verifier lives in compiled Cython modules and talks to itself over named pipes. The flag is 60 chars, checked per 16-byte block against a 960-byte embedded constant. The clean solve is a Frida instrumentation oracle: hook the Python C-API calls, recover the input incrementally, and let the app's own verifier tell you when each group is correct.",
+  "objective": "Reproduce the documented solution for upyx -- BlackHat MEA 2026 and recover the flag.",
+  "prerequisites": [
+    "Install: pip3 install pyinstxtractor frida-tools && sudo apt install -y upx-ucl"
+  ],
+  "indicators": [
+    "Enumeration",
+    "Solution",
+    "Solution (command 2)",
+    "Flag"
+  ],
+  "flag_method": {
+    "method": "(This is a static flag — the word-based content is the same for everyone, unlike the instance-backed challenges' md5 flags.)",
+    "location": "Flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "secopssite/BHMEA26",
+    "url": "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/reversing/upyx.md",
+    "author": "secopssite",
+    "license": "not stated",
+    "path": "reversing/upyx.md",
+    "commit": "7e278d8e33cd04d0400bafc796f344bdaf561650",
+    "retrieved_at": "2026-11-26T18:00:19.722281+00:00",
+    "content_sha256": "9069ba1eb391703684a04cf78fa58638da2da13467cf50213b0b1b12649fc240",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "6b3dc4ae1f3c1e3fc6b09ff9e9236a45578e670f12acbd4aca1ab404abc21144",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/reversing/upyx.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/secopssite/BHMEA26/blob/7e278d8e33cd04d0400bafc796f344bdaf561650/reversing/upyx.md"
+  ],
+  "source_repository": "secopssite/BHMEA26",
+  "author": "secopssite",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 3/3 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:19.722308+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "upyx -- BlackHat MEA 2026",
+      "binary_patching",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "enumeration",
+      "phase": "enumeration",
+      "title": "Enumeration",
+      "action": "Keep the file named Challenge.exe — the anti-tamper key is derived from the .exe suffix.",
+      "purpose": "",
+      "precondition": "Install: pip3 install pyinstxtractor frida-tools && sudo apt install -y upx-ucl",
+      "command": "pip3 install pyinstxtractor frida-tools && sudo apt install -y upx-ucl\nupx -d Challenge.exe -o Challenge_unpacked.exe 2>/dev/null\npython3 pyinstxtractor.py Challenge.exe\n#   enhanced.cp313-win_amd64.pyd (GUI)   check.cp313-win_amd64.pyd (validator)",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Rather than port the obfuscated arithmetic statically, build a token oracle with Frida at the Python C-API boundary: feed a candidate, hook the calls that compare each 16-byte block, and use the per-block short-circuit to recover the 60 characters incrementally, then verify the final group.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# conceptually (Frida Python C-API hook):\nCHARSET = \"abcdefghijklmnopqrstuvwxyz0123456789_{}\"\nflag = \"\"\nfor pos in range(60):\n    for c in CHARSET:\n        submit(flag + c + filler)          # drive the real verifier\n        if blocks_matched() > pos:          # hooked comparison advanced one block\n            flag += c; break\n# default successful output is just the flag",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "Rather than port the obfuscated arithmetic statically, build a token oracle with Frida at the Python C-API boundary: feed a candidate, hook the calls that compare each 16-byte block, and use the per-block short-circuit to recover the 60 characters incrementally, then verify the final group.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python solve.py        # instruments a temp copy of Challenge.exe and prints the flag",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "(This is a static flag — the word-based content is the same for everyone, unlike the instance-backed challenges' md5 flags.)\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "enumeration",
+      "phase": "enumeration",
+      "title": "Enumeration",
+      "action": "Keep the file named Challenge.exe — the anti-tamper key is derived from the .exe suffix.",
+      "purpose": "",
+      "precondition": "Install: pip3 install pyinstxtractor frida-tools && sudo apt install -y upx-ucl",
+      "command": "pip3 install pyinstxtractor frida-tools && sudo apt install -y upx-ucl\nupx -d Challenge.exe -o Challenge_unpacked.exe 2>/dev/null\npython3 pyinstxtractor.py Challenge.exe\n#   enhanced.cp313-win_amd64.pyd (GUI)   check.cp313-win_amd64.pyd (validator)",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Solution",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution",
+      "phase": "exploitation",
+      "title": "Solution",
+      "action": "Rather than port the obfuscated arithmetic statically, build a token oracle with Frida at the Python C-API boundary: feed a candidate, hook the calls that compare each 16-byte block, and use the per-block short-circuit to recover the 60 characters incrementally, then verify the final group.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# conceptually (Frida Python C-API hook):\nCHARSET = \"abcdefghijklmnopqrstuvwxyz0123456789_{}\"\nflag = \"\"\nfor pos in range(60):\n    for c in CHARSET:\n        submit(flag + c + filler)          # drive the real verifier\n        if blocks_matched() > pos:          # hooked comparison advanced one block\n            flag += c; break\n# default successful output is just the flag",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solution-command-2",
+      "phase": "exploitation",
+      "title": "Solution (command 2)",
+      "action": "Rather than port the obfuscated arithmetic statically, build a token oracle with Frida at the Python C-API boundary: feed a candidate, hook the calls that compare each 16-byte block, and use the per-block short-circuit to recover the 60 characters incrementally, then verify the final group.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python solve.py        # instruments a temp copy of Challenge.exe and prints the flag",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "Flag",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "flag",
+      "phase": "flag_recovery",
+      "title": "Flag",
+      "action": "(This is a static flag — the word-based content is the same for everyone, unlike the instance-backed challenges' md5 flags.)\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file",
+    "frida"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:20.468821+00:00",
+  "updated_at": "2026-11-26T18:00:20.468838+00:00"
+}

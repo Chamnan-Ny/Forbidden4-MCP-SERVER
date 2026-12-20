@@ -1,0 +1,272 @@
+{
+  "id": "kuantumknight-zerodayheist-ctf-writeups-3ce3ffac2ac9",
+  "technique_id": "TECH-86B61581C4FA5F08",
+  "name": "17 — Escape From The Mint-AMRRISH ROSHAN",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "decompilation",
+  "platform": "Unknown",
+  "difficulty": "hard",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Authorities recovered a suspicious executable from a command server abandoned during the escape. The program validates a secret code before revealing the final route. Multiple protection mechanisms were layered together.",
+  "concept": "Key observations: VirtualProtect in imports → the binary might modify its own code pages at runtime. This is a red herring here, but worth noting. reveal_flag function name → there is a dedicated flag-reveal routine. Find it. MINT_20 prefix → the input validation expects a code starting with this string (also a decoy).",
+  "objective": "Reproduce the documented solution for 17 — Escape From The Mint-AMRRISH ROSHAN and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Step 1 — Static Analysis: Interesting Strings",
+    "Step 2 — Disassemble and Analyze Functions",
+    "Step 3 — Locate and Decode the XOR Buffer in reveal_flag()",
+    "Step 3 — Locate and Decode the XOR Buffer in reveal_flag() (command 2)"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "Heist{...}"
+  },
+  "lessons_learned": [
+    "VirtualProtect ≠ self-modifying code — importing it doesn't mean the binary actually repurposes code pages in a meaningful way.",
+    "Always verify before going dynamic.",
+    "Name your targets — reveal_flag in afl output is an immediate priority.",
+    "XOR 0x2A appeared in all three final RE challenges — pattern recognition across a CTF's challenge set is a meta-skill.",
+    "Static analysis first, always — dynamic execution costs setup time and can trigger anti-debug traps.",
+    "If you can recover the flag statically, do it."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "KuantumKnight/ZeroDayHeist_CTF_Writeups",
+    "url": "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/17-escape-from-the-mint.md",
+    "author": "KuantumKnight",
+    "license": "not stated",
+    "path": "17-escape-from-the-mint.md",
+    "commit": "40f26f6d424b61daf51dc8da24390e54bd47e94a",
+    "retrieved_at": "2026-11-27T13:12:34.756707+00:00",
+    "content_sha256": "6f8fe47b41c71e1f3034ec8ac1316904cc64ed4944e80a2d008afcb254407476",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8e7f0dbdad07ea63a0e9b78fcc901726f3894dd03881a8c869ab2a4bff9d5ace",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 2,
+      "failures": [
+        {
+          "step": 1,
+          "kind": "bash",
+          "error": "bash: line 5: `VirtualProtect           ← self-modifying code hint (misdirection)'"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/17-escape-from-the-mint.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/KuantumKnight/ZeroDayHeist_CTF_Writeups/blob/40f26f6d424b61daf51dc8da24390e54bd47e94a/17-escape-from-the-mint.md"
+  ],
+  "source_repository": "KuantumKnight/ZeroDayHeist_CTF_Writeups",
+  "author": "KuantumKnight",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T13:12:34.756754+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "17 — Escape From The Mint-AMRRISH ROSHAN",
+      "decompilation",
+      "Unknown"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "step-1-static-analysis-interesting-strings",
+      "phase": "analysis",
+      "title": "Step 1 — Static Analysis: Interesting Strings",
+      "action": "Key observations: VirtualProtect in imports → the binary might modify its own code pages at runtime. This is a red herring here, but worth noting. reveal_flag function name → there is a dedicated flag-reveal routine. Find it. MINT_20 prefix → the input validation expects a code starting with this string (also a decoy).",
+      "purpose": "",
+      "precondition": "",
+      "command": "strings escape_from_the_mint.exe\n\nescape_from_the_mint.c\nreveal_flag\nVirtualProtect           ← self-modifying code hint (misdirection)\nEnter escape code:\nMINT_20\nAccess denied.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "reveal_flag function name → there is a dedicated flag-reveal routine.",
+      "next_step": "Step 2 — Disassemble and Analyze Functions",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-disassemble-and-analyze-functions",
+      "phase": "analysis",
+      "title": "Step 2 — Disassemble and Analyze Functions",
+      "action": "Loading into radare2 and running afl: main() calls validate_code(). Only if validation passes does it call reveal_flag(). But reveal_flag() is a standalone function — and its XOR buffer can be decoded without ever satisfying the validator.\n\nDocumented artifact:\nsym.main\nsym.validate_code      ← handles \"MINT_20...\" input\nsym.reveal_flag        ← this is what we want\nsym.xor_decode         ← helper, called by reveal_flag",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "reveal_flag().",
+      "next_step": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag()",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag()",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "; Inside reveal_flag():\nmovabs rax, 0x59_4f_4b_4f_54_6e_61_1a\nmov    QWORD PTR [rbp-0x30], rax\n...\n; (continues for full buffer length)",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag() (command 2)",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Ghidra decompilation\nvoid reveal_flag() {\n    char buf[] = { /* encoded bytes */ };\n    for (int i = 0; i < sizeof(buf); i++) {\n        buf[i] ^= 0x2A;\n        putchar(buf[i]);\n    }\n    putchar('\\n');\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag-command-3",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag() (command 3)",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Encoded bytes extracted via radare2 pxr / hexdump at the stack setup\nencoded = bytes([...])   # extracted from binary\nprint(''.join(chr(b ^ 0x2a) for b in encoded))\n# → 0Day-<REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1-static-analysis-interesting-strings",
+      "phase": "analysis",
+      "title": "Step 1 — Static Analysis: Interesting Strings",
+      "action": "Key observations: VirtualProtect in imports → the binary might modify its own code pages at runtime. This is a red herring here, but worth noting. reveal_flag function name → there is a dedicated flag-reveal routine. Find it. MINT_20 prefix → the input validation expects a code starting with this string (also a decoy).",
+      "purpose": "",
+      "precondition": "",
+      "command": "strings escape_from_the_mint.exe\n\nescape_from_the_mint.c\nreveal_flag\nVirtualProtect           ← self-modifying code hint (misdirection)\nEnter escape code:\nMINT_20\nAccess denied.",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "reveal_flag function name → there is a dedicated flag-reveal routine.",
+      "next_step": "Step 2 — Disassemble and Analyze Functions",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-2-disassemble-and-analyze-functions",
+      "phase": "analysis",
+      "title": "Step 2 — Disassemble and Analyze Functions",
+      "action": "Loading into radare2 and running afl: main() calls validate_code(). Only if validation passes does it call reveal_flag(). But reveal_flag() is a standalone function — and its XOR buffer can be decoded without ever satisfying the validator.\n\nDocumented artifact:\nsym.main\nsym.validate_code      ← handles \"MINT_20...\" input\nsym.reveal_flag        ← this is what we want\nsym.xor_decode         ← helper, called by reveal_flag",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "reveal_flag().",
+      "next_step": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag()",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag()",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "; Inside reveal_flag():\nmovabs rax, 0x59_4f_4b_4f_54_6e_61_1a\nmov    QWORD PTR [rbp-0x30], rax\n...\n; (continues for full buffer length)",
+      "language": "asm",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag-command-2",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag() (command 2)",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "// Ghidra decompilation\nvoid reveal_flag() {\n    char buf[] = { /* encoded bytes */ };\n    for (int i = 0; i < sizeof(buf); i++) {\n        buf[i] ^= 0x2A;\n        putchar(buf[i]);\n    }\n    putchar('\\n');\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "step-3-locate-and-decode-the-xor-buffer-in-reveal-flag-command-3",
+      "phase": "flag_recovery",
+      "title": "Step 3 — Locate and Decode the XOR Buffer in reveal_flag() (command 3)",
+      "action": "Inside reveal_flag(), encoded bytes are loaded into a stack buffer using movabs instructions (a common pattern for embedding byte arrays inline in x86-64): A loop then XOR-decodes and prints each byte: Extracting the encoded buffer from the disassembly and decoding: The XOR key is 0x2A — consistent with challenges 15 and 16. At this point in the CTF, this key should be your first guess.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# Encoded bytes extracted via radare2 pxr / hexdump at the stack setup\nencoded = bytes([...])   # extracted from binary\nprint(''.join(chr(b ^ 0x2a) for b in encoded))\n# → 0Day-<REDACTED_FLAG>",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings",
+    "file",
+    "ghidra",
+    "radare2"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T13:12:36.205988+00:00",
+  "updated_at": "2026-11-27T13:12:36.206003+00:00"
+}

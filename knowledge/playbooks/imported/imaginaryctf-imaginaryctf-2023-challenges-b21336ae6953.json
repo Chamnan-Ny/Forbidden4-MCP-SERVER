@@ -1,0 +1,162 @@
+{
+  "id": "imaginaryctf-imaginaryctf-2023-challenges-b21336ae6953",
+  "technique_id": "TECH-C0708F0DCFF3A226",
+  "name": "challenge",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "hash_cracking",
+  "platform": "ImaginaryCTF 2023 Challenges",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "conn = elf.process() context.log_level = 'debug' gdb.attach(conn)",
+  "concept": "conn = elf.process() context.log_level = 'debug' gdb.attach(conn)",
+  "objective": "Use the documented challenge script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "challenge",
+    "crypto"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ImaginaryCTF/ImaginaryCTF-2023-Challenges",
+    "url": "https://github.com/ImaginaryCTF/ImaginaryCTF-2023-Challenges/blob/4a1b779026c3b69a71bef1c8c29eb2e9f8dbee7e/Crypto/elliptic/challenge/solve.py",
+    "author": "ImaginaryCTF",
+    "license": "not stated",
+    "path": "Crypto/elliptic/challenge/solve.py",
+    "commit": "4a1b779026c3b69a71bef1c8c29eb2e9f8dbee7e",
+    "retrieved_at": "2026-11-26T15:12:37.498783+00:00",
+    "content_sha256": "da5ffd2c7f90a7b9a00e2ea933595da2ed963277bb90fb900bc07cc60adfb66a",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "db1ab873625ac15d9bad3d6ed86598b32beac96a13f7bb4e8c58ab3d22d7580b",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 2,
+          "kind": "python",
+          "error": "python: SyntaxError: unterminated string literal (detected at line 67) (<step-2>, line 67)"
+        }
+      ]
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/ImaginaryCTF/ImaginaryCTF-2023-Challenges/blob/4a1b779026c3b69a71bef1c8c29eb2e9f8dbee7e/Crypto/elliptic/challenge/solve.py"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ImaginaryCTF/ImaginaryCTF-2023-Challenges/blob/4a1b779026c3b69a71bef1c8c29eb2e9f8dbee7e/Crypto/elliptic/challenge/solve.py"
+  ],
+  "source_repository": "ImaginaryCTF/ImaginaryCTF-2023-Challenges",
+  "author": "ImaginaryCTF",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed. Static parse check: 0/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T15:12:37.498830+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "challenge",
+      "crypto"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "conn = elf.process() context.log_level = 'debug' gdb.attach(conn)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge",
+      "phase": "exploitation",
+      "title": "challenge",
+      "action": "Run the documented challenge script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import long_to_bytes, bytes_to_long\nfrom sage.all import matrix, QQ\nfrom hashlib import sha1\nfrom pwn import *\nimport random\nimport string\nimport ecdsa\n\ncontext.binary = elf = ELF(\"./elliptic\")\n#conn = elf.process()\nconn = remote(\"{target_ip}\", 1337)\n#context.log_level = 'debug'\n#gdb.attach(conn)\n\ndef random_string():\n  return bytes([ord(random.choice(string.ascii_letters)) for n in range(20)])\n\ndef convert_number_in(h): # account for little endian signatures\n  return bytes_to_long(bytes.fromhex(h)[::-1])\n\ndef convert_number_out(n): # account for little endian signatures\n  n = hex(n)[2:]\n  if len(n) % 2 == 1:\n    n = '0' + n\n  return bytes.fromhex(n)[::-1].hex().upper().encode()\n\ndef shash(s):\n  return bytes_to_long(sha1(s).digest()[:16][::-1])\n\ndef get_signature():\n  conn.sendlineafter(b\">\", b\"1\")\n  conn.sendlineafter(b\":\\n\", b\"asdf\")\n  conn.recvuntil(b\"r = \")\n  r = convert_number_in(conn.recvline().strip().decode())\n  conn.recvuntil(b\"s = \")\n  s = convert_number_in(conn.recvline().strip().decode())\n  return r, s\n\ndef get_corrupted_signature(r, s):\n  msg = random_string()\n  conn.sendlineafter(b\">\", b\"2\")\n  # make a valid signature using (r,-s)\n  conn.sendlineafter(b\"r = \", convert_number_out(r))\n  conn.sendlineafter(b\"s = \", convert_number_out(ecdsa.SECP128r1.order-s))\n  conn.sendlineafter(b\":\\n\", b\"asdf\")\n  conn.sendlineafter(b\":\\n\", msg)\n  conn.recvuntil(b\"r = \")\n  cr = convert_number_in(conn.recvline().strip().decode())\n  conn.recvuntil(b\"s = \")\n  cs = convert_number_in(conn.recvline().strip().decode())\n  return cr, cs, msg\n\ndef ecdsa_sign(val, secret_exponent):\n  curve = ecdsa.SECP128r1\n  n = curve.order\n  G = curve.generator\n  k = 1337 # lol\n  p1 = k * G\n  r = p1.x()\n  if r == 0: raise RuntimeError(\"amazingly unlucky random number r\")\n  s = ( ecdsa.numbertheory.inverse_mod( k, n ) * ( val + ( secret_exponent * r ) % n ) ) % n\n  if s == 0: raise RuntimeError(\"amazingly unlucky random number s\")\n  return r, s\n\ndef recover_sk(hashes, sigs):\n  q = ecdsa.SECP128r1.order # curve order (secp128r1 parameter)\n  X = 1 ', b'3')\nconn.recvuntil(b\"magic = \")\nmagic = convert_number_in(conn.recvline().strip().decode())\nr, s = ecdsa_sign(magic, secret)\nconn.sendlineafter(b\"r = \", convert_number_out(r))\nconn.sendlineafter(b\"s = \", convert_number_out(s))\n\nconn.stream()",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "conn = elf.process() context.log_level = 'debug' gdb.attach(conn)",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "challenge",
+      "phase": "exploitation",
+      "title": "challenge",
+      "action": "Run the documented challenge script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from Crypto.Util.number import long_to_bytes, bytes_to_long\nfrom sage.all import matrix, QQ\nfrom hashlib import sha1\nfrom pwn import *\nimport random\nimport string\nimport ecdsa\n\ncontext.binary = elf = ELF(\"./elliptic\")\n#conn = elf.process()\nconn = remote(\"{target_ip}\", 1337)\n#context.log_level = 'debug'\n#gdb.attach(conn)\n\ndef random_string():\n  return bytes([ord(random.choice(string.ascii_letters)) for n in range(20)])\n\ndef convert_number_in(h): # account for little endian signatures\n  return bytes_to_long(bytes.fromhex(h)[::-1])\n\ndef convert_number_out(n): # account for little endian signatures\n  n = hex(n)[2:]\n  if len(n) % 2 == 1:\n    n = '0' + n\n  return bytes.fromhex(n)[::-1].hex().upper().encode()\n\ndef shash(s):\n  return bytes_to_long(sha1(s).digest()[:16][::-1])\n\ndef get_signature():\n  conn.sendlineafter(b\">\", b\"1\")\n  conn.sendlineafter(b\":\\n\", b\"asdf\")\n  conn.recvuntil(b\"r = \")\n  r = convert_number_in(conn.recvline().strip().decode())\n  conn.recvuntil(b\"s = \")\n  s = convert_number_in(conn.recvline().strip().decode())\n  return r, s\n\ndef get_corrupted_signature(r, s):\n  msg = random_string()\n  conn.sendlineafter(b\">\", b\"2\")\n  # make a valid signature using (r,-s)\n  conn.sendlineafter(b\"r = \", convert_number_out(r))\n  conn.sendlineafter(b\"s = \", convert_number_out(ecdsa.SECP128r1.order-s))\n  conn.sendlineafter(b\":\\n\", b\"asdf\")\n  conn.sendlineafter(b\":\\n\", msg)\n  conn.recvuntil(b\"r = \")\n  cr = convert_number_in(conn.recvline().strip().decode())\n  conn.recvuntil(b\"s = \")\n  cs = convert_number_in(conn.recvline().strip().decode())\n  return cr, cs, msg\n\ndef ecdsa_sign(val, secret_exponent):\n  curve = ecdsa.SECP128r1\n  n = curve.order\n  G = curve.generator\n  k = 1337 # lol\n  p1 = k * G\n  r = p1.x()\n  if r == 0: raise RuntimeError(\"amazingly unlucky random number r\")\n  s = ( ecdsa.numbertheory.inverse_mod( k, n ) * ( val + ( secret_exponent * r ) % n ) ) % n\n  if s == 0: raise RuntimeError(\"amazingly unlucky random number s\")\n  return r, s\n\ndef recover_sk(hashes, sigs):\n  q = ecdsa.SECP128r1.order # curve order (secp128r1 parameter)\n  X = 1 ', b'3')\nconn.recvuntil(b\"magic = \")\nmagic = convert_number_in(conn.recvline().strip().decode())\nr, s = ecdsa_sign(magic, secret)\nconn.sendlineafter(b\"r = \", convert_number_out(r))\nconn.sendlineafter(b\"s = \", convert_number_out(s))\n\nconn.stream()",
+      "language": "python",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "pwntools",
+    "gdb",
+    "pycryptodome",
+    "sage"
+  ],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T15:12:38.307729+00:00",
+  "updated_at": "2026-11-26T15:12:38.307759+00:00"
+}

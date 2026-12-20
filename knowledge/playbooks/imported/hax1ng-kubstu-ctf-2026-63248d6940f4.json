@@ -1,0 +1,194 @@
+{
+  "id": "hax1ng-kubstu-ctf-2026-63248d6940f4",
+  "technique_id": "TECH-5F10A73C90489EB2",
+  "name": "WEB-3 Casino",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "scripting",
+  "platform": "KubSTU CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "\"Sepolia is home to a confident smart contract casino. It hides a flag behind a 'guess the number' game and swears that its random number generator is fair, fresh, and practically magical. Prove to the contract that its luck is predictable and claim the flag.\" We're given a deployed contract address on Sepolia testnet (0xa8d58d2C110e84C5De16ce9530557a8f38137bCb) and task.txt with the Solidity source.",
+  "concept": "Reproduce the documented solution for WEB-3 Casino and recover the flag.",
+  "objective": "Reproduce the documented solution for WEB-3 Casino and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Initial Analysis",
+    "Core Idea",
+    "Solving It"
+  ],
+  "flag_method": {
+    "method": "<REDACTED_FLAG>",
+    "location": "Flag",
+    "format": "KubSTU{...}"
+  },
+  "lessons_learned": [
+    "blockhash() and block.timestamp are never safe sources of randomness — any contract (including an attacker's own helper contract) can read them in the exact same transaction and precompute the \"random\" result before committing to a guess.",
+    "Smart contract bytecode is always public once deployed, regardless of whether the source is verified. Constant strings (like a hardcoded flag returned by a gated function) can often be recovered directly from eth_getCode without ever satisfying the function's access check.",
+    "Read-only JSON-RPC calls (eth_chainId, eth_getCode) are a safe, fee-free, state-free way to probe a contract before deciding whether an on-chain transaction is even necessary.",
+    "Always verify you're pointed at the expected chain (eth_chainId) before trusting any RPC response in a multi-chain CTF setup."
+  ],
+  "source": {
+    "repository": "hax1ng/KubSTU-CTF-2026",
+    "url": "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/blockchain/web3-casino/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "blockchain/web3-casino/README.md",
+    "commit": "2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e",
+    "retrieved_at": "2026-11-25T15:25:27.396542+00:00",
+    "content_sha256": "6fb245c450bdff77e3382355b5438a547eaf607062a61237bbcfe2de1ffd3c27",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "e8544165a7b34966ce5d04e45093428eb82c27f561d407d83b509e4d500580fc",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/blockchain/web3-casino/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/KubSTU-CTF-2026/blob/2cd2db8b1a27efb11d0e8d736ea0fe704d94c76e/blockchain/web3-casino/README.md"
+  ],
+  "source_repository": "hax1ng/KubSTU-CTF-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:25:27.396630+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "WEB-3 Casino",
+      "scripting",
+      "KubSTU CTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "task.txt hands us the full source for BadRandomnessChallenge: getFlag() just requires solved[msg.sender] to be true and returns the flag — there's no other gate.\n\nDocumented artifact:\nfunction random() public view returns (uint8) {\n    return uint8(\n        uint256(\n            keccak256(\n                abi.encodePacked(\n                    blockhash(block.number - 1),\n                    block.timestamp\n                )\n            )\n        )\n    );\n}\n\nfunction guess(uint8 answer) external {\n    require(answer == random(), \"Wrong guess\");\n    solved[msg.sender] = true;\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "returns the flag — there's no other gate.",
+      "next_step": "Core Idea",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "core-idea",
+      "phase": "analysis",
+      "title": "Core Idea",
+      "action": "This is the textbook predictable on-chain randomness bug: random() derives its \"random\" output purely from blockhash(block.number - 1) and block.timestamp, both of which are plain public values visible to *any* contract executing within the same transaction (or even the same block). There's no commit-reveal, no oracle, no VRF — just a hash of fully public chain state computed deterministically ahead of time. The intended exploit path is to deploy a tiny helper contract that calls random() and fe\n\nDocumented artifact:\nfunction solve(BadRandomnessChallenge target) external {\n    target.guess(target.random());\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "output purely from blockhash(block.",
+      "next_step": "Solving It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it",
+      "phase": "analysis",
+      "title": "Solving It",
+      "action": "Digging further, since Solidity contract bytecode is public on-chain, there was actually no need to broadcast anything to recover *this instance's* flag — the compiler bakes constant return strings directly into runtime bytecode as PUSH32 literals. getFlag()'s body is empty in the source handout (// returns flag), but the real deployed contract has a literal flag string compiled in. solve.py: 1. Confirms the configured RPC endpoint is actually Sepolia via eth_chainId (expects 11155111) — a safet",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "return strings directly into runtime bytecode as PUSH32 literals.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initial-analysis",
+      "phase": "analysis",
+      "title": "Initial Analysis",
+      "action": "task.txt hands us the full source for BadRandomnessChallenge: getFlag() just requires solved[msg.sender] to be true and returns the flag — there's no other gate.\n\nDocumented artifact:\nfunction random() public view returns (uint8) {\n    return uint8(\n        uint256(\n            keccak256(\n                abi.encodePacked(\n                    blockhash(block.number - 1),\n                    block.timestamp\n                )\n            )\n        )\n    );\n}\n\nfunction guess(uint8 answer) external {\n    require(answer == random(), \"Wrong guess\");\n    solved[msg.sender] = true;\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "returns the flag — there's no other gate.",
+      "next_step": "Core Idea",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "core-idea",
+      "phase": "analysis",
+      "title": "Core Idea",
+      "action": "This is the textbook predictable on-chain randomness bug: random() derives its \"random\" output purely from blockhash(block.number - 1) and block.timestamp, both of which are plain public values visible to *any* contract executing within the same transaction (or even the same block). There's no commit-reveal, no oracle, no VRF — just a hash of fully public chain state computed deterministically ahead of time. The intended exploit path is to deploy a tiny helper contract that calls random() and fe\n\nDocumented artifact:\nfunction solve(BadRandomnessChallenge target) external {\n    target.guess(target.random());\n}",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "solidity",
+      "tool": "",
+      "expected": "output purely from blockhash(block.",
+      "next_step": "Solving It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solving-it",
+      "phase": "analysis",
+      "title": "Solving It",
+      "action": "Digging further, since Solidity contract bytecode is public on-chain, there was actually no need to broadcast anything to recover *this instance's* flag — the compiler bakes constant return strings directly into runtime bytecode as PUSH32 literals. getFlag()'s body is empty in the source handout (// returns flag), but the real deployed contract has a literal flag string compiled in. solve.py: 1. Confirms the configured RPC endpoint is actually Sepolia via eth_chainId (expects 11155111) — a safet",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "return strings directly into runtime bytecode as PUSH32 literals.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "strings"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:25:27.466317+00:00",
+  "updated_at": "2026-11-25T16:19:43.498194+00:00"
+}

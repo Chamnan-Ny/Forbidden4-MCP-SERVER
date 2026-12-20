@@ -1,0 +1,260 @@
+{
+  "id": "tinhatinh-africa-battlectf-2026-qualifier-da6081b2212c",
+  "technique_id": "TECH-180949A5AE56FDA5",
+  "name": "VULN#007 — libarchive 7-Zip SFX detection heap-buffer-overflow",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Africa BattleCTF 2026 Qualifier",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "VULN#007 — 100 points. An archive-inspection service lists whatever archive file you send it. The handout is a libarchive-src.tar.gz containing an unmodified libarchive 3.8.0 checkout plus a minimal harness/harness.c. The remote service accepts a length-prefixed file, runs the harness on it, and reports whether the process crashed. A crash that matches the challenge's target bug returns the flag; any other crash is reported as a crash happened, but not the target one. The service is a crash oracle, so the goal is to find the one memory-safety bug the author selected, not merely any crash in libarchive.",
+  "concept": "VULN#007 — 100 points. An archive-inspection service lists whatever archive file you send it. The handout is a libarchive-src.tar.gz containing an unmodified libarchive 3.8.0 checkout plus a minimal harness/harness.c. The remote service accepts a length-prefixed file, runs the harness on it, and reports whether the process crashed. A crash that matches the challenge's target bug returns the flag; any other crash is reported as a crash happened, but not the target one. The service is a crash oracle, so the goal is to find the one memory-safety bug the author selected, not merely any crash in libarchive.",
+  "objective": "Reproduce the documented solution for VULN#007 — libarchive 7-Zip SFX detection heap-buffer-overflow and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "Handout",
+    "The ELF gate",
+    "The bug",
+    "PoC"
+  ],
+  "flag_method": {
+    "method": "The source documents the flag in the 'Flag' section.",
+    "location": "Flag",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "tinhatinh/Africa-battleCTF-2026-Qualifier",
+    "url": "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN007.md",
+    "author": "tinhatinh",
+    "license": "not stated",
+    "path": "VULN007.md",
+    "commit": "aaf323c4d1b8c20fee00776090db5c59ca3c59aa",
+    "retrieved_at": "2026-11-26T18:00:09.566508+00:00",
+    "content_sha256": "0a6b7ae18fe79888f126ab76ae7b6ca56849ec988da30169344c3e2ca825a0de",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "8235530e98116d2eac551f9dd49098a5f670eba86df3c41f8f7822939051beaa",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN007.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN007.md"
+  ],
+  "source_repository": "tinhatinh/Africa-battleCTF-2026-Qualifier",
+  "author": "tinhatinh",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/1 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:09.566564+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "VULN#007 — libarchive 7-Zip SFX detection heap-buffer-overflow",
+      "general",
+      "Africa BattleCTF 2026 Qualifier"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "handout",
+      "phase": "analysis",
+      "title": "Handout",
+      "action": "harness.c is the idiomatic libarchive read path used by bsdtar/bsdunzip for listing: Only archive_read_next_header() is exercised — data decompression is not. The source tree is byte-identical to the upstream v3.8.0 release (the only additions are harness/ and a few test fixtures that are not part of the release tarball).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct archive *a = archive_read_new();\narchive_read_support_filter_all(a);\narchive_read_support_format_all(a);\n\nint r = archive_read_open_memory(a, buf, (size_t)len);\nif (r != ARCHIVE_OK) { /* \"not valid\" */ }\n\nstruct archive_entry *entry;\nwhile ((r = archive_read_next_header(a, &entry)) == ARCHIVE_OK) {\n    fprintf(stderr, \"entry: %s\\n\", archive_entry_pathname(entry));\n    if (++count > 1000) break;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "The ELF gate",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-elf-gate",
+      "phase": "analysis",
+      "title": "The ELF gate",
+      "action": "The first surprise is that ordinary archives are rejected: The service only runs the harness when the input is a valid ELF executable. This is not an accident: the target is libarchive's self-extracting archive (SFX) support, where an ELF (or PE) stub is followed by an embedded archive. libarchive's 7-Zip bidder recognises a leading \\x7fELF, parses the ELF section headers, and then searches for the 7z\\xbc\\xaf\\x27\\x1c signature after the .data section. The gate can be confirmed with hybrids: a no",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "zip  -> status: not valid\ntar  -> status: not valid\niso  -> status: not valid\n7z   -> status: not valid\nELF  -> status: no crash",
+      "next_step": "The bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The bug",
+      "action": "In libarchive/archive_read_support_format_7zip.c, find_elf_data_sec() reads the ELF section table to locate the .shstrtab and .data sections. For 32-bit ELF the relevant code is: The validation uses e_shnum < e_shstrndx, which allows e_shstrndx == e_shnum. The section table read-ahead covers exactly e_shnum * e_shentsize bytes, but the code then reads the strtab_offset/strtab_size fields at index e_shstrndx, i.e. one full section entry past the end of the table. When the table sits at the end of",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "e_shoff     = dec32(h + 0x20);\ne_shentsize = dec16(h + 0x2E);\ne_shnum     = dec16(h + 0x30);\ne_shstrndx  = dec16(h + 0x32);\n\nif (e_shnum < e_shstrndx || e_shentsize < 0x18)\n    break;\n\nif (__archive_read_seek(a, e_shoff, SEEK_SET) < 0)\n    break;\nh = __archive_read_ahead(a, (size_t)e_shnum * (size_t)e_shentsize, NULL);\nif (h == NULL)\n    break;\n\nstrtab_offset = (*dec32)(h + e_shstrndx * e_shentsize + 0x10);\nstrtab_size   = (*dec32)(h + e_shstrndx * e_shentsize + 0x14);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "PoC",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "poc",
+      "phase": "analysis",
+      "title": "PoC",
+      "action": "The 81-byte sample from issue #2765 is an ELF32 SFX that hits the exact read: strtab_size is read at h + 1*0x49 + 0x14 = h + 93 while the file (and the harness's malloc) is only 81 bytes, so the read lands 12 bytes past the allocation.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "$ xxd poc_issue2765.elf\n00000000: 7f45 4c46 0101 0100 6000 0008 4000 0000  .ELF....`...@...\n00000010: 0000 0000 3200 0000 3400 2000 0100 0000  ....2...4. .....\n00000020: 0000 0000 0000 0000 0000 0000 0047 4900  .............GI.\n00000030: 0100 0100 0000 504b 0070 ff7f 0000 0000  ......PK.p......\n00000040: 0000 0000 0800 0000 b801 0000 00cd 8000  ................\n00000050: 00                                       .",
+      "next_step": "Local verification",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "local-verification",
+      "phase": "analysis",
+      "title": "Local verification",
+      "action": "Build 3.8.0 with ASan and run the harness: The crash happens during bidding, before any 7-Zip header is parsed, so no valid 7z structure is needed beyond the ELF stub.",
+      "purpose": "",
+      "precondition": "",
+      "command": "cmake -S libarchive-src/src -B build \\\n  -DCMAKE_BUILD_TYPE=Debug \\\n  -DCMAKE_C_FLAGS=\"-fsanitize=address -fno-omit-frame-pointer -g -O1\" \\\n  -DENABLE_TEST=OFF\ncmake --build build -j\"$(nproc)\" --target archive_static\ngcc -fsanitize=address -g -O1 -Ilibarchive-src/src/libarchive \\\n  -o harness libarchive-src/src/harness/harness.c \\\n  build/libarchive/libarchive.a -lz -lbz2 -llzma -llz4 -lcrypto -lpthread\n./harness poc_issue2765.elf",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "==124619==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x7bd9311e007c\nREAD of size 1 at 0x7bd9311e007c thread T0\n    #0 archive_le32dec           archive_endian.h:119\n    #1 find_elf_data_sec         archive_read_support_format_7zip.c:809\n    #2 archive_read_format_7zip_bid  archive_read_support_format_7zip.c:557\n    #3 choose_format             archive_read.c:703\n    #4 archive_read_open1        archive_read.c:516\n    #5 archive_read_open_memory2 archive_read_open_memory.c:86\n    #6 archive_read_open_memory  archive_read_open_memory.c:58\n    #7 main                      harness.c:47",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "handout",
+      "phase": "analysis",
+      "title": "Handout",
+      "action": "harness.c is the idiomatic libarchive read path used by bsdtar/bsdunzip for listing: Only archive_read_next_header() is exercised — data decompression is not. The source tree is byte-identical to the upstream v3.8.0 release (the only additions are harness/ and a few test fixtures that are not part of the release tarball).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "struct archive *a = archive_read_new();\narchive_read_support_filter_all(a);\narchive_read_support_format_all(a);\n\nint r = archive_read_open_memory(a, buf, (size_t)len);\nif (r != ARCHIVE_OK) { /* \"not valid\" */ }\n\nstruct archive_entry *entry;\nwhile ((r = archive_read_next_header(a, &entry)) == ARCHIVE_OK) {\n    fprintf(stderr, \"entry: %s\\n\", archive_entry_pathname(entry));\n    if (++count > 1000) break;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "The ELF gate",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-elf-gate",
+      "phase": "analysis",
+      "title": "The ELF gate",
+      "action": "The first surprise is that ordinary archives are rejected: The service only runs the harness when the input is a valid ELF executable. This is not an accident: the target is libarchive's self-extracting archive (SFX) support, where an ELF (or PE) stub is followed by an embedded archive. libarchive's 7-Zip bidder recognises a leading \\x7fELF, parses the ELF section headers, and then searches for the 7z\\xbc\\xaf\\x27\\x1c signature after the .data section. The gate can be confirmed with hybrids: a no",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "zip  -> status: not valid\ntar  -> status: not valid\niso  -> status: not valid\n7z   -> status: not valid\nELF  -> status: no crash",
+      "next_step": "The bug",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The bug",
+      "action": "In libarchive/archive_read_support_format_7zip.c, find_elf_data_sec() reads the ELF section table to locate the .shstrtab and .data sections. For 32-bit ELF the relevant code is: The validation uses e_shnum < e_shstrndx, which allows e_shstrndx == e_shnum. The section table read-ahead covers exactly e_shnum * e_shentsize bytes, but the code then reads the strtab_offset/strtab_size fields at index e_shstrndx, i.e. one full section entry past the end of the table. When the table sits at the end of",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "e_shoff     = dec32(h + 0x20);\ne_shentsize = dec16(h + 0x2E);\ne_shnum     = dec16(h + 0x30);\ne_shstrndx  = dec16(h + 0x32);\n\nif (e_shnum < e_shstrndx || e_shentsize < 0x18)\n    break;\n\nif (__archive_read_seek(a, e_shoff, SEEK_SET) < 0)\n    break;\nh = __archive_read_ahead(a, (size_t)e_shnum * (size_t)e_shentsize, NULL);\nif (h == NULL)\n    break;\n\nstrtab_offset = (*dec32)(h + e_shstrndx * e_shentsize + 0x10);\nstrtab_size   = (*dec32)(h + e_shstrndx * e_shentsize + 0x14);",
+      "language": "c",
+      "tool": "",
+      "expected": "",
+      "next_step": "PoC",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "poc",
+      "phase": "analysis",
+      "title": "PoC",
+      "action": "The 81-byte sample from issue #2765 is an ELF32 SFX that hits the exact read: strtab_size is read at h + 1*0x49 + 0x14 = h + 93 while the file (and the harness's malloc) is only 81 bytes, so the read lands 12 bytes past the allocation.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "$ xxd poc_issue2765.elf\n00000000: 7f45 4c46 0101 0100 6000 0008 4000 0000  .ELF....`...@...\n00000010: 0000 0000 3200 0000 3400 2000 0100 0000  ....2...4. .....\n00000020: 0000 0000 0000 0000 0000 0000 0047 4900  .............GI.\n00000030: 0100 0100 0000 504b 0070 ff7f 0000 0000  ......PK.p......\n00000040: 0000 0000 0800 0000 b801 0000 00cd 8000  ................\n00000050: 00                                       .",
+      "next_step": "Local verification",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "local-verification",
+      "phase": "analysis",
+      "title": "Local verification",
+      "action": "Build 3.8.0 with ASan and run the harness: The crash happens during bidding, before any 7-Zip header is parsed, so no valid 7z structure is needed beyond the ELF stub.",
+      "purpose": "",
+      "precondition": "",
+      "command": "cmake -S libarchive-src/src -B build \\\n  -DCMAKE_BUILD_TYPE=Debug \\\n  -DCMAKE_C_FLAGS=\"-fsanitize=address -fno-omit-frame-pointer -g -O1\" \\\n  -DENABLE_TEST=OFF\ncmake --build build -j\"$(nproc)\" --target archive_static\ngcc -fsanitize=address -g -O1 -Ilibarchive-src/src/libarchive \\\n  -o harness libarchive-src/src/harness/harness.c \\\n  build/libarchive/libarchive.a -lz -lbz2 -llzma -llz4 -lcrypto -lpthread\n./harness poc_issue2765.elf",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "==124619==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x7bd9311e007c\nREAD of size 1 at 0x7bd9311e007c thread T0\n    #0 archive_le32dec           archive_endian.h:119\n    #1 find_elf_data_sec         archive_read_support_format_7zip.c:809\n    #2 archive_read_format_7zip_bid  archive_read_support_format_7zip.c:557\n    #3 choose_format             archive_read.c:703\n    #4 archive_read_open1        archive_read.c:516\n    #5 archive_read_open_memory2 archive_read_open_memory.c:86\n    #6 archive_read_open_memory  archive_read_open_memory.c:58\n    #7 main                      harness.c:47",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:10.357031+00:00",
+  "updated_at": "2026-11-26T18:00:10.357045+00:00"
+}

@@ -1,0 +1,202 @@
+{
+  "id": "pwn-tech-77e6262171d3",
+  "technique_id": "TECH-F59BC15598B95CCB",
+  "name": "gets — SekaiCTF 2022 pwn",
+  "category": "pwn",
+  "schema_category": "pwn",
+  "subcategory": "buffer_overflow",
+  "platform": "project-sekai-ctf/sekaictf-2022",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "seccomp"
+  ],
+  "description": "```yaml\n    Arch:     amd64-64-little\n    RELRO:    Full RELRO\n    Stack:    No canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n```\n\nThe source code was provided for a more streamlined experience for players (and so they can find the bug quicker :laughing:).\n\n```py\n#include <stdio.h>\n#include <unistd.h>\n#include <seccomp.h>\n\nvoid gadgets()\n{\n  __asm__(\"pop %rdi; ret\\n\\t\");\n}\n\nint sandbox()\n{\n  scmp_filter_ctx ctx;\n  ctx = seccomp_init(SCMP_ACT_KILL); // default action: kill\n  seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(mmap), 0);\n  seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(read), 0);\n  seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(open), 0);\n  seccomp_load(ctx);\n  return 0;\n}\n\nint main(int argc, char const *argv[])\n{\n    char buffer[32];\n    gets(buffer);\n   ",
+  "concept": "```yaml\n    Arch:     amd64-64-little\n    RELRO:    Full RELRO\n    Stack:    No canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)\n```\n\nThe source code was provided for a more streamlined experience for players (and so they can find the bug quicker :laughing:).\n\n```py\n#include <st",
+  "objective": "Reproduce the pwn technique described in Writeup and gain code execution.",
+  "prerequisites": [],
+  "indicators": [
+    "Writeup",
+    "Bug",
+    "Exploit",
+    "House of Rootkit"
+  ],
+  "flag_method": {},
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "project-sekai-ctf/sekaictf-2022",
+    "url": "https://github.com/project-sekai-ctf/sekaictf-2022/blob/383b16da68c438c5d516e6f00b2716210141f7a4/pwn/gets/solution/README.md",
+    "author": "project-sekai-ctf",
+    "license": "see repository",
+    "path": "pwn/gets/solution/README.md",
+    "commit": "383b16da68c438c5d516e6f00b2716210141f7a4",
+    "source_urls": [
+      "https://github.com/project-sekai-ctf/sekaictf-2022/blob/383b16da68c438c5d516e6f00b2716210141f7a4/pwn/gets/solution/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/project-sekai-ctf/sekaictf-2022/blob/383b16da68c438c5d516e6f00b2716210141f7a4/pwn/gets/solution/README.md"
+  ],
+  "source_repository": "project-sekai-ctf/sekaictf-2022",
+  "author": "project-sekai-ctf",
+  "license": "see repository",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Converted from a pinned pwn writeup into the technique schema; code was not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T17:16:41.705800+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Converted from a pinned pwn writeup into the technique schema; code was not executed.",
+  "when": {
+    "signals": [
+      "seccomp",
+      "pwn",
+      "ctf writeup"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "writeup-1",
+      "phase": "exploitation",
+      "title": "Writeup",
+      "action": "The source code was provided for a more streamlined experience for players (and so they can find the bug quicker :laughing:).\n\n\n\nAs you can see in the source code, only `mmap`, `open`, and `read` are allowed, meaning you shouldn't be getting any sort of libc leaks using some hacky IO exploits. We will see later that the seccomp can be bypassed using a side-channel attack.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Arch:     amd64-64-little\n    RELRO:    Full RELRO\n    Stack:    No canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bug-2",
+      "phase": "exploitation",
+      "title": "Bug",
+      "action": "There is an available stack overflow attack—let's check out the ROP gadgets in the binary:\n\n\n\nYou can see that you can only control `$rdi` and `$rbp`. This is because the binary comes without our favorite `__libc_csu_init` function, which mostly contains all the useful ROP gadgets—it was probably compiled with libc 2.35 or gcc 12.2.0. So let's use:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "TARGET 0 - 'chall': ELF-X64, 0x00000000401080 entry, 597/1 executable bytes/segments\n\n0x0000000040111c: adc [rax+0x40], al; add bh, bh; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x000000004010a0: adc eax, 0x2f3b; hlt; nop [rax+rax]; endbr64; ret;\n0x0000000040100e: add [rax-0x7b], cl; shl byte ptr [rdx+rax-0x1], 0xd0; add rsp, 0x8; ret;\n0x000000004010ab: add [rax], al; add [rax], al; add bl, dh; nop edx, edi; ret;\n0x000000004010ac: add [rax], al; add [rax], al; endbr64; ret;\n0x00000000401215: add [rax], al; add [rax], al; leave; ret;\n0x00000000401149: add [rax], al; add [rbp-0x3d], ebx; nop; ret;\n0x0000000040114a: add [rax], al; add [rbp-0x3d], ebx; nop; ret;\n0x000000004010ad: add [rax], al; add bl, dh; nop edx, edi; ret;\n0x00000000401216: add [rax], al; add cl, cl; ret;\n0x000000004010ae: add [rax], al; endbr64; ret;\n0x000000004010a3: add [rax], al; hlt; nop [rax+rax]; endbr64; ret;\n0x00000000401217: add [rax], al; leave; ret;\n0x00000000401126: add [rax], al; ret;\n0x0000000040100d: add [rax], al; test rax, rax; je short 0x0000000000401016; call rax;\n0x000000004010d2: add [rax], al; test rax, rax; je short 0x00000000004010e0; mov edi, 0x404010; jmp rax;\n0x00000000401114: add [rax], al; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x00000000401113: add [rax], al; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x00000000401125: add [rax], r8b; ret;\n0x0000000040114c: add [rbp-0x3d], ebx; nop; ret;\n0x0000000040114b: add [rcx], al; pop rbp; ret;\n0x000000004010a4: add ah, dh; nop [rax+rax]; endbr64; ret;\n0x0000000040111f: add bh, bh; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x000000004010af: add bl, dh; nop edx, edi; ret;\n0x00000000401247: add bl, dh; nop edx, edi; sub rsp, 0x8; add rsp, 0x8; ret;\n0x00000000401218: add cl, cl; ret;\n0x0000000040111d: add dil, dil; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x00000000401147: add eax, 0x2ec3; add [rbp-0x3d], ebx; nop; ret;\n0x00000000401111: add eax, 0x2ee2; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x000000004010cf: add eax, 0x2f14; test rax, rax; je short 0x00000000004010e0; mov edi, 0x404010; jmp rax;\n0x0000000040100a: add eax, 0x2fe1; test rax, rax; je short 0x0000000000401016; call rax;\n0x00000000401017: add esp, 0x8; ret;\n0x00000000401016: add rsp, 0x8; ret;\n0x00000000401014: call rax;\n0x000000004010b3: cli; ret;\n0x0000000040124b: cli; sub rsp, 0x8; add rsp, 0x8; ret;\n0x00000000401244: dec ecx; ret;\n0x000000004010b0:",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-3",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "Here was the provided challenge description:\n\n> ![description](https://i.imgur.com/vqX9o7U.jpg)\n> Flag is in format `SEKAI\\{[A-Z_]+\\}`. Bruteforcing is not required. Rate limit is set up for this challenge.\n\nThe binary cannot be solved with:\n\n- basic ret2libc, since you don't have a libc leak\n- Ret2DLResolve, because the binary is compiled with full RELRO\n- fancy FSOP, because a write syscall is not allowed\n\nYou only need:\n\n- `pop rdi` for setting the argument for gets call\n- `pop rbp` & `leave; ret` for stack pivot\n- `gets`, for uhh... you'll see.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "house-of-rootkit-4",
+      "phase": "exploitation",
+      "title": "House of Rootkit",
+      "action": "In the _House of Rootkit_ (I just named it), the exploit involves:\n\n1.  Stack overflow with `gets`.\n2.  Stack pivot to the block starting symbol (bss) and calling `gets`, keeping the bss as the stack address to push some libc addresses (return addresses) into it. We'll turn this libc addresses into ROP gadgets later in the exploit.\n\n![libc addresses in bss](https://i.imgur.com/iWrMPhU.png)\n\n3.  Overwriting the return address of `_IO_getline_info` function. With this, you can achieve the primitive to control a lot of registers, which you don't have control of using basic `pop` gadgets. You can do this by calling `gets` with the `$rdi` register set above the `$rsp` register, like `rdi` <- `rsp - 0x50`.\n\n![iogetline demo](https://i.imgur.com/VQQcvOZ.png)\n\n(source code of [\\_IO_getline_info](https://elixir.bootlin.com/glibc/glibc-2.35/source/libio/iogetline.c#L46))\n\n\n\ndisassembly of `_IO_getline_info`:\n\n\n\n4.  With register control (mainly `$rbp` and `$ebx`, we can now use the 3D gadget to",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"libioP.h\"\n#include <string.h>\n\nsize_t _IO_getline_info (FILE *fp, char *buf, size_t n, int delim,\n\t\t  int extract_delim, int *eof)\n{\n  char *ptr = buf;\n  if (eof != NULL)\n    *eof = 0;\n  if (__builtin_expect (fp->_mode, -1) == 0)\n    _IO_fwide (fp, -1);\n\t....\n\t....\n\t....\n\t....\n\t  memcpy ((void *) ptr, (void *) fp->_IO_read_ptr, len); // data is now copied to buffer\n\t  fp->_IO_read_ptr += len;\n\t  ptr += len;\n\t  n -= len;\n\t}\n    }\n  return ptr - buf; // you control where to return\n}\nlibc_hidden_def (_IO_getline_info)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "writeup-1",
+      "phase": "exploitation",
+      "title": "Writeup",
+      "action": "The source code was provided for a more streamlined experience for players (and so they can find the bug quicker :laughing:).\n\n\n\nAs you can see in the source code, only `mmap`, `open`, and `read` are allowed, meaning you shouldn't be getting any sort of libc leaks using some hacky IO exploits. We will see later that the seccomp can be bypassed using a side-channel attack.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "Arch:     amd64-64-little\n    RELRO:    Full RELRO\n    Stack:    No canary found\n    NX:       NX enabled\n    PIE:      No PIE (0x400000)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "bug-2",
+      "phase": "exploitation",
+      "title": "Bug",
+      "action": "There is an available stack overflow attack—let's check out the ROP gadgets in the binary:\n\n\n\nYou can see that you can only control `$rdi` and `$rbp`. This is because the binary comes without our favorite `__libc_csu_init` function, which mostly contains all the useful ROP gadgets—it was probably compiled with libc 2.35 or gcc 12.2.0. So let's use:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "TARGET 0 - 'chall': ELF-X64, 0x00000000401080 entry, 597/1 executable bytes/segments\n\n0x0000000040111c: adc [rax+0x40], al; add bh, bh; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x000000004010a0: adc eax, 0x2f3b; hlt; nop [rax+rax]; endbr64; ret;\n0x0000000040100e: add [rax-0x7b], cl; shl byte ptr [rdx+rax-0x1], 0xd0; add rsp, 0x8; ret;\n0x000000004010ab: add [rax], al; add [rax], al; add bl, dh; nop edx, edi; ret;\n0x000000004010ac: add [rax], al; add [rax], al; endbr64; ret;\n0x00000000401215: add [rax], al; add [rax], al; leave; ret;\n0x00000000401149: add [rax], al; add [rbp-0x3d], ebx; nop; ret;\n0x0000000040114a: add [rax], al; add [rbp-0x3d], ebx; nop; ret;\n0x000000004010ad: add [rax], al; add bl, dh; nop edx, edi; ret;\n0x00000000401216: add [rax], al; add cl, cl; ret;\n0x000000004010ae: add [rax], al; endbr64; ret;\n0x000000004010a3: add [rax], al; hlt; nop [rax+rax]; endbr64; ret;\n0x00000000401217: add [rax], al; leave; ret;\n0x00000000401126: add [rax], al; ret;\n0x0000000040100d: add [rax], al; test rax, rax; je short 0x0000000000401016; call rax;\n0x000000004010d2: add [rax], al; test rax, rax; je short 0x00000000004010e0; mov edi, 0x404010; jmp rax;\n0x00000000401114: add [rax], al; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x00000000401113: add [rax], al; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x00000000401125: add [rax], r8b; ret;\n0x0000000040114c: add [rbp-0x3d], ebx; nop; ret;\n0x0000000040114b: add [rcx], al; pop rbp; ret;\n0x000000004010a4: add ah, dh; nop [rax+rax]; endbr64; ret;\n0x0000000040111f: add bh, bh; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x000000004010af: add bl, dh; nop edx, edi; ret;\n0x00000000401247: add bl, dh; nop edx, edi; sub rsp, 0x8; add rsp, 0x8; ret;\n0x00000000401218: add cl, cl; ret;\n0x0000000040111d: add dil, dil; loopne 0x0000000000401189; nop [rax+rax]; ret;\n0x00000000401147: add eax, 0x2ec3; add [rbp-0x3d], ebx; nop; ret;\n0x00000000401111: add eax, 0x2ee2; test rax, rax; je short 0x0000000000401128; mov edi, 0x404010; jmp rax;\n0x000000004010cf: add eax, 0x2f14; test rax, rax; je short 0x00000000004010e0; mov edi, 0x404010; jmp rax;\n0x0000000040100a: add eax, 0x2fe1; test rax, rax; je short 0x0000000000401016; call rax;\n0x00000000401017: add esp, 0x8; ret;\n0x00000000401016: add rsp, 0x8; ret;\n0x00000000401014: call rax;\n0x000000004010b3: cli; ret;\n0x0000000040124b: cli; sub rsp, 0x8; add rsp, 0x8; ret;\n0x00000000401244: dec ecx; ret;\n0x000000004010b0:",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "exploit-3",
+      "phase": "exploitation",
+      "title": "Exploit",
+      "action": "Here was the provided challenge description:\n\n> ![description](https://i.imgur.com/vqX9o7U.jpg)\n> Flag is in format `SEKAI\\{[A-Z_]+\\}`. Bruteforcing is not required. Rate limit is set up for this challenge.\n\nThe binary cannot be solved with:\n\n- basic ret2libc, since you don't have a libc leak\n- Ret2DLResolve, because the binary is compiled with full RELRO\n- fancy FSOP, because a write syscall is not allowed\n\nYou only need:\n\n- `pop rdi` for setting the argument for gets call\n- `pop rbp` & `leave; ret` for stack pivot\n- `gets`, for uhh... you'll see.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "house-of-rootkit-4",
+      "phase": "exploitation",
+      "title": "House of Rootkit",
+      "action": "In the _House of Rootkit_ (I just named it), the exploit involves:\n\n1.  Stack overflow with `gets`.\n2.  Stack pivot to the block starting symbol (bss) and calling `gets`, keeping the bss as the stack address to push some libc addresses (return addresses) into it. We'll turn this libc addresses into ROP gadgets later in the exploit.\n\n![libc addresses in bss](https://i.imgur.com/iWrMPhU.png)\n\n3.  Overwriting the return address of `_IO_getline_info` function. With this, you can achieve the primitive to control a lot of registers, which you don't have control of using basic `pop` gadgets. You can do this by calling `gets` with the `$rdi` register set above the `$rsp` register, like `rdi` <- `rsp - 0x50`.\n\n![iogetline demo](https://i.imgur.com/VQQcvOZ.png)\n\n(source code of [\\_IO_getline_info](https://elixir.bootlin.com/glibc/glibc-2.35/source/libio/iogetline.c#L46))\n\n\n\ndisassembly of `_IO_getline_info`:\n\n\n\n4.  With register control (mainly `$rbp` and `$ebx`, we can now use the 3D gadget to",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "#include \"libioP.h\"\n#include <string.h>\n\nsize_t _IO_getline_info (FILE *fp, char *buf, size_t n, int delim,\n\t\t  int extract_delim, int *eof)\n{\n  char *ptr = buf;\n  if (eof != NULL)\n    *eof = 0;\n  if (__builtin_expect (fp->_mode, -1) == 0)\n    _IO_fwide (fp, -1);\n\t....\n\t....\n\t....\n\t....\n\t  memcpy ((void *) ptr, (void *) fp->_IO_read_ptr, len); // data is now copied to buffer\n\t  fp->_IO_read_ptr += len;\n\t  ptr += len;\n\t  n -= len;\n\t}\n    }\n  return ptr - buf; // you control where to return\n}\nlibc_hidden_def (_IO_getline_info)",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T17:16:41.705837+00:00",
+  "updated_at": "2026-11-27T17:19:34.217503+00:00"
+}

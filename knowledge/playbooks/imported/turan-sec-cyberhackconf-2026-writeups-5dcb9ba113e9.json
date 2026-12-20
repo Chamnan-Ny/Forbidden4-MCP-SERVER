@@ -1,0 +1,151 @@
+{
+  "id": "turan-sec-cyberhackconf-2026-writeups-5dcb9ba113e9",
+  "technique_id": "TECH-46DB04EC4D62CE1D",
+  "name": "vaultcheck",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "obfuscation",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "* vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.",
+  "concept": "* vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.",
+  "objective": "Use the documented vaultcheck script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "vaultcheck",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "turan-sec/cyberhackconf-2026-writeups",
+    "url": "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/rev/vaultcheck/src/vaultcheck.c",
+    "author": "turan-sec",
+    "license": "not stated",
+    "path": "rev/vaultcheck/src/vaultcheck.c",
+    "commit": "dfe53e6f25be99e66c21152e77343fad0cd1f590",
+    "retrieved_at": "2026-11-27T10:15:24.035879+00:00",
+    "content_sha256": "e27cbc5422b3e79ea8fd6159308ba05deb19b970c13158b463d0031ecb741ad1",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9d6e03ceeeed3937064a19a0b54f703346061b3b9962dd1d3d6ac070e561cb5e",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/rev/vaultcheck/src/vaultcheck.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/turan-sec/cyberhackconf-2026-writeups/blob/dfe53e6f25be99e66c21152e77343fad0cd1f590/rev/vaultcheck/src/vaultcheck.c"
+  ],
+  "source_repository": "turan-sec/cyberhackconf-2026-writeups",
+  "author": "turan-sec",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:15:24.035919+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "vaultcheck",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vaultcheck",
+      "phase": "exploitation",
+      "title": "vaultcheck",
+      "action": "Run the documented vaultcheck script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/*\n * vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.\n */\n\n#include \n#include \n#include \n#include \n#include \n\n/* ---- VM opcodes ---- */\n#define OP_PUSH  0x01   /* PUSH        push immediate */\n#define OP_LOAD  0x02   /* LOAD         push input[idx] */\n#define OP_XOR   0x03   /* XOR               pop b,a; push a^b */\n#define OP_ADD   0x04   /* ADD               pop b,a; push (a+b)&0xff */\n#define OP_SUB   0x09   /* SUB               pop b,a; push (a-b)&0xff */\n#define OP_EQ    0x05   /* EQ                pop b,a; push (a==b) */\n#define OP_AND   0x06   /* AND               pop b,a; push a&b */\n#define OP_HALT  0x08   /* HALT              return top-of-stack */\n\n/* ---- Generated constants (do not edit by hand) ---- */\n#define EXPECTED_LEN  29\n#define BC_LEN        264\n#define KEY_MASK      0xca\n#define STR_MASK      0x55\n\nstatic const uint8_t key_enc[] = {0x90, 0xf5, 0xbb, 0xe6, 0x47, 0x84, 0x5b, 0x78, 0xdc, 0x1d, 0x80, 0xe9, 0xa5, 0x42, 0x0f, 0xfd};\nstatic const uint8_t bc_enc[] = {0x5b, 0x3e, 0x73, 0x2c, 0x8c, 0x51, 0x92, 0xb3, 0x4a, 0xd2, 0x4c, 0x21, 0x6e, 0x89, 0xd1, 0x33, 0x5b, 0x63, 0x74, 0x2a, 0x8f, 0x4c, 0x90, 0x9b, 0x1f, 0xd6, 0x50, 0x26, 0x69, 0x8a, 0xc6, 0x36, 0x08, 0x3c, 0x70, 0x05, 0x88, 0x48, 0x93, 0xb6, 0x17, 0xec, 0x4e, 0x22, 0xde, 0x8d, 0xc3, 0x35, 0x5f, 0x3e, 0x3b, 0x25, 0x8c, 0xa9, 0x94, 0xb4, 0x14, 0xd1, 0x4b, 0xa6, 0x6c, 0x89, 0x32, 0x32, 0x5c, 0x3d, 0x76, 0x2d, 0xef, 0x4a, 0x90, 0x64, 0x13, 0xd1, 0x48, 0x2b, 0x6e, 0xe3, 0xcc, 0x36, 0x50, 0x3a, 0x77, 0x2e, 0x84, 0x4f, 0x29, 0xb1, 0x17, 0x5b, 0x4f, 0x25, 0x6d, 0x82, 0xc4, 0xbe, 0x5e, 0x3e, 0x84, 0x29, 0x8b, 0x4c, 0x9a, 0xb3, 0x9a, 0xde, 0x4b, 0xf0, 0x6a, 0x8e, 0xc7, 0x3b, 0x5b, 0xd4, 0x72, 0x2d, 0x0b, 0x4b, 0x97, 0xb0, 0x1b, 0xd6, 0xfa, 0x27, 0x6e, 0x6c, 0xc0, 0x31, 0x58, 0x31, 0x70, 0x81, 0x84, 0x4f, 0x27, 0xb7, 0x10, 0xd5, 0x45, 0x22, 0x71, 0x8b, 0xc4, 0x41, 0x5f, 0x39, 0x73, 0x3c, 0x8c, 0x99, 0x95, 0xb3, 0x1e, 0xd2, 0x4c, 0x21, 0x7e, 0x89, 0x0b, 0x3e, 0x5b, 0x9f, 0x74, 0x2a, 0x8f, 0x5c, 0x90, 0xe3, 0x15, 0xd6, 0x28, 0x26, 0x69, 0x8a, 0xd6, 0x36, 0xa4, 0x3b, 0x70, 0x71, 0x88, 0x48, 0x93, 0xa6, 0x17, 0x38, 0x43, 0x22, 0xec, 0x8d, 0xc3, 0x35, 0x4f, 0x3e, 0xf5, 0x2f, 0x8c, 0xf9, 0x94, 0xb4, 0x14, 0xc1, 0x4b, 0x06, 0x6b, 0x89, 0x5e, 0x32, 0x5c, 0x3d, 0x66, 0x2d, 0x9d, 0x47, 0x90, 0x91, 0x13, 0xd1, 0x48, 0x3b, 0x6e, 0x3f, 0xc6, 0x36, 0x9f, 0x3a, 0x77, 0x2e, 0x94, 0x4f, 0xdd, 0xb6, 0x17, 0x68, 0x4f, 0x25, 0x6d, 0x92, 0xc4, 0x06, 0x53, 0x3e, 0x73, 0x29, 0x8b, 0x4c, 0x8a, 0xb3, 0xfc, 0xd4, 0x4b, 0xad, 0x6a, 0x8e, 0xc7, 0x2b, 0x5b, 0x4c, 0x75, 0x2d, 0x7d, 0x4b, 0x97, 0xba};\nstatic const uint8_t s_prompt[] = {0x05, 0x34, 0x26, 0x26, 0x22, 0x3a, 0x27, 0x31, 0x6f, 0x75};\nstatic const uint8_t s_ok[]     = {0x14, 0x36, 0x36, 0x30, 0x26, 0x26, 0x75, 0x32, 0x27, 0x34, 0x3b, 0x21, 0x30, 0x31, 0x7b};\nstatic const uint8_t s_fail[]   = {0x14, 0x36, 0x36, 0x30, 0x26, 0x26, 0x75, 0x31, 0x30, 0x3b, 0x3c, 0x30, 0x31, 0x7b};\n\n/* ---- VM execution engine ---- */\ntypedef struct {\n    uint8_t  stack[64];\n    int      sp;\n    const uint8_t *input;\n    int      input_len;\n} VM;\n\nstatic void   vm_push(VM *v, uint8_t x) { v->stack[v->sp++] = x; }\nstatic uint8_t vm_pop(VM *v)            { return v->stack[--v->sp]; }\n\nstatic int vm_exec(VM *v, const uint8_t *code, int len)\n{\n    int ip = 0;\n    while (ip input[code[ip++]]); break;\n        case OP_XOR:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a^b);          break; }\n        case OP_ADD:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a+b);          break; }\n        case OP_SUB:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a-b);          break; }\n        case OP_EQ:   { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a==b ? 1 : 0); break; }\n        case OP_AND:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a&b);          break; }\n        case OP_HALT: return (int)vm_pop(v);\n        default:      return 0;\n        }\n    }\n    return 0;\n}\n\n/* ---- Decode and print an obfuscated string ---- */\nstatic void print_xor(const uint8_t *s, int n, uint8_t k)\n{\n    for (int i = 0; i  0 && inp[n-1] == '\\n') inp[--n] = 0;\n\n    /* Decode the bytecode decryption key (stored XOR'd with KEY_MASK) */\n    uint8_t key[16];\n    for (int i = 0; i < 16; i++)\n        key[i] = key_enc[i] ^ KEY_MASK;\n\n    /* If debugger is attached, silently corrupt the key so VM produces\n     * garbage — the binary appears to work normally but always says denied */\n    if (dbg == -1) {\n        for (int i = 0; i < 16; i++)\n            key[i] ^= 0xFF;\n    }\n\n    /* Decrypt the bytecode */\n    uint8_t bc[BC_LEN];\n    for (int i = 0; i < BC_LEN; i++)\n        bc[i] = bc_enc[i] ^ key[i % 16];\n\n    /* Length check before running the VM */\n    if (n != EXPECTED_LEN) {\n        print_xor(s_fail, (int)sizeof(s_fail), STR_MASK);\n        putchar('\\n');\n        return 1;\n    }\n\n    /* Run the VM */\n    VM vm;\n    memset(&vm, 0, sizeof(vm));\n    vm.input     = (const uint8_t *)inp;\n    vm.input_len = n;\n\n    int ok = vm_exec(&vm, bc, BC_LEN);\n\n    if (ok) {\n        print_xor(s_ok,   (int)sizeof(s_ok),   STR_MASK);\n    } else {\n        print_xor(s_fail, (int)sizeof(s_fail),  STR_MASK);\n    }\n    putchar('\\n');\n\n    return ok ? 0 : 1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "* vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "vaultcheck",
+      "phase": "exploitation",
+      "title": "vaultcheck",
+      "action": "Run the documented vaultcheck script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/*\n * vaultcheck — hard REV challenge\n *\n * A stack-based bytecode VM validates the password.\n * The bytecode is XOR-encrypted in the binary.\n * A ptrace anti-debug silently corrupts the decryption key\n * when a debugger is attached.\n */\n\n#include \n#include \n#include \n#include \n#include \n\n/* ---- VM opcodes ---- */\n#define OP_PUSH  0x01   /* PUSH        push immediate */\n#define OP_LOAD  0x02   /* LOAD         push input[idx] */\n#define OP_XOR   0x03   /* XOR               pop b,a; push a^b */\n#define OP_ADD   0x04   /* ADD               pop b,a; push (a+b)&0xff */\n#define OP_SUB   0x09   /* SUB               pop b,a; push (a-b)&0xff */\n#define OP_EQ    0x05   /* EQ                pop b,a; push (a==b) */\n#define OP_AND   0x06   /* AND               pop b,a; push a&b */\n#define OP_HALT  0x08   /* HALT              return top-of-stack */\n\n/* ---- Generated constants (do not edit by hand) ---- */\n#define EXPECTED_LEN  29\n#define BC_LEN        264\n#define KEY_MASK      0xca\n#define STR_MASK      0x55\n\nstatic const uint8_t key_enc[] = {0x90, 0xf5, 0xbb, 0xe6, 0x47, 0x84, 0x5b, 0x78, 0xdc, 0x1d, 0x80, 0xe9, 0xa5, 0x42, 0x0f, 0xfd};\nstatic const uint8_t bc_enc[] = {0x5b, 0x3e, 0x73, 0x2c, 0x8c, 0x51, 0x92, 0xb3, 0x4a, 0xd2, 0x4c, 0x21, 0x6e, 0x89, 0xd1, 0x33, 0x5b, 0x63, 0x74, 0x2a, 0x8f, 0x4c, 0x90, 0x9b, 0x1f, 0xd6, 0x50, 0x26, 0x69, 0x8a, 0xc6, 0x36, 0x08, 0x3c, 0x70, 0x05, 0x88, 0x48, 0x93, 0xb6, 0x17, 0xec, 0x4e, 0x22, 0xde, 0x8d, 0xc3, 0x35, 0x5f, 0x3e, 0x3b, 0x25, 0x8c, 0xa9, 0x94, 0xb4, 0x14, 0xd1, 0x4b, 0xa6, 0x6c, 0x89, 0x32, 0x32, 0x5c, 0x3d, 0x76, 0x2d, 0xef, 0x4a, 0x90, 0x64, 0x13, 0xd1, 0x48, 0x2b, 0x6e, 0xe3, 0xcc, 0x36, 0x50, 0x3a, 0x77, 0x2e, 0x84, 0x4f, 0x29, 0xb1, 0x17, 0x5b, 0x4f, 0x25, 0x6d, 0x82, 0xc4, 0xbe, 0x5e, 0x3e, 0x84, 0x29, 0x8b, 0x4c, 0x9a, 0xb3, 0x9a, 0xde, 0x4b, 0xf0, 0x6a, 0x8e, 0xc7, 0x3b, 0x5b, 0xd4, 0x72, 0x2d, 0x0b, 0x4b, 0x97, 0xb0, 0x1b, 0xd6, 0xfa, 0x27, 0x6e, 0x6c, 0xc0, 0x31, 0x58, 0x31, 0x70, 0x81, 0x84, 0x4f, 0x27, 0xb7, 0x10, 0xd5, 0x45, 0x22, 0x71, 0x8b, 0xc4, 0x41, 0x5f, 0x39, 0x73, 0x3c, 0x8c, 0x99, 0x95, 0xb3, 0x1e, 0xd2, 0x4c, 0x21, 0x7e, 0x89, 0x0b, 0x3e, 0x5b, 0x9f, 0x74, 0x2a, 0x8f, 0x5c, 0x90, 0xe3, 0x15, 0xd6, 0x28, 0x26, 0x69, 0x8a, 0xd6, 0x36, 0xa4, 0x3b, 0x70, 0x71, 0x88, 0x48, 0x93, 0xa6, 0x17, 0x38, 0x43, 0x22, 0xec, 0x8d, 0xc3, 0x35, 0x4f, 0x3e, 0xf5, 0x2f, 0x8c, 0xf9, 0x94, 0xb4, 0x14, 0xc1, 0x4b, 0x06, 0x6b, 0x89, 0x5e, 0x32, 0x5c, 0x3d, 0x66, 0x2d, 0x9d, 0x47, 0x90, 0x91, 0x13, 0xd1, 0x48, 0x3b, 0x6e, 0x3f, 0xc6, 0x36, 0x9f, 0x3a, 0x77, 0x2e, 0x94, 0x4f, 0xdd, 0xb6, 0x17, 0x68, 0x4f, 0x25, 0x6d, 0x92, 0xc4, 0x06, 0x53, 0x3e, 0x73, 0x29, 0x8b, 0x4c, 0x8a, 0xb3, 0xfc, 0xd4, 0x4b, 0xad, 0x6a, 0x8e, 0xc7, 0x2b, 0x5b, 0x4c, 0x75, 0x2d, 0x7d, 0x4b, 0x97, 0xba};\nstatic const uint8_t s_prompt[] = {0x05, 0x34, 0x26, 0x26, 0x22, 0x3a, 0x27, 0x31, 0x6f, 0x75};\nstatic const uint8_t s_ok[]     = {0x14, 0x36, 0x36, 0x30, 0x26, 0x26, 0x75, 0x32, 0x27, 0x34, 0x3b, 0x21, 0x30, 0x31, 0x7b};\nstatic const uint8_t s_fail[]   = {0x14, 0x36, 0x36, 0x30, 0x26, 0x26, 0x75, 0x31, 0x30, 0x3b, 0x3c, 0x30, 0x31, 0x7b};\n\n/* ---- VM execution engine ---- */\ntypedef struct {\n    uint8_t  stack[64];\n    int      sp;\n    const uint8_t *input;\n    int      input_len;\n} VM;\n\nstatic void   vm_push(VM *v, uint8_t x) { v->stack[v->sp++] = x; }\nstatic uint8_t vm_pop(VM *v)            { return v->stack[--v->sp]; }\n\nstatic int vm_exec(VM *v, const uint8_t *code, int len)\n{\n    int ip = 0;\n    while (ip input[code[ip++]]); break;\n        case OP_XOR:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a^b);          break; }\n        case OP_ADD:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a+b);          break; }\n        case OP_SUB:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a-b);          break; }\n        case OP_EQ:   { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a==b ? 1 : 0); break; }\n        case OP_AND:  { uint8_t b=vm_pop(v), a=vm_pop(v); vm_push(v, a&b);          break; }\n        case OP_HALT: return (int)vm_pop(v);\n        default:      return 0;\n        }\n    }\n    return 0;\n}\n\n/* ---- Decode and print an obfuscated string ---- */\nstatic void print_xor(const uint8_t *s, int n, uint8_t k)\n{\n    for (int i = 0; i  0 && inp[n-1] == '\\n') inp[--n] = 0;\n\n    /* Decode the bytecode decryption key (stored XOR'd with KEY_MASK) */\n    uint8_t key[16];\n    for (int i = 0; i < 16; i++)\n        key[i] = key_enc[i] ^ KEY_MASK;\n\n    /* If debugger is attached, silently corrupt the key so VM produces\n     * garbage — the binary appears to work normally but always says denied */\n    if (dbg == -1) {\n        for (int i = 0; i < 16; i++)\n            key[i] ^= 0xFF;\n    }\n\n    /* Decrypt the bytecode */\n    uint8_t bc[BC_LEN];\n    for (int i = 0; i < BC_LEN; i++)\n        bc[i] = bc_enc[i] ^ key[i % 16];\n\n    /* Length check before running the VM */\n    if (n != EXPECTED_LEN) {\n        print_xor(s_fail, (int)sizeof(s_fail), STR_MASK);\n        putchar('\\n');\n        return 1;\n    }\n\n    /* Run the VM */\n    VM vm;\n    memset(&vm, 0, sizeof(vm));\n    vm.input     = (const uint8_t *)inp;\n    vm.input_len = n;\n\n    int ok = vm_exec(&vm, bc, BC_LEN);\n\n    if (ok) {\n        print_xor(s_ok,   (int)sizeof(s_ok),   STR_MASK);\n    } else {\n        print_xor(s_fail, (int)sizeof(s_fail),  STR_MASK);\n    }\n    putchar('\\n');\n\n    return ok ? 0 : 1;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:15:24.871505+00:00",
+  "updated_at": "2026-11-27T10:15:24.871518+00:00"
+}

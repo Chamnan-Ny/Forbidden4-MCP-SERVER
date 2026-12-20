@@ -1,0 +1,197 @@
+{
+  "id": "hax1ng-kbxac-ctf-2026-008f2d0f4405",
+  "technique_id": "TECH-8677102CC7EAE4B8",
+  "name": "Weiner",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "rsa",
+  "platform": "KBxAc CTF 2026",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Classic Wiener's attack on RSA. We're given n, e, c (chall.txt). The private exponent d was chosen far too small, so d appears among the continued-fraction convergents of e/n — recover it without factoring n the hard way, then decrypt. The title (\"Weiner\") and the hint (\"small things\") point straight at it.",
+  "concept": "Reproduce the documented solution for Weiner and recover the flag.",
+  "objective": "Reproduce the documented solution for Weiner and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "The Vulnerability / Core Concept",
+    "Building the Exploit",
+    "Running It"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "kBxAc{...}"
+  },
+  "lessons_learned": [
+    "RSA doesn't become secure just because the numbers look huge — the private exponent must also be generated safely. If d < n^0.25 (roughly), Wiener's attack recovers it almost instantly.",
+    "Continued-fraction convergents turn \"find a tiny d\" into testing a short candidate list, bypassing factoring entirely.",
+    "Verify each candidate by reconstructing p, q and checking p·q == n — this stops a random convergent from being mistaken for the answer."
+  ],
+  "source": {
+    "repository": "hax1ng/kBxAc-CTF-2026",
+    "url": "https://github.com/hax1ng/kBxAc-CTF-2026/blob/264f7206f9b5b6270bed2cb8b0ce64cc647984f5/crypto/weiner/README.md",
+    "author": "hax1ng",
+    "license": "not stated",
+    "path": "crypto/weiner/README.md",
+    "commit": "264f7206f9b5b6270bed2cb8b0ce64cc647984f5",
+    "retrieved_at": "2026-11-25T15:25:44.578226+00:00",
+    "content_sha256": "0099875c6d8be88604077f684f599275728f7dd6530ff06b6028b87eb198f5d8",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "9255c895e0046d82456285d324c77d4a14af79f31356314eb9351c2d51c15675",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "step": 3,
+          "kind": "bash",
+          "error": "bash: line 3: `<REDACTED_FLAG>'"
+        }
+      ]
+    },
+    "extractor_version": "2",
+    "source_urls": [
+      "https://github.com/hax1ng/kBxAc-CTF-2026/blob/264f7206f9b5b6270bed2cb8b0ce64cc647984f5/crypto/weiner/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/hax1ng/kBxAc-CTF-2026/blob/264f7206f9b5b6270bed2cb8b0ce64cc647984f5/crypto/weiner/README.md"
+  ],
+  "source_repository": "hax1ng/kBxAc-CTF-2026",
+  "author": "hax1ng",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-25T15:25:44.578304+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently executed. Static parse check: 1/2 snippets parsed; none executed.",
+  "when": {
+    "signals": [
+      "Weiner",
+      "rsa",
+      "KBxAc CTF 2026"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "RSA keys satisfy e·d ≡ 1 (mod φ(n)), i.e. e·d − 1 = k·φ(n) for some integer k, so: For a normal modulus φ(n) is close to n, so e/n ≈ k/d. Wiener's attack uses the fact that when d is unusually small, the fraction k/d shows up among the continued-fraction convergents of e/n. Continued fractions produce a short list of especially good rational approximations, so instead of guessing an enormous key we just test each convergent. For every convergent k/d: 1. Require (e·d − 1) % k == 0, giving a candi",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "e / φ(n) ≈ k / d",
+      "next_step": "Building the Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit",
+      "phase": "exploitation",
+      "title": "Building the Exploit",
+      "action": "Pure-Python, no crypto library needed — see solve.py:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def continued_fraction(a, b):\n    while b:\n        yield a // b\n        a, b = b, a % b\n\n# build convergents k/d from the CF terms of e/n; test each candidate d\nfor term in continued_fraction(e, n):\n    k = term * num_one_back + num_two_back\n    d = term * den_one_back + den_two_back\n    ...\n    if (e * d - 1) % k: continue\n    phi = (e * d - 1) // k\n    S = n - phi + 1\n    disc = S*S - 4*n\n    if disc < 0: continue\n    r = isqrt(disc)\n    if r*r != disc: continue\n    p, q = (S + r)//2, (S - r)//2\n    if p * q != n: continue\n    m = pow(c, d, n)            # decrypt\n    print(m.to_bytes((m.bit_length()+7)//8, \"big\").decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running It",
+      "action": "That d looks gigantic to a human, but it's small *relative to the modulus* — which is exactly the condition Wiener's attack needs. In cryptography, size is always relative.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nd = 2378116478248560756476009321494134642478824061833792867773378514405535037437\n<REDACTED_FLAG>",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "the-vulnerability-core-concept",
+      "phase": "analysis",
+      "title": "The Vulnerability / Core Concept",
+      "action": "RSA keys satisfy e·d ≡ 1 (mod φ(n)), i.e. e·d − 1 = k·φ(n) for some integer k, so: For a normal modulus φ(n) is close to n, so e/n ≈ k/d. Wiener's attack uses the fact that when d is unusually small, the fraction k/d shows up among the continued-fraction convergents of e/n. Continued fractions produce a short list of especially good rational approximations, so instead of guessing an enormous key we just test each convergent. For every convergent k/d: 1. Require (e·d − 1) % k == 0, giving a candi",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "e / φ(n) ≈ k / d",
+      "next_step": "Building the Exploit",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "building-the-exploit",
+      "phase": "exploitation",
+      "title": "Building the Exploit",
+      "action": "Pure-Python, no crypto library needed — see solve.py:",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "def continued_fraction(a, b):\n    while b:\n        yield a // b\n        a, b = b, a % b\n\n# build convergents k/d from the CF terms of e/n; test each candidate d\nfor term in continued_fraction(e, n):\n    k = term * num_one_back + num_two_back\n    d = term * den_one_back + den_two_back\n    ...\n    if (e * d - 1) % k: continue\n    phi = (e * d - 1) // k\n    S = n - phi + 1\n    disc = S*S - 4*n\n    if disc < 0: continue\n    r = isqrt(disc)\n    if r*r != disc: continue\n    p, q = (S + r)//2, (S - r)//2\n    if p * q != n: continue\n    m = pow(c, d, n)            # decrypt\n    print(m.to_bytes((m.bit_length()+7)//8, \"big\").decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "next_step": "Running It",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "running-it",
+      "phase": "analysis",
+      "title": "Running It",
+      "action": "That d looks gigantic to a human, but it's small *relative to the modulus* — which is exactly the condition Wiener's attack needs. In cryptography, size is always relative.",
+      "purpose": "",
+      "precondition": "",
+      "command": "python3 solve.py\nd = 2378116478248560756476009321494134642478824061833792867773378514405535037437\n<REDACTED_FLAG>",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-25T15:25:44.641985+00:00",
+  "updated_at": "2026-11-25T16:19:43.432898+00:00"
+}

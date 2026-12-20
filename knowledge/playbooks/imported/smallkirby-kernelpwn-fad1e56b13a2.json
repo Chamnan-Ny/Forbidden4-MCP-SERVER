@@ -1,0 +1,291 @@
+{
+  "id": "smallkirby-kernelpwn-fad1e56b13a2",
+  "technique_id": "TECH-622FC2FC6CB8C538",
+  "name": "tty struct",
+  "category": "pwn",
+  "schema_category": "pwn",
+  "subcategory": "kernel",
+  "platform": "Unknown",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Rust"
+  ],
+  "description": "First, we dig into the source code of tty_struct. Actually, I don't know much about TTY, but knowledge of how the structure is used is enough to pwn. We focus on the initialization and ioctl of /dev/ptmx.",
+  "concept": "First, we dig into the source code of tty_struct. Actually, I don't know much about TTY, but knowledge of how the structure is used is enough to pwn. We focus on the initialization and ioctl of /dev/ptmx.",
+  "objective": "Reproduce the documented solution for tty struct and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "initialization and open",
+    "initialization and open (command 2)",
+    "initialization and open (command 3)",
+    "ioctl"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "smallkirby/kernelpwn",
+    "url": "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/tty_struct.md",
+    "author": "smallkirby",
+    "license": "MIT",
+    "path": "technique/tty_struct.md",
+    "commit": "bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9",
+    "retrieved_at": "2026-11-26T13:46:29.950306+00:00",
+    "content_sha256": "7b653761935780c23b7b56280f9be7f03b3c61c2ad6c09e4dc0772a184b53619",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "9556159f0ef15785c6bb4566ac2c2275497728fbc622603c1515f7a5742abaae",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 5,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/tty_struct.md"
+    ],
+    "format": "markdown"
+  },
+  "source_urls": [
+    "https://github.com/smallkirby/kernelpwn/blob/bed42900b3d5ad8c2e26dff11a73a3bedca7b1f9/technique/tty_struct.md"
+  ],
+  "source_repository": "smallkirby/kernelpwn",
+  "author": "smallkirby",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T13:46:29.950336+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "tty struct",
+      "buffer_overflow",
+      "Unknown"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "initialization-and-open",
+      "phase": "analysis",
+      "title": "initialization and open",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static void __init unix98_pty_init(void)\n{\n  ...\n  tty_default_fops(&ptmx_fops);\n  ptmx_fops.open = ptmx_open;\n\n  cdev_init(&ptmx_cdev, &ptmx_fops);\n  if (cdev_add(&ptmx_cdev, MKDEV(TTYAUX_MAJOR, 2), 1) ||\n     register_chrdev_region(MKDEV(TTYAUX_MAJOR, 2), 1, \"/dev/ptmx\") < 0)\n  panic(\"Couldn't register /dev/ptmx driver\");\n  device_create(tty_class, NULL, MKDEV(TTYAUX_MAJOR, 2), NULL, \"ptmx\");\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initialization-and-open-command-2",
+      "phase": "analysis",
+      "title": "initialization and open (command 2)",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static int ptmx_open(struct inode *inode, struct file *filp)\n{\n  struct tty_struct *tty;\n  int retval;\n  ...\n  retval = tty_alloc_file(filp);\n  ...\n  tty = tty_init_dev(ptm_driver, index);\n  ...\n  tty_add_file(tty, filp);\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initialization-and-open-command-3",
+      "phase": "analysis",
+      "title": "initialization and open (command 3)",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int tty_alloc_file(struct file *file)\n{\n  struct tty_file_private *priv;\n  priv = kmalloc(sizeof(*priv), GFP_KERNEL);\n  ...\n  file->private_data = priv;\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ioctl",
+      "phase": "analysis",
+      "title": "ioctl",
+      "action": "When you ioctl() for /dev/ptmx, tty_ioctl() is called. There first, tty_struct object is retrieved from file Right after that, paranoia check is executed toward retrieved tty_struct. There, magic number in tty_struct.magic(0x5401) is checked, and returns immediately if the magic number is detected to be corrupted. After the check, execution continues depending on cmd of ioctl. If there are no much for specified cmd, it reaches below path: It calls tty->ops->ioctl if not NULL. This is where we ca",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "long tty_ioctl(struct file *file, unsigned int cmd, unsigned long arg)\n{\n  struct tty_struct *tty = file_tty(file);\n  if (tty_paranoia_check(tty, file_inode(file), \"tty_ioctl\"))\n    return -EINVAL;\n  ...\n}\n\nstatic inline struct tty_struct *file_tty(struct file *file)\n{\n  return ((struct tty_file_private *)file->private_data)->tty;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns immediately if the magic number is detected to be corrupted.",
+      "next_step": "RIP hijacking by kROP on `tty_struct` itself",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ioctl-command-2",
+      "phase": "analysis",
+      "title": "ioctl (command 2)",
+      "action": "When you ioctl() for /dev/ptmx, tty_ioctl() is called. There first, tty_struct object is retrieved from file Right after that, paranoia check is executed toward retrieved tty_struct. There, magic number in tty_struct.magic(0x5401) is checked, and returns immediately if the magic number is detected to be corrupted. After the check, execution continues depending on cmd of ioctl. If there are no much for specified cmd, it reaches below path: It calls tty->ops->ioctl if not NULL. This is where we ca",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "switch (cmd) {\n...\ndefault:\n  if (tty->ops->ioctl) {\n    retval = tty->ops->ioctl(tty, cmd, arg);\n    if (retval != -ENOIOCTLCMD)\n    return retval;\n  }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns immediately if the magic number is detected to be corrupted.",
+      "next_step": "RIP hijacking by kROP on `tty_struct` itself",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rip-hijacking-by-krop-on-tty-struct-itself",
+      "phase": "analysis",
+      "title": "RIP hijacking by kROP on `tty_struct` itself",
+      "action": "This is the main part of this description, and where you can understand how this structure is precious for exploitation. Suppose you have sequential write primitive on tty_struct for at least 0x200 bytes. Basically, you can get RIP by overwriting tty_struct.ops. There, you have to be carefull that you don't corrupt tty_struct.magic, otherwise tty_ioctl() would return immediately without jmp-ing to tty_struct.ops. By the way, jmp-ing to arbitrary addr is not enough to control RIP in many cases. T",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "struct tty_struct {\n  +000: magic, kref : 0x5401\n  +008: dev;        : `pop rsp` gadget (return addr of `leave`)\n  +010: driver;     : &tty_struct + 0x170 (`pop rsp`ed) (MUST be valid kheap addr)\n  +018: ops;        : &tty_struct + 0x50\n  +020: index;\n  ...\n  +050:             : fake vtable (size=0x120) (points to `leave` gadget)\n  ...\n  +170:             : actual ROP chain\n  ...\n}",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "initialization-and-open",
+      "phase": "analysis",
+      "title": "initialization and open",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static void __init unix98_pty_init(void)\n{\n  ...\n  tty_default_fops(&ptmx_fops);\n  ptmx_fops.open = ptmx_open;\n\n  cdev_init(&ptmx_cdev, &ptmx_fops);\n  if (cdev_add(&ptmx_cdev, MKDEV(TTYAUX_MAJOR, 2), 1) ||\n     register_chrdev_region(MKDEV(TTYAUX_MAJOR, 2), 1, \"/dev/ptmx\") < 0)\n  panic(\"Couldn't register /dev/ptmx driver\");\n  device_create(tty_class, NULL, MKDEV(TTYAUX_MAJOR, 2), NULL, \"ptmx\");\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initialization-and-open-command-2",
+      "phase": "analysis",
+      "title": "initialization and open (command 2)",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "static int ptmx_open(struct inode *inode, struct file *filp)\n{\n  struct tty_struct *tty;\n  int retval;\n  ...\n  retval = tty_alloc_file(filp);\n  ...\n  tty = tty_init_dev(ptm_driver, index);\n  ...\n  tty_add_file(tty, filp);\n  ...\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "initialization-and-open-command-3",
+      "phase": "analysis",
+      "title": "initialization and open (command 3)",
+      "action": "/dev/ptmx character device is initialized at /drivers/tty/pty.c: Corresponding struct file_operations shares almost all functions with tty_fops, but .open member becomes ptmx_open. Therefore, when you open() /dev/ptmx, ptmx_open() is called: This is where related structures are initialized. First, tty_alloc_file() kmalloc()s struct tty_file_private, and assigns it to /dev/ptmx's struct file's private_data member: Size of struct tty_file_private is 0x20, so kamalloc-32 is used. Then tty_init_dev(",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "int tty_alloc_file(struct file *file)\n{\n  struct tty_file_private *priv;\n  priv = kmalloc(sizeof(*priv), GFP_KERNEL);\n  ...\n  file->private_data = priv;\n  return 0;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns it.",
+      "next_step": "ioctl",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ioctl",
+      "phase": "analysis",
+      "title": "ioctl",
+      "action": "When you ioctl() for /dev/ptmx, tty_ioctl() is called. There first, tty_struct object is retrieved from file Right after that, paranoia check is executed toward retrieved tty_struct. There, magic number in tty_struct.magic(0x5401) is checked, and returns immediately if the magic number is detected to be corrupted. After the check, execution continues depending on cmd of ioctl. If there are no much for specified cmd, it reaches below path: It calls tty->ops->ioctl if not NULL. This is where we ca",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "long tty_ioctl(struct file *file, unsigned int cmd, unsigned long arg)\n{\n  struct tty_struct *tty = file_tty(file);\n  if (tty_paranoia_check(tty, file_inode(file), \"tty_ioctl\"))\n    return -EINVAL;\n  ...\n}\n\nstatic inline struct tty_struct *file_tty(struct file *file)\n{\n  return ((struct tty_file_private *)file->private_data)->tty;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns immediately if the magic number is detected to be corrupted.",
+      "next_step": "RIP hijacking by kROP on `tty_struct` itself",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "ioctl-command-2",
+      "phase": "analysis",
+      "title": "ioctl (command 2)",
+      "action": "When you ioctl() for /dev/ptmx, tty_ioctl() is called. There first, tty_struct object is retrieved from file Right after that, paranoia check is executed toward retrieved tty_struct. There, magic number in tty_struct.magic(0x5401) is checked, and returns immediately if the magic number is detected to be corrupted. After the check, execution continues depending on cmd of ioctl. If there are no much for specified cmd, it reaches below path: It calls tty->ops->ioctl if not NULL. This is where we ca",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "switch (cmd) {\n...\ndefault:\n  if (tty->ops->ioctl) {\n    retval = tty->ops->ioctl(tty, cmd, arg);\n    if (retval != -ENOIOCTLCMD)\n    return retval;\n  }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns immediately if the magic number is detected to be corrupted.",
+      "next_step": "RIP hijacking by kROP on `tty_struct` itself",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "rip-hijacking-by-krop-on-tty-struct-itself",
+      "phase": "analysis",
+      "title": "RIP hijacking by kROP on `tty_struct` itself",
+      "action": "This is the main part of this description, and where you can understand how this structure is precious for exploitation. Suppose you have sequential write primitive on tty_struct for at least 0x200 bytes. Basically, you can get RIP by overwriting tty_struct.ops. There, you have to be carefull that you don't corrupt tty_struct.magic, otherwise tty_ioctl() would return immediately without jmp-ing to tty_struct.ops. By the way, jmp-ing to arbitrary addr is not enough to control RIP in many cases. T",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "struct tty_struct {\n  +000: magic, kref : 0x5401\n  +008: dev;        : `pop rsp` gadget (return addr of `leave`)\n  +010: driver;     : &tty_struct + 0x170 (`pop rsp`ed) (MUST be valid kheap addr)\n  +018: ops;        : &tty_struct + 0x50\n  +020: index;\n  ...\n  +050:             : fake vtable (size=0x120) (points to `leave` gadget)\n  ...\n  +170:             : actual ROP chain\n  ...\n}",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "file",
+    "dig"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T13:46:30.211691+00:00",
+  "updated_at": "2026-11-27T17:30:33.565573+00:00"
+}

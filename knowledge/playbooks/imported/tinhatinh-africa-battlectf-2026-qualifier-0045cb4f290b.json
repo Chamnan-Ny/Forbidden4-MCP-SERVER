@@ -1,0 +1,190 @@
+{
+  "id": "tinhatinh-africa-battlectf-2026-qualifier-0045cb4f290b",
+  "technique_id": "TECH-063F317DF09804D2",
+  "name": "VULN#004 — giflib double-free when the image counter reaches zero",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "general",
+  "platform": "Africa BattleCTF 2026 Qualifier",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Python"
+  ],
+  "description": "VULN#004 — 148 points. A thumbnail service decodes whatever GIF file you send it. You are given the exact source tree the target binary is built from. The service accepts a 4-byte big-endian length followed by that many raw bytes. It runs a small harness that opens the GIF, calls DGifSlurp(), and closes the file, then reports whether the process crashed. The target is the \"Ghost-Pixel\" thumbnail service. Source is giflib 5.2.2.",
+  "concept": "VULN#004 — 148 points. A thumbnail service decodes whatever GIF file you send it. You are given the exact source tree the target binary is built from. The service accepts a 4-byte big-endian length followed by that many raw bytes. It runs a small harness that opens the GIF, calls DGifSlurp(), and closes the file, then reports whether the process crashed. The target is the \"Ghost-Pixel\" thumbnail service. Source is giflib 5.2.2.",
+  "objective": "Reproduce the documented solution for VULN#004 — giflib double-free when the image counter reaches zero and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "The bug",
+    "The bug (command 2)",
+    "PoC"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "<REDACTED_FLAG>"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "tinhatinh/Africa-battleCTF-2026-Qualifier",
+    "url": "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN004.md",
+    "author": "tinhatinh",
+    "license": "not stated",
+    "path": "VULN004.md",
+    "commit": "aaf323c4d1b8c20fee00776090db5c59ca3c59aa",
+    "retrieved_at": "2026-11-26T18:00:07.749494+00:00",
+    "content_sha256": "bffa216693c6100102bdef3f5f2f178f44c71f5b39f7aeded8b20a562a7b3626",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "569719601c7139b963d46296420d4d032a10c9a605d2a86031581d23e4c10d2f",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 2,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN004.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/tinhatinh/Africa-battleCTF-2026-Qualifier/blob/aaf323c4d1b8c20fee00776090db5c59ca3c59aa/VULN004.md"
+  ],
+  "source_repository": "tinhatinh/Africa-battleCTF-2026-Qualifier",
+  "author": "tinhatinh",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed.",
+    "evidence": "",
+    "updated_at": "2026-11-26T18:00:07.749527+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "VULN#004 — giflib double-free when the image counter reaches zero",
+      "general",
+      "Africa BattleCTF 2026 Qualifier"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The bug",
+      "action": "giflib 5.2.2's DGifDecreaseImageCounter() in dgif_lib.c is called on the error path when an image fails to decode. It decrements ImageCount, frees the failed image's raster, and then tries to shrink the SavedImages array: When the failing image is the first one, ImageCount becomes 0 and the call is reallocarray(ptr, 0, sizeof(SavedImage)). On glibc, reallocarray(ptr, 0, size) behaves like realloc(ptr, 0): it frees ptr and returns NULL. Because the return value is NULL, the code leaves GifFile->S",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void DGifDecreaseImageCounter(GifFileType *GifFile) {\n    GifFile->ImageCount--;\n    if (GifFile->SavedImages[GifFile->ImageCount].RasterBits != NULL) {\n        free(GifFile->SavedImages[GifFile->ImageCount].RasterBits);\n    }\n\n    // Realloc array according to the new image counter.\n    SavedImage *correct_saved_images = (SavedImage *)reallocarray(\n        GifFile->SavedImages, GifFile->ImageCount, sizeof(SavedImage));\n    if (correct_saved_images != NULL) {\n        GifFile->SavedImages = correct_saved_images;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns NULL.",
+      "next_step": "PoC",
+      "fallback": "when an image fails to decode.",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug-command-2",
+      "phase": "analysis",
+      "title": "The bug (command 2)",
+      "action": "giflib 5.2.2's DGifDecreaseImageCounter() in dgif_lib.c is called on the error path when an image fails to decode. It decrements ImageCount, frees the failed image's raster, and then tries to shrink the SavedImages array: When the failing image is the first one, ImageCount becomes 0 and the call is reallocarray(ptr, 0, sizeof(SavedImage)). On glibc, reallocarray(ptr, 0, size) behaves like realloc(ptr, 0): it frees ptr and returns NULL. Because the return value is NULL, the code leaves GifFile->S",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (GifFile->ImageCount SavedImages);\n    GifFile->SavedImages = NULL;\n    GifFile->ImageCount = 0;\n    return;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns NULL.",
+      "next_step": "PoC",
+      "fallback": "when an image fails to decode.",
+      "risk": "low"
+    },
+    {
+      "id": "poc",
+      "phase": "analysis",
+      "title": "PoC",
+      "action": "The working file is an 86,906-byte GIF89a with: The LZW stream fills only about half of the declared raster. The validator sees a complete structure, but DGifSlurp() decodes ~118 M pixels, hits the terminator early (Error=112, ImageCount goes from 1 to 0), and calls DGifDecreaseImageCounter(). PoC reference (reconstructed from the solve session): Local confirmation against the vulnerable build (-DHAVE_REALLOCARRAY): ASAN attributes the second free to GifFreeSavedImages() via DGifCloseFile(). The",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "poc_slow_invalid.gif\n86,906 bytes\nsha256 163f02c485e0e1f2c5722e509dfae126bb6e94afb69707778c7af4223695f17c\n...\nDGifSlurp returned 0 ..., ImageCount=0, Error=112\nfree(): double free detected in tcache 2   (SIGABRT)",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "the-bug",
+      "phase": "analysis",
+      "title": "The bug",
+      "action": "giflib 5.2.2's DGifDecreaseImageCounter() in dgif_lib.c is called on the error path when an image fails to decode. It decrements ImageCount, frees the failed image's raster, and then tries to shrink the SavedImages array: When the failing image is the first one, ImageCount becomes 0 and the call is reallocarray(ptr, 0, sizeof(SavedImage)). On glibc, reallocarray(ptr, 0, size) behaves like realloc(ptr, 0): it frees ptr and returns NULL. Because the return value is NULL, the code leaves GifFile->S",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "void DGifDecreaseImageCounter(GifFileType *GifFile) {\n    GifFile->ImageCount--;\n    if (GifFile->SavedImages[GifFile->ImageCount].RasterBits != NULL) {\n        free(GifFile->SavedImages[GifFile->ImageCount].RasterBits);\n    }\n\n    // Realloc array according to the new image counter.\n    SavedImage *correct_saved_images = (SavedImage *)reallocarray(\n        GifFile->SavedImages, GifFile->ImageCount, sizeof(SavedImage));\n    if (correct_saved_images != NULL) {\n        GifFile->SavedImages = correct_saved_images;\n    }\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns NULL.",
+      "next_step": "PoC",
+      "fallback": "when an image fails to decode.",
+      "risk": "low"
+    },
+    {
+      "id": "the-bug-command-2",
+      "phase": "analysis",
+      "title": "The bug (command 2)",
+      "action": "giflib 5.2.2's DGifDecreaseImageCounter() in dgif_lib.c is called on the error path when an image fails to decode. It decrements ImageCount, frees the failed image's raster, and then tries to shrink the SavedImages array: When the failing image is the first one, ImageCount becomes 0 and the call is reallocarray(ptr, 0, sizeof(SavedImage)). On glibc, reallocarray(ptr, 0, size) behaves like realloc(ptr, 0): it frees ptr and returns NULL. Because the return value is NULL, the code leaves GifFile->S",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "if (GifFile->ImageCount SavedImages);\n    GifFile->SavedImages = NULL;\n    GifFile->ImageCount = 0;\n    return;\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "returns NULL.",
+      "next_step": "PoC",
+      "fallback": "when an image fails to decode.",
+      "risk": "low"
+    },
+    {
+      "id": "poc",
+      "phase": "analysis",
+      "title": "PoC",
+      "action": "The working file is an 86,906-byte GIF89a with: The LZW stream fills only about half of the declared raster. The validator sees a complete structure, but DGifSlurp() decodes ~118 M pixels, hits the terminator early (Error=112, ImageCount goes from 1 to 0), and calls DGifDecreaseImageCounter(). PoC reference (reconstructed from the solve session): Local confirmation against the vulnerable build (-DHAVE_REALLOCARRAY): ASAN attributes the second free to GifFreeSavedImages() via DGifCloseFile(). The",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "poc_slow_invalid.gif\n86,906 bytes\nsha256 163f02c485e0e1f2c5722e509dfae126bb6e94afb69707778c7af4223695f17c\n...\nDGifSlurp returned 0 ..., ImageCount=0, Error=112\nfree(): double free detected in tcache 2   (SIGABRT)",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-26T18:00:08.523954+00:00",
+  "updated_at": "2026-11-26T18:00:08.523968+00:00"
+}

@@ -1,0 +1,224 @@
+{
+  "id": "forensics-tech-sleuthkit-journal-jls-jcat-and-ext4-jbd2-8a3c1f2d",
+  "technique_id": "TECH-D31B81EDC1FBC785",
+  "name": "Sleuthkit journal — jls/jcat and ext4 jbd2 analysis",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "disk_forensics",
+  "platform": "Sleuthkit / ext4",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Sleuthkit",
+    "ext4",
+    "Filesystem forensics"
+  ],
+  "description": "Sleuthkit jls lists journal records and jcat dumps individual journal blocks. On ext4 the jbd2 journal protects metadata transactions and can preserve deleted/renamed file records after the live metadata changes.",
+  "concept": "Use jls to enumerate journal blocks, jcat to inspect block contents, and jbd2 semantics to reconstruct metadata transactions.",
+  "objective": "Inspect an ext3/ext4 journal for file deletion/rename evidence.",
+  "prerequisites": [],
+  "indicators": [
+    "jls",
+    "jcat",
+    "ext4",
+    "jbd2",
+    "journal",
+    "Sleuthkit"
+  ],
+  "flag_method": {
+    "method": "Recover the deleted/renamed metadata evidence.",
+    "location": "filesystem journal",
+    "format": "not stated"
+  },
+  "lessons_learned": [
+    "jls/jcat operate on journal blocks, not normal filesystem blocks.",
+    "The ext4 journal is circular and may overwrite old transactions."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "sleuthkit.org / kernel.org",
+    "url": "https://www.sleuthkit.org/sleuthkit/man/jls.html",
+    "author": "Sleuthkit / Linux kernel docs",
+    "license": "see source",
+    "retrieved_at": "2026-11-28T01:10:00+00:00",
+    "content_sha256": "4dfd25957f57194b11a0258b4564d3bead977be01e6afa0fd3c30d4a4527c257",
+    "usage_note": "Derived methodology; source terms: see source.",
+    "source_urls": [
+      "https://www.sleuthkit.org/sleuthkit/man/jls.html",
+      "https://www.sleuthkit.org/sleuthkit/man/jcat.html",
+      "https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html"
+    ]
+  },
+  "source_urls": [
+    "https://www.sleuthkit.org/sleuthkit/man/jls.html",
+    "https://www.sleuthkit.org/sleuthkit/man/jcat.html",
+    "https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html"
+  ],
+  "source_repository": "sleuthkit.org",
+  "author": "Sleuthkit / Linux kernel docs",
+  "license": "see source",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Man-page/kernel-doc synthesis; not executed.",
+    "evidence": "https://www.sleuthkit.org/sleuthkit/man/jls.html; https://www.sleuthkit.org/sleuthkit/man/jcat.html; https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html",
+    "updated_at": "2026-11-28T04:20:54.053535+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Man-page/kernel-doc synthesis; not executed. https://www.sleuthkit.org/sleuthkit/man/jls.html; https://www.sleuthkit.org/sleuthkit/man/jcat.html; https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html",
+  "when": {
+    "signals": [
+      "ext4 journal",
+      "deleted file metadata",
+      "jbd2"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "list-journal-records",
+      "phase": "recon",
+      "title": "List journal records",
+      "action": "Run jls on the image/partition offset to enumerate journal block numbers and descriptions. Specify the filesystem type and offset if autodetection fails.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "jls -f linux-ext4 -o <sector_offset> image.dd",
+      "language": "bash",
+      "tool": "",
+      "expected": "A list of journal blocks and record descriptions.",
+      "next_step": "",
+      "fallback": "Use fsstat to locate the journal inode.",
+      "risk": "low"
+    },
+    {
+      "id": "dump-a-journal-block",
+      "phase": "exploitation",
+      "title": "Dump a journal block",
+      "action": "Use jcat to print the raw contents of a journal block. The block address is a journal block number, not a filesystem block.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "jcat -f linux-ext4 -o <sector_offset> image.dd <journal_block>",
+      "language": "bash",
+      "tool": "",
+      "expected": "Raw journal block bytes for parsing.",
+      "next_step": "",
+      "fallback": "Use blkcat for filesystem blocks.",
+      "risk": "low"
+    },
+    {
+      "id": "parse-jbd2-transactions",
+      "phase": "exploitation",
+      "title": "Parse jbd2 transactions",
+      "action": "Interpret jbd2 descriptor/commit blocks, sequence numbers, and metadata tags to reconstruct the transaction that touched the target inode/directory.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# jbd2: descriptor -> data -> commit; tags map journal blocks to fs blocks",
+      "language": "bash",
+      "tool": "",
+      "expected": "A metadata transaction affecting the target file.",
+      "next_step": "",
+      "fallback": "Correlate with $MFT/$UsnJrnl on NTFS or ext4 inode timestamps.",
+      "risk": "low"
+    },
+    {
+      "id": "corroborate-and-report",
+      "phase": "verification",
+      "title": "Corroborate and report",
+      "action": "Cross-check the journal transaction with directory entries, inode timestamps, and file carving results.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A validated deletion/rename timeline.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "list-journal-records",
+      "phase": "recon",
+      "title": "List journal records",
+      "action": "Run jls on the image/partition offset to enumerate journal block numbers and descriptions. Specify the filesystem type and offset if autodetection fails.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "jls -f linux-ext4 -o <sector_offset> image.dd",
+      "language": "bash",
+      "tool": "",
+      "expected": "A list of journal blocks and record descriptions.",
+      "next_step": "",
+      "fallback": "Use fsstat to locate the journal inode.",
+      "risk": "low"
+    },
+    {
+      "id": "dump-a-journal-block",
+      "phase": "exploitation",
+      "title": "Dump a journal block",
+      "action": "Use jcat to print the raw contents of a journal block. The block address is a journal block number, not a filesystem block.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "jcat -f linux-ext4 -o <sector_offset> image.dd <journal_block>",
+      "language": "bash",
+      "tool": "",
+      "expected": "Raw journal block bytes for parsing.",
+      "next_step": "",
+      "fallback": "Use blkcat for filesystem blocks.",
+      "risk": "low"
+    },
+    {
+      "id": "parse-jbd2-transactions",
+      "phase": "exploitation",
+      "title": "Parse jbd2 transactions",
+      "action": "Interpret jbd2 descriptor/commit blocks, sequence numbers, and metadata tags to reconstruct the transaction that touched the target inode/directory.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "# jbd2: descriptor -> data -> commit; tags map journal blocks to fs blocks",
+      "language": "bash",
+      "tool": "",
+      "expected": "A metadata transaction affecting the target file.",
+      "next_step": "",
+      "fallback": "Correlate with $MFT/$UsnJrnl on NTFS or ext4 inode timestamps.",
+      "risk": "low"
+    },
+    {
+      "id": "corroborate-and-report",
+      "phase": "verification",
+      "title": "Corroborate and report",
+      "action": "Cross-check the journal transaction with directory entries, inode timestamps, and file carving results.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "A validated deletion/rename timeline.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "jls",
+    "jcat",
+    "fsstat",
+    "fls",
+    "icat"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-28T04:20:36.173780+00:00",
+  "updated_at": "2026-11-28T04:20:54.053879+00:00"
+}

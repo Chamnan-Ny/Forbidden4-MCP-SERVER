@@ -1,0 +1,151 @@
+{
+  "id": "l3ak-team-l3akctf2026-public-adaa5683b9b7",
+  "technique_id": "TECH-33E10F7753A72ADE",
+  "name": "cpu",
+  "category": "reverse",
+  "schema_category": "reverse_engineering",
+  "subcategory": "general",
+  "platform": "L 3 AkCTF 2026 Public",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "cpu.c - the PRISM interpreter core (MIPS I underneath).",
+  "concept": "cpu.c - the PRISM interpreter core (MIPS I underneath).",
+  "objective": "Use the documented cpu script when the same challenge pattern appears.",
+  "prerequisites": [],
+  "indicators": [
+    "cpu",
+    "reverse_engineering"
+  ],
+  "flag_method": {
+    "method": "The script produces a candidate that must be verified separately.",
+    "location": "script output",
+    "format": "not stated"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "L3AK-TEAM/L3akCTF2026-public",
+    "url": "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/cpu.c",
+    "author": "L3AK-TEAM",
+    "license": "MIT",
+    "path": "rev/omega/src/host/vm/cpu.c",
+    "commit": "ef5544013db8fd89ad49bac55544f9c0ad12d755",
+    "retrieved_at": "2026-11-27T06:47:14.276266+00:00",
+    "content_sha256": "6f5033e7d7809a6a7ade615e242ee1f6dfbd9c6f2198d6437299daa1467df821",
+    "usage_note": "Derived methodology; source repository license: MIT.",
+    "playbook_sha256": "da4202f65579a374e0766c64a43ad2343850bcc98586dac11930ecd9d5e3dc77",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "source_urls": [
+      "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/cpu.c"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/L3AK-TEAM/L3akCTF2026-public/blob/ef5544013db8fd89ad49bac55544f9c0ad12d755/rev/omega/src/host/vm/cpu.c"
+  ],
+  "source_repository": "L3AK-TEAM/L3akCTF2026-public",
+  "author": "L3AK-TEAM",
+  "license": "MIT",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a documented script; not executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T06:47:14.276339+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Script was parsed but not executed. Dynamic validation requires an authorized challenge environment.",
+  "when": {
+    "signals": [
+      "cpu",
+      "reverse_engineering"
+    ],
+    "services": [],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "cpu.c - the PRISM interpreter core (MIPS I underneath).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "cpu",
+      "phase": "exploitation",
+      "title": "cpu",
+      "action": "Run the documented cpu script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* cpu.c - the PRISM interpreter core (MIPS I underneath). */\n#include \"prismvm.h\"\n#include \"prism.h\"\n\n#define OP(i) PRISM_OP(i)\n#define RS(i) PRISM_RS(i)\n#define RT(i) PRISM_RT(i)\n#define RD(i) PRISM_RD(i)\n#define SA(i) PRISM_SA(i)\n#define FUNCT(i) PRISM_FN(i)\n#define IMM(i) PRISM_IMM(i)\n#define SIMM(i) PRISM_SIMM(i)\n#define TARGET(i) PRISM_TARGET(i)\n\n#define R(n) (c->reg[(n)])\n#define SET(n, v)                                                              \\\n    do {                                                                       \\\n        uint32_t _v = (uint32_t)(v);                                           \\\n        if ((n) != 0)                                                          \\\n            c->reg[(n)] = _v;                                                  \\\n    } while (0)\n\nvoid cpu_init(CPU *c) {\n    for (int i = 0; i reg[i] = 0;\n    c->pc = c->next_pc = 0;\n    c->hi = c->lo = 0;\n    c->brk_cur = c->brk_min = 0;\n    c->mmap_top = 0x60000000u; /* anonymous mmap region grows upward */\n    c->halted = 0;\n    c->exit_code = 0;\n    mmu_init(&c->mmu);\n}\n\nstatic void take_branch(CPU *c, uint32_t cur_pc, int32_t simm, int taken) {\n    if (taken)\n        c->next_pc = cur_pc + 4 + ((uint32_t)simm halted = 1;\n    c->exit_code = 128 + 4; /* SIGILL */\n}\n\n/* lwl/lwr: merge an unaligned word into rt, byte by byte (little-endian).\n * M[k] is the memory byte at (aligned + k); b[k] is register byte k\n * (b[0] = least significant). */\nstatic void op_lwl_lwr(CPU *c, uint32_t inst, int left) {\n    uint32_t addr = R(RS(inst)) + (uint32_t)SIMM(inst);\n    uint32_t aligned = addr & ~3u;\n    int o = (int)(addr & 3);\n    uint8_t M[4];\n    for (int k = 0; k mmu, aligned + (uint32_t)k);\n\n    uint32_t v = R(RT(inst));\n    uint8_t b[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16),\n                    (uint8_t)(v >> 24)};\n\n    if (left)\n        for (int j = 0; j > 8), (uint8_t)(v >> 16),\n                    (uint8_t)(v >> 24)};\n\n    if (left)\n        for (int j = 0; j halted)\n        return 1;\n\n    uint32_t cur_pc = c->pc;\n    uint32_t inst = mmu_r32(&c->mmu, cur_pc);\n\n    /* advance the PC pair before executing, so branches can override next_pc */\n    c->pc = c->next_pc;\n    c->next_pc = c->pc + 4;\n\n    uint32_t op = OP(inst);\n    switch (op) {\n    case PRISM_OP_SPECIAL: { /* SPECIAL (R-type): secondary dispatch on funct */\n        switch (FUNCT(inst)) {\n        case PRISM_FN_SLL:\n            SET(RD(inst), R(RT(inst)) > SA(inst));\n            break; /* srl  */\n        case PRISM_FN_SRA:\n            SET(RD(inst), (int32_t)R(RT(inst)) >> SA(inst));\n            break; /* sra  */\n        case PRISM_FN_SLLV:\n            SET(RD(inst), R(RT(inst)) > (R(RS(inst)) & 31));\n            break; /* srlv */\n        case PRISM_FN_SRAV:\n            SET(RD(inst), (int32_t)R(RT(inst)) >> (R(RS(inst)) & 31));\n            break; /* srav */\n        case PRISM_FN_JR:\n            c->next_pc = R(RS(inst));\n            break; /* jr   */\n        case PRISM_FN_JALR: {\n            uint32_t t = R(RS(inst)); /* jalr */\n            SET(RD(inst) ? RD(inst) : 31, cur_pc + 8);\n            c->next_pc = t;\n        } break;\n        case PRISM_FN_SYSCALL:\n            do_syscall(c);\n            break; /* syscall */\n        case PRISM_FN_BREAK: /* break: halt, no diagnostic */\n            c->halted = 1;\n            c->exit_code = 128 + 5;\n            break;\n        case PRISM_FN_MFHI:\n            SET(RD(inst), c->hi);\n            break; /* mfhi */\n        case PRISM_FN_MTHI:\n            c->hi = R(RS(inst));\n            break; /* mthi */\n        case PRISM_FN_MFLO:\n            SET(RD(inst), c->lo);\n            break; /* mflo */\n        case PRISM_FN_MTLO:\n            c->lo = R(RS(inst));\n            break; /* mtlo */\n        case PRISM_FN_MULT: {\n            int64_t r =\n                (int64_t)(int32_t)R(RS(inst)) * (int32_t)R(RT(inst)); /* mult */\n            c->lo = (uint32_t)r;\n            c->hi = (uint32_t)((uint64_t)r >> 32);\n        } break;\n        case PRISM_FN_MULTU: {\n            uint64_t r = (uint64_t)R(RS(inst)) * R(RT(inst)); /* multu */\n            c->lo = (uint32_t)r;\n            c->hi = (uint32_t)(r >> 32);\n        } break;\n        case PRISM_FN_DIV: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* div  */\n            if (b) {\n                c->lo = (uint32_t)(a / b);\n                c->hi = (uint32_t)(a % b);\n            }\n        } break;\n        case PRISM_FN_DIVU: {\n            uint32_t a = R(RS(inst)), b = R(RT(inst)); /* divu */\n            if (b) {\n                c->lo = a / b;\n                c->hi = a % b;\n            }\n        } break;\n        case PRISM_FN_ADD: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* add  */\n            int32_t s = (int32_t)((uint32_t)a + (uint32_t)b);\n            SET(RD(inst), (uint32_t)s);\n        } break;\n        case PRISM_FN_ADDU:\n            SET(RD(inst), R(RS(inst)) + R(RT(inst)));\n            break; /* addu */\n        case PRISM_FN_SUB: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* sub  */\n            int32_t s = (int32_t)((uint32_t)a - (uint32_t)b);\n            SET(RD(inst), (uint32_t)s);\n        } break;\n        case PRISM_FN_SUBU:\n            SET(RD(inst), R(RS(inst)) - R(RT(inst)));\n            break; /* subu */\n        case PRISM_FN_AND:\n            SET(RD(inst), R(RS(inst)) & R(RT(inst)));\n            break; /* and  */\n        case PRISM_FN_OR:\n            SET(RD(inst), R(RS(inst)) | R(RT(inst)));\n            break; /* or   */\n        case PRISM_FN_XOR:\n            SET(RD(inst), R(RS(inst)) ^ R(RT(inst)));\n            break; /* xor  */\n        case PRISM_FN_NOR:\n            SET(RD(inst), ~(R(RS(inst)) | R(RT(inst))));\n            break; /* nor  */\n        case PRISM_FN_SLT:\n            SET(RD(inst), (int32_t)R(RS(inst))  save return address */\n        int ge = (rt & 0x01) != 0;   /* bit 0 -> bgez, else bltz     */\n        int taken = ge ? (s >= 0) : (s next_pc = ((cur_pc + 4) & 0xf0000000u) | (TARGET(inst) next_pc = ((cur_pc + 4) & 0xf0000000u) | (TARGET(inst)  0);\n        break; /* bgtz */\n\n    case PRISM_OP_ADDI: {\n        int32_t a = (int32_t)R(RS(inst)),\n                s = (int32_t)((uint32_t)a + (uint32_t)SIMM(inst));\n        SET(RT(inst), (uint32_t)s);\n    } break; /* addi  */\n    case PRISM_OP_ADDIU:\n        SET(RT(inst), R(RS(inst)) + (uint32_t)SIMM(inst));\n        break; /* addiu */\n    case PRISM_OP_SLTI:\n        SET(RT(inst), (int32_t)R(RS(inst)) mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lb  */\n    case PRISM_OP_LH:\n        SET(RT(inst),\n            (int32_t)(int16_t)mmu_r16(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lh  */\n    case PRISM_OP_LWL:\n        op_lwl_lwr(c, inst, 1);\n        break; /* lwl */\n    case PRISM_OP_LW:\n        SET(RT(inst), mmu_r32(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lw  */\n    case PRISM_OP_LBU:\n        SET(RT(inst), (uint32_t)mmu_r8(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lbu */\n    case PRISM_OP_LHU:\n        SET(RT(inst), (uint32_t)mmu_r16(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lhu */\n    case PRISM_OP_LWR:\n        op_lwl_lwr(c, inst, 0);\n        break; /* lwr */\n\n    case PRISM_OP_SB:\n        mmu_w8(c, R(RS(inst)) + SIMM(inst), (uint8_t)R(RT(inst)));\n        break; /* sb  */\n    case PRISM_OP_SH:\n        mmu_w16(c, R(RS(inst)) + SIMM(inst), (uint16_t)R(RT(inst)));\n        break; /* sh  */\n    case PRISM_OP_SWL:\n        op_swl_swr(c, inst, 1);\n        break; /* swl */\n    case PRISM_OP_SW:\n        mmu_w32(c, R(RS(inst)) + SIMM(inst), R(RT(inst)));\n        break; /* sw  */\n    case PRISM_OP_SWR:\n        op_swl_swr(c, inst, 0);\n        break; /* swr */\n\n    default:\n        /* anything not decoded above (including unmodeled coprocessor ops) is\n         * a fatal illegal instruction */\n        illegal_instruction(c);\n    }\n\n    c->reg[0] = 0; /* $zero stays 0 even if something wrote it */\n    return c->halted;\n}\n\nvoid cpu_run(CPU *c) {\n    while (!c->halted)\n        cpu_step(c);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "review-the-documented-script",
+      "phase": "analysis",
+      "title": "Review the documented script",
+      "action": "cpu.c - the PRISM interpreter core (MIPS I underneath).",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "The script's inputs and assumptions match the target.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "cpu",
+      "phase": "exploitation",
+      "title": "cpu",
+      "action": "Run the documented cpu script with challenge-specific values.",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "/* cpu.c - the PRISM interpreter core (MIPS I underneath). */\n#include \"prismvm.h\"\n#include \"prism.h\"\n\n#define OP(i) PRISM_OP(i)\n#define RS(i) PRISM_RS(i)\n#define RT(i) PRISM_RT(i)\n#define RD(i) PRISM_RD(i)\n#define SA(i) PRISM_SA(i)\n#define FUNCT(i) PRISM_FN(i)\n#define IMM(i) PRISM_IMM(i)\n#define SIMM(i) PRISM_SIMM(i)\n#define TARGET(i) PRISM_TARGET(i)\n\n#define R(n) (c->reg[(n)])\n#define SET(n, v)                                                              \\\n    do {                                                                       \\\n        uint32_t _v = (uint32_t)(v);                                           \\\n        if ((n) != 0)                                                          \\\n            c->reg[(n)] = _v;                                                  \\\n    } while (0)\n\nvoid cpu_init(CPU *c) {\n    for (int i = 0; i reg[i] = 0;\n    c->pc = c->next_pc = 0;\n    c->hi = c->lo = 0;\n    c->brk_cur = c->brk_min = 0;\n    c->mmap_top = 0x60000000u; /* anonymous mmap region grows upward */\n    c->halted = 0;\n    c->exit_code = 0;\n    mmu_init(&c->mmu);\n}\n\nstatic void take_branch(CPU *c, uint32_t cur_pc, int32_t simm, int taken) {\n    if (taken)\n        c->next_pc = cur_pc + 4 + ((uint32_t)simm halted = 1;\n    c->exit_code = 128 + 4; /* SIGILL */\n}\n\n/* lwl/lwr: merge an unaligned word into rt, byte by byte (little-endian).\n * M[k] is the memory byte at (aligned + k); b[k] is register byte k\n * (b[0] = least significant). */\nstatic void op_lwl_lwr(CPU *c, uint32_t inst, int left) {\n    uint32_t addr = R(RS(inst)) + (uint32_t)SIMM(inst);\n    uint32_t aligned = addr & ~3u;\n    int o = (int)(addr & 3);\n    uint8_t M[4];\n    for (int k = 0; k mmu, aligned + (uint32_t)k);\n\n    uint32_t v = R(RT(inst));\n    uint8_t b[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16),\n                    (uint8_t)(v >> 24)};\n\n    if (left)\n        for (int j = 0; j > 8), (uint8_t)(v >> 16),\n                    (uint8_t)(v >> 24)};\n\n    if (left)\n        for (int j = 0; j halted)\n        return 1;\n\n    uint32_t cur_pc = c->pc;\n    uint32_t inst = mmu_r32(&c->mmu, cur_pc);\n\n    /* advance the PC pair before executing, so branches can override next_pc */\n    c->pc = c->next_pc;\n    c->next_pc = c->pc + 4;\n\n    uint32_t op = OP(inst);\n    switch (op) {\n    case PRISM_OP_SPECIAL: { /* SPECIAL (R-type): secondary dispatch on funct */\n        switch (FUNCT(inst)) {\n        case PRISM_FN_SLL:\n            SET(RD(inst), R(RT(inst)) > SA(inst));\n            break; /* srl  */\n        case PRISM_FN_SRA:\n            SET(RD(inst), (int32_t)R(RT(inst)) >> SA(inst));\n            break; /* sra  */\n        case PRISM_FN_SLLV:\n            SET(RD(inst), R(RT(inst)) > (R(RS(inst)) & 31));\n            break; /* srlv */\n        case PRISM_FN_SRAV:\n            SET(RD(inst), (int32_t)R(RT(inst)) >> (R(RS(inst)) & 31));\n            break; /* srav */\n        case PRISM_FN_JR:\n            c->next_pc = R(RS(inst));\n            break; /* jr   */\n        case PRISM_FN_JALR: {\n            uint32_t t = R(RS(inst)); /* jalr */\n            SET(RD(inst) ? RD(inst) : 31, cur_pc + 8);\n            c->next_pc = t;\n        } break;\n        case PRISM_FN_SYSCALL:\n            do_syscall(c);\n            break; /* syscall */\n        case PRISM_FN_BREAK: /* break: halt, no diagnostic */\n            c->halted = 1;\n            c->exit_code = 128 + 5;\n            break;\n        case PRISM_FN_MFHI:\n            SET(RD(inst), c->hi);\n            break; /* mfhi */\n        case PRISM_FN_MTHI:\n            c->hi = R(RS(inst));\n            break; /* mthi */\n        case PRISM_FN_MFLO:\n            SET(RD(inst), c->lo);\n            break; /* mflo */\n        case PRISM_FN_MTLO:\n            c->lo = R(RS(inst));\n            break; /* mtlo */\n        case PRISM_FN_MULT: {\n            int64_t r =\n                (int64_t)(int32_t)R(RS(inst)) * (int32_t)R(RT(inst)); /* mult */\n            c->lo = (uint32_t)r;\n            c->hi = (uint32_t)((uint64_t)r >> 32);\n        } break;\n        case PRISM_FN_MULTU: {\n            uint64_t r = (uint64_t)R(RS(inst)) * R(RT(inst)); /* multu */\n            c->lo = (uint32_t)r;\n            c->hi = (uint32_t)(r >> 32);\n        } break;\n        case PRISM_FN_DIV: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* div  */\n            if (b) {\n                c->lo = (uint32_t)(a / b);\n                c->hi = (uint32_t)(a % b);\n            }\n        } break;\n        case PRISM_FN_DIVU: {\n            uint32_t a = R(RS(inst)), b = R(RT(inst)); /* divu */\n            if (b) {\n                c->lo = a / b;\n                c->hi = a % b;\n            }\n        } break;\n        case PRISM_FN_ADD: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* add  */\n            int32_t s = (int32_t)((uint32_t)a + (uint32_t)b);\n            SET(RD(inst), (uint32_t)s);\n        } break;\n        case PRISM_FN_ADDU:\n            SET(RD(inst), R(RS(inst)) + R(RT(inst)));\n            break; /* addu */\n        case PRISM_FN_SUB: {\n            int32_t a = (int32_t)R(RS(inst)),\n                    b = (int32_t)R(RT(inst)); /* sub  */\n            int32_t s = (int32_t)((uint32_t)a - (uint32_t)b);\n            SET(RD(inst), (uint32_t)s);\n        } break;\n        case PRISM_FN_SUBU:\n            SET(RD(inst), R(RS(inst)) - R(RT(inst)));\n            break; /* subu */\n        case PRISM_FN_AND:\n            SET(RD(inst), R(RS(inst)) & R(RT(inst)));\n            break; /* and  */\n        case PRISM_FN_OR:\n            SET(RD(inst), R(RS(inst)) | R(RT(inst)));\n            break; /* or   */\n        case PRISM_FN_XOR:\n            SET(RD(inst), R(RS(inst)) ^ R(RT(inst)));\n            break; /* xor  */\n        case PRISM_FN_NOR:\n            SET(RD(inst), ~(R(RS(inst)) | R(RT(inst))));\n            break; /* nor  */\n        case PRISM_FN_SLT:\n            SET(RD(inst), (int32_t)R(RS(inst))  save return address */\n        int ge = (rt & 0x01) != 0;   /* bit 0 -> bgez, else bltz     */\n        int taken = ge ? (s >= 0) : (s next_pc = ((cur_pc + 4) & 0xf0000000u) | (TARGET(inst) next_pc = ((cur_pc + 4) & 0xf0000000u) | (TARGET(inst)  0);\n        break; /* bgtz */\n\n    case PRISM_OP_ADDI: {\n        int32_t a = (int32_t)R(RS(inst)),\n                s = (int32_t)((uint32_t)a + (uint32_t)SIMM(inst));\n        SET(RT(inst), (uint32_t)s);\n    } break; /* addi  */\n    case PRISM_OP_ADDIU:\n        SET(RT(inst), R(RS(inst)) + (uint32_t)SIMM(inst));\n        break; /* addiu */\n    case PRISM_OP_SLTI:\n        SET(RT(inst), (int32_t)R(RS(inst)) mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lb  */\n    case PRISM_OP_LH:\n        SET(RT(inst),\n            (int32_t)(int16_t)mmu_r16(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lh  */\n    case PRISM_OP_LWL:\n        op_lwl_lwr(c, inst, 1);\n        break; /* lwl */\n    case PRISM_OP_LW:\n        SET(RT(inst), mmu_r32(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lw  */\n    case PRISM_OP_LBU:\n        SET(RT(inst), (uint32_t)mmu_r8(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lbu */\n    case PRISM_OP_LHU:\n        SET(RT(inst), (uint32_t)mmu_r16(&c->mmu, R(RS(inst)) + SIMM(inst)));\n        break; /* lhu */\n    case PRISM_OP_LWR:\n        op_lwl_lwr(c, inst, 0);\n        break; /* lwr */\n\n    case PRISM_OP_SB:\n        mmu_w8(c, R(RS(inst)) + SIMM(inst), (uint8_t)R(RT(inst)));\n        break; /* sb  */\n    case PRISM_OP_SH:\n        mmu_w16(c, R(RS(inst)) + SIMM(inst), (uint16_t)R(RT(inst)));\n        break; /* sh  */\n    case PRISM_OP_SWL:\n        op_swl_swr(c, inst, 1);\n        break; /* swl */\n    case PRISM_OP_SW:\n        mmu_w32(c, R(RS(inst)) + SIMM(inst), R(RT(inst)));\n        break; /* sw  */\n    case PRISM_OP_SWR:\n        op_swl_swr(c, inst, 0);\n        break; /* swr */\n\n    default:\n        /* anything not decoded above (including unmodeled coprocessor ops) is\n         * a fatal illegal instruction */\n        illegal_instruction(c);\n    }\n\n    c->reg[0] = 0; /* $zero stays 0 even if something wrote it */\n    return c->halted;\n}\n\nvoid cpu_run(CPU *c) {\n    while (!c->halted)\n        cpu_step(c);\n}",
+      "language": "c",
+      "tool": "",
+      "expected": "The script produces the documented output or exploit result.",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "script",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T06:47:15.691179+00:00",
+  "updated_at": "2026-11-27T06:47:15.691197+00:00"
+}

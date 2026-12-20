@@ -1,0 +1,227 @@
+{
+  "id": "ept-team-equinor-ctf-2025-4d69052fc294",
+  "technique_id": "TECH-D5433BACDABF4557",
+  "name": "Cubeguessr",
+  "category": "misc",
+  "schema_category": "miscellaneous",
+  "subcategory": "encoding",
+  "platform": "Equinor CTF 2025",
+  "difficulty": "",
+  "os": "",
+  "services": [
+    "https"
+  ],
+  "technologies": [
+    "Python"
+  ],
+  "description": "Write-Up Author: SirAlexiner Final Flag:",
+  "concept": "Minecraft’s bedrock generation pattern at Y=4 (in the affected versions) is deterministic given a seed and chunk coordinates. That means the 16×16 bedrock layout of a chunk can act as a fingerprint: if you can reconstruct that pattern, you can run a pattern search across chunk coordinates to find the chunk location. Two complementary attack strategies were used: Bedrock pattern search: reconstruct the chunk’s Y=4 pattern and brute-force-search it across the world generation space — accurate enough to produce exact chunk coordinate, using additional position data we can match the exact coordinates (5001 points). Offset exploit: use server-sent position updates that occur *immediately after a",
+  "objective": "Reproduce the documented solution for Cubeguessr and recover the flag.",
+  "prerequisites": [],
+  "indicators": [
+    "🧩 Data Extraction and Parsing",
+    "🧭 Offset Exploit — The Fast Path",
+    "🔄 Solver Pipeline (`CubeGuessr.py`)",
+    "🏁 Final Result"
+  ],
+  "flag_method": {
+    "method": "Not explicitly documented in the source.",
+    "format": "EPT{...}"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ept-team/equinor-ctf-2025",
+    "url": "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/misc/Cubeguessr/Girls%20Night%20Out/README.md",
+    "author": "ept-team",
+    "license": "not stated",
+    "path": "writeups/misc/Cubeguessr/Girls Night Out/README.md",
+    "commit": "98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d",
+    "retrieved_at": "2026-11-27T10:09:49.108115+00:00",
+    "content_sha256": "1a13c6dfdb3eee841327ee1b1387f232c32c9607ca1af9d92486dc7d7460ee99",
+    "usage_note": "Derived methodology from a public write-up; original prose remains under the source repository's terms.",
+    "playbook_sha256": "3839e1edde3ad6520089d67f1a19cda44b349649e5148556fc92d7cfc53e3f98",
+    "static_validation": {
+      "method": "static_parse_only",
+      "note": "Snippets were parsed by a local interpreter but not executed.",
+      "checked": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "extractor_version": "3",
+    "format": "markdown",
+    "source_urls": [
+      "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/misc/Cubeguessr/Girls%20Night%20Out/README.md"
+    ]
+  },
+  "source_urls": [
+    "https://github.com/ept-team/equinor-ctf-2025/blob/98ff144e0fb6b99be4d85ddb6eaa17aa6a81568d/writeups/misc/Cubeguessr/Girls%20Night%20Out/README.md"
+  ],
+  "source_repository": "ept-team/equinor-ctf-2025",
+  "author": "ept-team",
+  "license": "not stated",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Extracted from a public write-up; not independently executed. Static parse check: 2/2 snippets parsed; none executed.",
+    "evidence": "",
+    "updated_at": "2026-11-27T10:09:49.108177+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Extracted from a public write-up; not independently reproduced or executed in a challenge environment.",
+  "when": {
+    "signals": [
+      "Cubeguessr",
+      "encoding",
+      "Equinor CTF 2025"
+    ],
+    "services": [
+      "https"
+    ],
+    "os": ""
+  },
+  "steps": [
+    {
+      "id": "data-extraction-and-parsing",
+      "phase": "exfiltration",
+      "title": "🧩 Data Extraction and Parsing",
+      "action": "The server sent raw chunk payloads over a websocket. We deliberately selected Minecraft 1.12 for exploitation, so the chunk payloads were in the 1.12-style format (palette + packed longs). I wrote a custom parser (minecraft_chunk_parser.py) because no readily available tool parsed that exact JSONL/websocket chunk representation sent by the server. Key points: The website’s render distance setting (1–10) mattered: setting it to 1 ensured the server sent exactly one loadChunk packet per round — th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from minecraft_chunk_parser import MinecraftChunkParser\n\nMinecraftChunkParser.generate_pattern_file(\n    \"chunk_data.jsonl\",\n    target_block_id=112,\n    layer_y=4,\n    output_dir=\"./\"\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "output format (see example.",
+      "next_step": "🧭 Offset Exploit — The Fast Path",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "offset-exploit-the-fast-path",
+      "phase": "exploitation",
+      "title": "🧭 Offset Exploit — The Fast Path",
+      "action": "A smart observation shared by bludsoe (Discord) was that immediately after submitting a guess, the websocket sends a position update containing an offset. Using that offset: When the first round’s chunk is correctly identified (via bedrock search), subsequent rounds can be solved using only these offsets — no additional heavy searches required. In short: Bedrock search for round 1 to get a base chunk. For rounds 2–5, read the first position message after submitResponse and apply it to the previo\n\nDocumented artifact:\nnext_chunk_x = previous_correct_chunk_x + offset_x\nnext_chunk_z = previous_correct_chunk_z + offset_z",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "🔄 Solver Pipeline (`CubeGuessr.py`)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solver-pipeline-cubeguessr-py",
+      "phase": "exploitation",
+      "title": "🔄 Solver Pipeline (`CubeGuessr.py`)",
+      "action": "High-level flow implemented in CubeGuessr.py: Server must be started and in a game with the version set to 1.12 and render distance set to 1. 1. Connect via Socket.IO to the challenge server. 2. Listen for events: loadChunk → capture chunk payload to chunk_data.jsonl position → receive in-chunk coordinates (0–16) and offset messages submitResponse → get confirmation/correct coordinates and offsets 3. Parse chunk with MinecraftChunkParser.generate_pattern_file(...) to produce a pattern_chunk_X_Z.",
+      "purpose": "",
+      "precondition": "",
+      "command": "yes | python3 ./CubeGuessr.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "🏁 Final Result",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-result",
+      "phase": "analysis",
+      "title": "🏁 Final Result",
+      "action": "Using the combined approach of a first-round bedrock fingerprint and subsequent offset exploitation, I reliably scored the five rounds and recovered the flag:\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "data-extraction-and-parsing",
+      "phase": "exfiltration",
+      "title": "🧩 Data Extraction and Parsing",
+      "action": "The server sent raw chunk payloads over a websocket. We deliberately selected Minecraft 1.12 for exploitation, so the chunk payloads were in the 1.12-style format (palette + packed longs). I wrote a custom parser (minecraft_chunk_parser.py) because no readily available tool parsed that exact JSONL/websocket chunk representation sent by the server. Key points: The website’s render distance setting (1–10) mattered: setting it to 1 ensured the server sent exactly one loadChunk packet per round — th",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "from minecraft_chunk_parser import MinecraftChunkParser\n\nMinecraftChunkParser.generate_pattern_file(\n    \"chunk_data.jsonl\",\n    target_block_id=112,\n    layer_y=4,\n    output_dir=\"./\"\n)",
+      "language": "python",
+      "tool": "",
+      "expected": "output format (see example.",
+      "next_step": "🧭 Offset Exploit — The Fast Path",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "offset-exploit-the-fast-path",
+      "phase": "exploitation",
+      "title": "🧭 Offset Exploit — The Fast Path",
+      "action": "A smart observation shared by bludsoe (Discord) was that immediately after submitting a guess, the websocket sends a position update containing an offset. Using that offset: When the first round’s chunk is correctly identified (via bedrock search), subsequent rounds can be solved using only these offsets — no additional heavy searches required. In short: Bedrock search for round 1 to get a base chunk. For rounds 2–5, read the first position message after submitResponse and apply it to the previo\n\nDocumented artifact:\nnext_chunk_x = previous_correct_chunk_x + offset_x\nnext_chunk_z = previous_correct_chunk_z + offset_z",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "🔄 Solver Pipeline (`CubeGuessr.py`)",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "solver-pipeline-cubeguessr-py",
+      "phase": "exploitation",
+      "title": "🔄 Solver Pipeline (`CubeGuessr.py`)",
+      "action": "High-level flow implemented in CubeGuessr.py: Server must be started and in a game with the version set to 1.12 and render distance set to 1. 1. Connect via Socket.IO to the challenge server. 2. Listen for events: loadChunk → capture chunk payload to chunk_data.jsonl position → receive in-chunk coordinates (0–16) and offset messages submitResponse → get confirmation/correct coordinates and offsets 3. Parse chunk with MinecraftChunkParser.generate_pattern_file(...) to produce a pattern_chunk_X_Z.",
+      "purpose": "",
+      "precondition": "",
+      "command": "yes | python3 ./CubeGuessr.py",
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "output.",
+      "next_step": "🏁 Final Result",
+      "fallback": "",
+      "risk": "low"
+    },
+    {
+      "id": "final-result",
+      "phase": "analysis",
+      "title": "🏁 Final Result",
+      "action": "Using the combined approach of a first-round bedrock fingerprint and subsequent offset exploitation, I reliably scored the five rounds and recovered the flag:\n\nDocumented artifact:\n<REDACTED_FLAG>",
+      "purpose": "",
+      "precondition": "",
+      "command": "",
+      "code": "",
+      "language": "text",
+      "tool": "",
+      "expected": "",
+      "next_step": "",
+      "fallback": "",
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python",
+    "file"
+  ],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-11-27T10:09:49.968742+00:00",
+  "updated_at": "2026-11-27T10:09:49.968757+00:00"
+}

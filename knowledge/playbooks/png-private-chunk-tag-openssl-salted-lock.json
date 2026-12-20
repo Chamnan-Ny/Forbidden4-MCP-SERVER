@@ -1,0 +1,554 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "Indexed Absence",
+    "ciPh chunks",
+    "concatenated palette PNG",
+    "tgC chunks"
+  ],
+  "related_techniques": [],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "All PNG signatures and their chunk boundaries (proves concatenated streams)",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Rendered palette-index plane per stream with the recovered token",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Inventory of zTXt/private chunks that decode to the Salted__ magic",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Numeric private chunks with internal values and a/b markers plus the derived low-byte tag",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "command_output",
+      "description": "Winning PBKDF2/AES-CBC decryption, ideally repeated with the openssl CLI",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Bait lock plaintext proving the token-ticket pairing is a decoy",
+      "required": false,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Three or more streams split from one file",
+      "One readable token per palette-index plane",
+      "Hidden tag is 2 hex digits per a-marked chunk",
+      "Exactly one Salted__ blob opens to a printable flag-format plaintext",
+      "OpenSSL CLI reproduces the Python result",
+      "The reported flag comes from a validated Salted__ decryption, not from token reordering alone"
+    ],
+    "artifacts": [
+      "stream split",
+      "palette-index token",
+      "low-byte tag",
+      "decrypted lock"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "Only the first image is inspected",
+      "likely_cause": "Viewer and most libraries stop at the first IEND",
+      "alternative": "Scan for every PNG signature",
+      "next_technique": "split-concatenated-streams"
+    },
+    {
+      "symptom": "Palette looks uniform and nothing is visible",
+      "likely_cause": "Payload is the index plane, not the rendered color",
+      "alternative": "Render indices 0/1 directly",
+      "next_technique": "render-palette-index-plane"
+    },
+    {
+      "symptom": "Token alone fails on every lock",
+      "likely_cause": "Passphrase is token + '-' + hidden tag; token is only half the secret",
+      "alternative": "Derive the low-byte tag from numeric private chunks",
+      "next_technique": "derive-low-byte-tag"
+    },
+    {
+      "symptom": "Chunks sorted by offset produce a wrong tag",
+      "likely_cause": "Ordering key is the number stored inside each chunk",
+      "alternative": "Sort by the 16-bit value",
+      "next_technique": "derive-low-byte-tag"
+    },
+    {
+      "symptom": "A hint about ordering by the number inside the chunk is applied to the palette tokens themselves",
+      "likely_cause": "The ordering hint refers to sorting the private numeric tgC chunks by their internal 16-bit values, not to splitting the 12-character tokens into digit-bearing fragments",
+      "alternative": "Sort the tgC chunks by the value stored inside each chunk, derive the low-byte tag, then decrypt the Salted__ locks",
+      "next_technique": "derive-low-byte-tag"
+    }
+  ],
+  "difficulty_rationale": "Two independent channels (palette indices and private chunk metadata) must be combined into one passphrase, with a convincing bait lock in the same container.",
+  "estimated_time": {
+    "min_minutes": 20,
+    "max_minutes": 60,
+    "notes": "Most time is token reading and tag-variant sweeps; decryption is instant."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "png-private-chunk-tag-openssl-salted-lock",
+  "technique_id": "TECH-7A4C1D9B2E6F0348",
+  "name": "PNG private-chunk low-byte tag — token+tag OpenSSL Salted lock",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "image_steganography",
+  "platform": "Hacklido Indexed Absence (author prap) — generalized technique",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "PNG",
+    "indexed color",
+    "PLTE",
+    "ancillary chunks",
+    "zTXt",
+    "OpenSSL enc",
+    "PBKDF2-HMAC-SHA256",
+    "AES-256-CBC"
+  ],
+  "description": "A PNG that renders as a flat grey rectangle contains several concatenated indexed PNG streams. The palette-index plane of each stream renders a short identifier token, while private ancillary chunks carry base64 OpenSSL 'Salted__' blobs. A second private chunk family stores a 16-bit number plus an a/b marker byte; sorting those chunks by the number stored INSIDE the chunk and hex-encoding the low byte of the a-marked ones reconstructs a short tag. The passphrase for the one real lock is token + '-' + tag, run through PBKDF2-HMAC-SHA256 with 100000 iterations and AES-256-CBC. A visible ticket tag and a token-ticket pairing exist as a bait path, so the token alone never opens the real lock.",
+  "concept": "Recover an OpenSSL AES-CBC passphrase by combining a palette-index token with a low-byte tag hidden in ordered private PNG chunks.",
+  "objective": "Assemble the token-tag passphrase from PNG palette indices and private-chunk metadata, then decrypt the correct Salted__ blob while rejecting the bait lock.",
+  "prerequisites": [],
+  "indicators": [
+    "PNG renders flat/blank because the two palette entries differ by only 1 in one channel",
+    "More PNG signatures than one inside a single file (streams concatenated after the first IEND)",
+    "Base64 text starting with 'U2FsdGVkX1' (the OpenSSL 'Salted__' magic) in zTXt or private chunks",
+    "Private ancillary chunk types with an unusual 3-letter family plus an a/b suffix (e.g. tgCa/tgCb)",
+    "Several short text tags where one obvious value is advertised as a 'ticket' or 'hint'"
+  ],
+  "flag_method": {
+    "method": "passphrase = palette-index token + '-' + low-byte tag from sorted private numeric chunks; PBKDF2-HMAC-SHA256 x100000 -> AES-256-CBC opens the one real Salted__ lock.",
+    "location": "Private ciPh chunk (and zTXt) base64 OpenSSL 'Salted__' blobs inside the concatenated PNG streams",
+    "format": "PREFIX{placeholder_body}"
+  },
+  "lessons_learned": [
+    "A viewer stops at the first IEND; always enumerate every PNG signature inside one file.",
+    "When the palette has near-identical entries, the index plane is the channel, not the color plane.",
+    "The low byte of a 16-bit private-chunk value is the payload; the high byte is padding noise.",
+    "The ordering key is the number stored inside the chunk, not the chunk's position in the file.",
+    "Never test a token-only passphrase and conclude the Salted__ blobs are decoys: the real secret is composite (token + separator + tag).",
+    "A self-described bait message that decrypts from the obvious ticket pairing is a decoy, not the answer.",
+    "PKCS#7 padding validates by chance 1/256 on a wrong key, so require printable plaintext and the flag prefix before believing a hit.",
+    "zTXt layout is keyword\\0 compression_method(0x00)\\0 zlib_data; skipping the method byte breaks the decompression.",
+    "The base64 of the 8-byte Salted__ magic is the 10-character prefix 'U2FsdGVkX1'; use it as a cheap discriminator during chunk inventory.",
+    "An ordering hint about 'the number inside the chunk' refers to the private numeric chunks used to derive the tag, not to splitting palette tokens into digit-bearing fragments; a token-reordering body is a decoy unless a Salted__ lock decrypts to it.",
+    "The real lock may be a ciPh blob in one stream while a zTXt Description blob in another stream is the bait; test tokens from each stream against locks in the same stream first to avoid unnecessary PBKDF2 work.",
+    "Run an executable skill with the same pipeline (gap-stego-png-concat-palette-openssl) so OCR misreads are repaired by a one-character confusion pass and the result is independently confirmed with the OpenSSL CLI."
+  ],
+  "negative_results": [
+    "Token-only passphrases (PBKDF2-HMAC-SHA256 x100000, AES-256-CBC) opened no lock in the reproduced artifact; this is what makes the locks look like decoys if the tag is missed.",
+    "The advertised ticket value combined with a token decrypts a separate lock whose plaintext self-identifies as bait.",
+    "Base64 of the blob must be decoded whole; prepending the 'U2FsdGVkX1' literal to an already-encoded body duplicates the magic and breaks the ciphertext length.",
+    "Reordering palette-token characters or chunks by embedded digits produced a flag-shaped decoy candidate but never opened a Salted__ blob; only a validated lock decryption should be trusted."
+  ],
+  "source": {
+    "repository": "local",
+    "author": "writeup author unknown (challenge author prap)",
+    "path": "/mnt/hgfs/CTF/Hacklido/Index_Absence.md",
+    "retrieved_at": "2026-12-07"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "tested",
+    "tested": true,
+    "notes": "Executed end-to-end on the original 1,869-byte Hacklido Indexed Absence artifact (2026-12-20): three concatenated indexed PNG streams at offsets 0/724/1408; each palette-index plane rendered a 12-character token; eight private tgC chunks (2-byte internal value + a/b marker) sorted by their internal values yielded a 3-byte hidden tag from the low bytes of a-marked chunks; the composite token-tag passphrase decrypted the stream-1 ciPh Salted__ blob under PBKDF2-HMAC-SHA256 x100000 + AES-256-CBC to a complete flag-format plaintext; the token-ticket pairing opened only a self-described bait lock; OpenSSL CLI independently reproduced the winning decryption. Live flag, tokens, tag, ticket, passphrase, and file hash withheld. Not platform-submitted.",
+    "evidence": "Original artifact: three streams at offsets 0/724/1408; six Salted__ blobs (1 zTXt Description + 5 ciPh); eight tgC numeric chunks; candidate sweep produced exactly two printable flag-format plaintexts (one bait, one real); openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 matched the Python result. Values redacted.",
+    "method": "Python palette-index render + tgC low-byte tag derivation + openssl CLI confirmation on original artifact",
+    "independent": false,
+    "reproduced_at": "2026-12-20T05:50:40Z",
+    "evidence_level": "challenge_artifact",
+    "reviewer": "ctf-hunter session",
+    "updated_at": "2026-12-20T05:50:40Z"
+  },
+  "validation_status": "partially_verified",
+  "validation_notes": "Executed on the original 1,869-byte artifact and confirmed with the OpenSSL CLI; recovered a single real flag-format plaintext from the stream-1 ciPh lock while the token-ticket pairing opened only a self-described bait lock. Values redacted; not platform-submitted.",
+  "when": {
+    "signals": [
+      "blank or grey PNG with a non-trivial file size",
+      "string scan shows multiple 'U2FsdGVkX1' prefixes (Salted__ base64)",
+      "chunk dump shows non-standard private chunk types",
+      "palette has near-identical entries and the image is indexed color",
+      "decrypting with the visible ticket/token pair yields a self-described bait message"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": [
+      "PNGs with a single stream and no private chunks",
+      "LSB stego where the payload lives in color channels, not palette indices"
+    ]
+  },
+  "steps": [
+    {
+      "id": "split-concatenated-streams",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Walk every PNG signature and split concatenated streams",
+      "action": "A viewer stops at the first IEND, so anything appended after it is invisible. Scan the whole file for the PNG signature and walk chunks to each IEND, keeping each stream separate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import struct\nSIG = b'\\x89PNG\\r\\n\\x1a\\n'\ndata = open('artifact.png','rb').read()\nstarts, i = [], 0\nwhile (j := data.find(SIG, i)) >= 0:\n    starts.append(j); i = j + 1\nstreams, cursor = [], 0\nfor s in starts:\n    if s < cursor:\n        continue\n    off, chunks = s + 8, []\n    while off + 8 <= len(data):\n        ln = struct.unpack('>I', data[off:off+4])[0]\n        typ = data[off+4:off+8]\n        chunks.append((typ, data[off+8:off+8+ln]))\n        off += 12 + ln\n        if typ == b'IEND':\n            break\n    streams.append(chunks); cursor = off\nprint('streams:', len(streams), [len(c) for c in streams])",
+      "language": "python",
+      "tool": "",
+      "expected": "Two or more valid streams, each with its own IHDR/PLTE/IDAT/IEND.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If only one signature exists, check for ZIP or raw OpenSSL data appended after IEND instead of a second PNG.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "render-palette-index-plane",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Render the palette-index bytes, not the palette colors",
+      "action": "The visible colors are a lookup table; the payload is the per-pixel index. Decompress the IDAT, strip the per-row filter byte (challenge artifacts commonly use filter 0), and print index 0/1 as ink. One short token per stream should become readable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import zlib, struct\n\ndef rows(chunks):\n    w, h = struct.unpack('>II', [b for t, b in chunks if t == b'IHDR'][0][:8])\n    raw = zlib.decompress(b''.join(b for t, b in chunks if t == b'IDAT'))\n    stride = w + 1\n    out = []\n    for y in range(h):\n        assert raw[y*stride] == 0, 'non-zero scanline filter; decode it first'\n        out.append(raw[y*stride+1:(y+1)*stride])\n    return out\n\nfor r in rows(streams[0]):\n    print(''.join('#' if v else '.' for v in r))",
+      "language": "python",
+      "tool": "",
+      "expected": "A readable short (about 12-character) mixed-case token per stream.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the plane is noise, upscale with nearest-neighbor and OCR; if filters are not 0, implement the PNG filter chain before rendering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "inventory-locks-and-numeric-chunks",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Inventory text/private chunks, Salted__ locks, and numeric chunks",
+      "action": "Collect every chunk type across all streams. Decode zTXt (keyword\\0 method\\0 zlib-data) and private chunks; keep any base64 body that decodes to the 8-byte 'Salted__' magic. Separately collect the numeric private chunks: a 2-byte big-endian value plus a marker letter carried in the chunk type.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import base64, zlib, struct\n\nlocks, numeric = [], []\nfor sidx, chunks in enumerate(streams):\n    for typ, body in chunks:\n        if typ == b'zTXt':\n            text = zlib.decompress(body.split(b'\\x00', 1)[1][1:])\n            if text.startswith(b'U2FsdGVkX1'):\n                locks.append((sidx, typ, base64.b64decode(text)))\n        elif body.startswith(b'U2FsdGVkX1'):\n            locks.append((sidx, typ, base64.b64decode(body)))\n        elif typ[:3] == b'tgC' and len(body) == 2:\n            numeric.append((struct.unpack('>H', body)[0], typ[3:4], sidx))\nprint('locks:', [(s, t) for s, t, _ in locks])\nprint('numeric chunks:', numeric)",
+      "language": "python",
+      "tool": "",
+      "expected": "Several Salted__ blobs across streams and a small set of 16-bit numeric chunks with a/b markers.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no zTXt body starts with U2FsdGVkX1, print the first 16 bytes of every chunk body and look for the raw b'Salted__' bytes instead of base64.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-low-byte-tag",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Order numeric chunks by their internal value and hex the low bytes",
+      "action": "The ordering key is the number stored inside each chunk, never the chunk's file position. Sort by that value, keep the a-marked chunks, and hex-encode only the low byte of each value (the high byte is noise). Concatenating the 2-digit hex bytes yields the hidden tag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tag = ''.join(f'{v & 0xff:02x}' for v, mark, _ in sorted(numeric) if mark == b'a')\nprint('hidden tag:', tag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A short lowercase hex tag (for example 6 characters = 3 bytes).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the tag length is wrong, try b-marked chunks, the high byte, or the full 2-byte big-endian value; also test file order vs internal-number order explicitly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-token-tag-locks",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Try token + '-' + tag against every lock",
+      "action": "For each stream token and each Salted__ blob: passphrase = token + '-' + tag. Derive 48 bytes with PBKDF2-HMAC-SHA256 (100000 iterations), use the first 32 as the AES-256-CBC key and the last 16 as the IV, then validate PKCS#7 padding AND require printable plaintext containing the flag prefix. Padding alone has a 1/256 false-positive rate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nfrom Crypto.Cipher import AES\n\ndef try_open(blob, password):\n    assert blob[:8] == b'Salted__'\n    salt, ct = blob[8:16], blob[16:]\n    mat = hashlib.pbkdf2_hmac('sha256', password, salt, 100000, dklen=48)\n    pt = AES.new(mat[:32], AES.MODE_CBC, mat[32:]).decrypt(ct)\n    pad = pt[-1]\n    if not (1 <= pad <= 16 and pt[-pad:] == bytes([pad]) * pad):\n        return None\n    body = pt[:-pad]\n    return body if body.isprintable() else None\n\ntokens = [b'TOKEN_FROM_STREAM_0', b'TOKEN_FROM_STREAM_1', b'TOKEN_FROM_STREAM_2']\nfor sidx, typ, blob in locks:\n    for tok in tokens:\n        body = try_open(blob, tok + b'-' + tag.encode())\n        if body and b'PREFIX{' in body:\n            print('stream', sidx, 'chunk', typ, '->', body.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "Exactly one lock yields a complete flag-format plaintext.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If nothing opens, sweep tag variants (hex case, a/b marker, full value), separator variants (-, _, none), and both PBKDF2 digest choices (sha256/sha1) before concluding the blobs are decoys.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "confirm-and-discriminate-bait",
+      "order": 6,
+      "phase": "verification",
+      "title": "Confirm with the OpenSSL CLI and identify the bait path",
+      "action": "Re-decrypt the winning blob with the openssl CLI as an independent implementation. Then decrypt the token-ticket pairing separately: if it produces a self-described bait message, record it as a decoy and do not submit it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass 'pass:<TOKEN>-<TAG>' -in lock.bin",
+      "commands": [
+        {
+          "shell": "openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass 'pass:<TOKEN>-<TAG>' -in lock.bin",
+          "description": "",
+          "expected": "The CLI prints the same flag-format plaintext; the ticket path yields only a bait sentence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The CLI prints the same flag-format plaintext; the ticket path yields only a bait sentence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the CLI fails but Python succeeds, check that the extracted blob includes the 8-byte Salted__ magic plus the 8-byte salt, and that -pbkdf2 -iter matches exactly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "split-concatenated-streams",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Walk every PNG signature and split concatenated streams",
+      "action": "A viewer stops at the first IEND, so anything appended after it is invisible. Scan the whole file for the PNG signature and walk chunks to each IEND, keeping each stream separate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import struct\nSIG = b'\\x89PNG\\r\\n\\x1a\\n'\ndata = open('artifact.png','rb').read()\nstarts, i = [], 0\nwhile (j := data.find(SIG, i)) >= 0:\n    starts.append(j); i = j + 1\nstreams, cursor = [], 0\nfor s in starts:\n    if s < cursor:\n        continue\n    off, chunks = s + 8, []\n    while off + 8 <= len(data):\n        ln = struct.unpack('>I', data[off:off+4])[0]\n        typ = data[off+4:off+8]\n        chunks.append((typ, data[off+8:off+8+ln]))\n        off += 12 + ln\n        if typ == b'IEND':\n            break\n    streams.append(chunks); cursor = off\nprint('streams:', len(streams), [len(c) for c in streams])",
+      "language": "python",
+      "tool": "",
+      "expected": "Two or more valid streams, each with its own IHDR/PLTE/IDAT/IEND.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If only one signature exists, check for ZIP or raw OpenSSL data appended after IEND instead of a second PNG.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "render-palette-index-plane",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Render the palette-index bytes, not the palette colors",
+      "action": "The visible colors are a lookup table; the payload is the per-pixel index. Decompress the IDAT, strip the per-row filter byte (challenge artifacts commonly use filter 0), and print index 0/1 as ink. One short token per stream should become readable.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import zlib, struct\n\ndef rows(chunks):\n    w, h = struct.unpack('>II', [b for t, b in chunks if t == b'IHDR'][0][:8])\n    raw = zlib.decompress(b''.join(b for t, b in chunks if t == b'IDAT'))\n    stride = w + 1\n    out = []\n    for y in range(h):\n        assert raw[y*stride] == 0, 'non-zero scanline filter; decode it first'\n        out.append(raw[y*stride+1:(y+1)*stride])\n    return out\n\nfor r in rows(streams[0]):\n    print(''.join('#' if v else '.' for v in r))",
+      "language": "python",
+      "tool": "",
+      "expected": "A readable short (about 12-character) mixed-case token per stream.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the plane is noise, upscale with nearest-neighbor and OCR; if filters are not 0, implement the PNG filter chain before rendering.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "inventory-locks-and-numeric-chunks",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Inventory text/private chunks, Salted__ locks, and numeric chunks",
+      "action": "Collect every chunk type across all streams. Decode zTXt (keyword\\0 method\\0 zlib-data) and private chunks; keep any base64 body that decodes to the 8-byte 'Salted__' magic. Separately collect the numeric private chunks: a 2-byte big-endian value plus a marker letter carried in the chunk type.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import base64, zlib, struct\n\nlocks, numeric = [], []\nfor sidx, chunks in enumerate(streams):\n    for typ, body in chunks:\n        if typ == b'zTXt':\n            text = zlib.decompress(body.split(b'\\x00', 1)[1][1:])\n            if text.startswith(b'U2FsdGVkX1'):\n                locks.append((sidx, typ, base64.b64decode(text)))\n        elif body.startswith(b'U2FsdGVkX1'):\n            locks.append((sidx, typ, base64.b64decode(body)))\n        elif typ[:3] == b'tgC' and len(body) == 2:\n            numeric.append((struct.unpack('>H', body)[0], typ[3:4], sidx))\nprint('locks:', [(s, t) for s, t, _ in locks])\nprint('numeric chunks:', numeric)",
+      "language": "python",
+      "tool": "",
+      "expected": "Several Salted__ blobs across streams and a small set of 16-bit numeric chunks with a/b markers.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If no zTXt body starts with U2FsdGVkX1, print the first 16 bytes of every chunk body and look for the raw b'Salted__' bytes instead of base64.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "derive-low-byte-tag",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Order numeric chunks by their internal value and hex the low bytes",
+      "action": "The ordering key is the number stored inside each chunk, never the chunk's file position. Sort by that value, keep the a-marked chunks, and hex-encode only the low byte of each value (the high byte is noise). Concatenating the 2-digit hex bytes yields the hidden tag.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "tag = ''.join(f'{v & 0xff:02x}' for v, mark, _ in sorted(numeric) if mark == b'a')\nprint('hidden tag:', tag)",
+      "language": "python",
+      "tool": "",
+      "expected": "A short lowercase hex tag (for example 6 characters = 3 bytes).",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the tag length is wrong, try b-marked chunks, the high byte, or the full 2-byte big-endian value; also test file order vs internal-number order explicitly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "decrypt-token-tag-locks",
+      "order": 5,
+      "phase": "exploitation",
+      "title": "Try token + '-' + tag against every lock",
+      "action": "For each stream token and each Salted__ blob: passphrase = token + '-' + tag. Derive 48 bytes with PBKDF2-HMAC-SHA256 (100000 iterations), use the first 32 as the AES-256-CBC key and the last 16 as the IV, then validate PKCS#7 padding AND require printable plaintext containing the flag prefix. Padding alone has a 1/256 false-positive rate.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "",
+      "commands": [],
+      "code": "import hashlib\nfrom Crypto.Cipher import AES\n\ndef try_open(blob, password):\n    assert blob[:8] == b'Salted__'\n    salt, ct = blob[8:16], blob[16:]\n    mat = hashlib.pbkdf2_hmac('sha256', password, salt, 100000, dklen=48)\n    pt = AES.new(mat[:32], AES.MODE_CBC, mat[32:]).decrypt(ct)\n    pad = pt[-1]\n    if not (1 <= pad <= 16 and pt[-pad:] == bytes([pad]) * pad):\n        return None\n    body = pt[:-pad]\n    return body if body.isprintable() else None\n\ntokens = [b'TOKEN_FROM_STREAM_0', b'TOKEN_FROM_STREAM_1', b'TOKEN_FROM_STREAM_2']\nfor sidx, typ, blob in locks:\n    for tok in tokens:\n        body = try_open(blob, tok + b'-' + tag.encode())\n        if body and b'PREFIX{' in body:\n            print('stream', sidx, 'chunk', typ, '->', body.decode())",
+      "language": "python",
+      "tool": "",
+      "expected": "Exactly one lock yields a complete flag-format plaintext.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If nothing opens, sweep tag variants (hex case, a/b marker, full value), separator variants (-, _, none), and both PBKDF2 digest choices (sha256/sha1) before concluding the blobs are decoys.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "confirm-and-discriminate-bait",
+      "order": 6,
+      "phase": "verification",
+      "title": "Confirm with the OpenSSL CLI and identify the bait path",
+      "action": "Re-decrypt the winning blob with the openssl CLI as an independent implementation. Then decrypt the token-ticket pairing separately: if it produces a self-described bait message, record it as a decoy and do not submit it.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [
+        ""
+      ],
+      "command": "openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass 'pass:<TOKEN>-<TAG>' -in lock.bin",
+      "commands": [
+        {
+          "shell": "openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -pass 'pass:<TOKEN>-<TAG>' -in lock.bin",
+          "description": "",
+          "expected": "The CLI prints the same flag-format plaintext; the ticket path yields only a bait sentence."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "The CLI prints the same flag-format plaintext; the ticket path yields only a bait sentence.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If the CLI fails but Python succeeds, check that the extracted blob includes the 8-byte Salted__ magic plus the 8-byte salt, and that -pbkdf2 -iter matches exactly.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "python3",
+    "pycryptodome",
+    "openssl",
+    "zlib",
+    "PIL/Pillow",
+    "tesseract"
+  ],
+  "technique": "image_steganography",
+  "architecture": "",
+  "protections": [],
+  "required_tools": [
+    "python3",
+    "pycryptodome",
+    "openssl",
+    "zlib",
+    "PIL/Pillow",
+    "tesseract"
+  ],
+  "source_type": "",
+  "verified": true,
+  "tags": [],
+  "playbook_type": "technique",
+  "success_count": 3,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-08T03:07:38.363213+00:00",
+  "updated_at": "2026-12-20T05:51:31.480569+00:00"
+}

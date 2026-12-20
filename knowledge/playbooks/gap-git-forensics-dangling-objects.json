@@ -1,0 +1,383 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "technique",
+  "search_visibility": "technique",
+  "aliases": [
+    "git recovery",
+    "dangling commit",
+    "reflog",
+    "git fsck"
+  ],
+  "related_techniques": [
+    "file-carving"
+  ],
+  "required_evidence": [
+    {
+      "kind": "artifact",
+      "description": "fsck/reflog output listing the unreachable object",
+      "required": true,
+      "source": ""
+    },
+    {
+      "kind": "artifact",
+      "description": "Recovered blob or diff containing the target data",
+      "required": true,
+      "source": ""
+    }
+  ],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [
+      "Unreachable object recovered",
+      "Deleted content readable",
+      "Flag or secret extracted"
+    ],
+    "artifacts": [
+      "object SHA",
+      "recovered file",
+      "diff"
+    ],
+    "confidence": "high"
+  },
+  "failure_modes": [
+    {
+      "symptom": "fsck reports no dangling objects",
+      "likely_cause": "Repository was garbage-collected",
+      "alternative": "Carve .git/objects for zlib streams and inflate them",
+      "next_technique": "file carving"
+    }
+  ],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 5,
+    "max_minutes": 30,
+    "notes": "Most challenges fall to reflog or fsck in minutes."
+  },
+  "secrets_policy": {
+    "scope": "technique",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {},
+  "quality_flags": [],
+  "id": "gap-git-forensics-dangling-objects",
+  "technique_id": "TECH-6C1870B2287B9D24",
+  "name": "Git forensics — recover deleted commits, blobs, and secrets",
+  "category": "forensics",
+  "schema_category": "forensics",
+  "subcategory": "git_forensics",
+  "platform": "Git repository snapshot",
+  "difficulty": "medium",
+  "os": "",
+  "services": [],
+  "technologies": [
+    "Git",
+    "zlib",
+    "SHA-1"
+  ],
+  "description": "Recover data that was committed and later removed by walking reflogs, unreachable objects, stashes, and packed refs. Common in forensics challenges that ship a .git directory or a repository archive.",
+  "concept": "Git keeps unreachable objects until garbage collection; reflog, fsck --lost-found, and cat-file expose prior states.",
+  "objective": "Find the removed commit/blob containing the flag or secret in a Git repository.",
+  "prerequisites": [],
+  "indicators": [
+    ".git directory in an archive",
+    "git log shows only sanitized commits",
+    "reflog or dangling objects present",
+    "challenge mentions deleted/removed history"
+  ],
+  "flag_method": {
+    "method": "Read the recovered blob/commit content.",
+    "location": ".git/objects via dangling commit or lost-found directory.",
+    "format": "PREFIX{placeholder}"
+  },
+  "lessons_learned": [
+    "Reflog survives branch rewrites; check it before carving.",
+    "fsck --lost-found writes recoverable objects to .git/lost-found.",
+    "`git log -S` finds when a string was added or removed."
+  ],
+  "negative_results": [],
+  "source": {
+    "repository": "local",
+    "author": "ctf-hunter session",
+    "retrieved_at": "2026-12-02"
+  },
+  "source_urls": [],
+  "source_repository": "local",
+  "author": "ctf-hunter session",
+  "license": "",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed.",
+    "evidence": "Corpus prevalence and command patterns extracted from indexed challenge records.",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-12-02T07:34:30.607757+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Derived from challenge write-ups in the local corpus; method was not independently re-executed. Corpus prevalence and command patterns extracted from indexed challenge records.",
+  "when": {
+    "signals": [
+      ".git directory provided",
+      "history was rewritten",
+      "flag removed in a later commit"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "log",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inspect all refs and history",
+      "action": "List every branch, tag, and commit including unreachable ones.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git log --all --oneline --decorate --graph; git branch -a; git tag",
+      "commands": [
+        {
+          "shell": "git log --all --oneline --decorate --graph; git branch -a; git tag",
+          "description": "",
+          "expected": "Suspicious commits or a sanitized tip."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Suspicious commits or a sanitized tip.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run `git rev-list --all --objects` and inspect paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reflog",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Read the reflog",
+      "action": "Reflogs record resets and checkouts even after branch rewrites.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git reflog --all --date=iso; git stash list",
+      "commands": [
+        {
+          "shell": "git reflog --all --date=iso; git stash list",
+          "description": "",
+          "expected": "Prior HEAD positions or stashed changes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Prior HEAD positions or stashed changes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check .git/logs directly if reflog is disabled.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fsck",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Find dangling and lost objects",
+      "action": "Ask Git to report unreachable commits, trees, and blobs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git fsck --full --lost-found --unreachable",
+      "commands": [
+        {
+          "shell": "git fsck --full --lost-found --unreachable",
+          "description": "",
+          "expected": "dangling commit/blob lines with SHA-1s."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "dangling commit/blob lines with SHA-1s.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If objects are corrupt, use `git cat-file` on each SHA and zlib-decompress manually.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Read the recovered object",
+      "action": "Show the dangling commit or blob and diff it against the current tree.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git show <sha>; git cat-file -p <sha>; git diff <sha> HEAD",
+      "commands": [
+        {
+          "shell": "git show <sha>; git cat-file -p <sha>; git diff <sha> HEAD",
+          "description": "",
+          "expected": "Deleted file or secret visible in the object."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Deleted file or secret visible in the object.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `git checkout <sha> -- <path>` to restore the file, or `git log -p --all -S '{needle}'`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "log",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Inspect all refs and history",
+      "action": "List every branch, tag, and commit including unreachable ones.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git log --all --oneline --decorate --graph; git branch -a; git tag",
+      "commands": [
+        {
+          "shell": "git log --all --oneline --decorate --graph; git branch -a; git tag",
+          "description": "",
+          "expected": "Suspicious commits or a sanitized tip."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Suspicious commits or a sanitized tip.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Run `git rev-list --all --objects` and inspect paths.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "reflog",
+      "order": 2,
+      "phase": "analysis",
+      "title": "Read the reflog",
+      "action": "Reflogs record resets and checkouts even after branch rewrites.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git reflog --all --date=iso; git stash list",
+      "commands": [
+        {
+          "shell": "git reflog --all --date=iso; git stash list",
+          "description": "",
+          "expected": "Prior HEAD positions or stashed changes."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Prior HEAD positions or stashed changes.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Check .git/logs directly if reflog is disabled.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "fsck",
+      "order": 3,
+      "phase": "analysis",
+      "title": "Find dangling and lost objects",
+      "action": "Ask Git to report unreachable commits, trees, and blobs.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git fsck --full --lost-found --unreachable",
+      "commands": [
+        {
+          "shell": "git fsck --full --lost-found --unreachable",
+          "description": "",
+          "expected": "dangling commit/blob lines with SHA-1s."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "dangling commit/blob lines with SHA-1s.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "If objects are corrupt, use `git cat-file` on each SHA and zlib-decompress manually.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    },
+    {
+      "id": "recover",
+      "order": 4,
+      "phase": "exploitation",
+      "title": "Read the recovered object",
+      "action": "Show the dangling commit or blob and diff it against the current tree.",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "git show <sha>; git cat-file -p <sha>; git diff <sha> HEAD",
+      "commands": [
+        {
+          "shell": "git show <sha>; git cat-file -p <sha>; git diff <sha> HEAD",
+          "description": "",
+          "expected": "Deleted file or secret visible in the object."
+        }
+      ],
+      "code": "",
+      "language": "bash",
+      "tool": "",
+      "expected": "Deleted file or secret visible in the object.",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "Use `git checkout <sha> -- <path>` to restore the file, or `git log -p --all -S '{needle}'`.",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [
+    "git",
+    "git fsck",
+    "git reflog",
+    "git cat-file",
+    "grep"
+  ],
+  "playbook_type": "technique",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [],
+  "created_at": "2026-12-02T07:34:30.607974+00:00",
+  "updated_at": "2026-12-02T07:34:30.607980+00:00"
+}

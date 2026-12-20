@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "record_scope": "challenge",
+  "search_visibility": "evidence",
+  "aliases": [],
+  "related_techniques": [],
+  "required_evidence": [],
+  "prerequisite_checks": [],
+  "tool_details": [],
+  "expected_results": {
+    "success_criteria": [],
+    "artifacts": [],
+    "confidence": ""
+  },
+  "failure_modes": [],
+  "difficulty_rationale": "",
+  "estimated_time": {
+    "min_minutes": 0,
+    "max_minutes": 0,
+    "notes": ""
+  },
+  "secrets_policy": {
+    "scope": "challenge",
+    "contains_live_secrets": false,
+    "redaction": "flags,credentials,tokens,private_keys",
+    "challenge_context_ref": ""
+  },
+  "challenge_context": {
+    "event": "TokyoWesterns CTF 6th 2020",
+    "task": "Reversing iS Amazing",
+    "tags": [
+      "frida",
+      "rsa"
+    ],
+    "team": "kalmarunionen",
+    "original_url": ""
+  },
+  "quality_flags": [
+    "ctftime_import",
+    "untrusted_external_content",
+    "full_text",
+    "enriched_late"
+  ],
+  "id": "ctftime-2020-23572",
+  "technique_id": "TECH-64A730507CAE47A4",
+  "name": "Reversing iS Amazing — TokyoWesterns CTF 6th 2020",
+  "category": "crypto",
+  "schema_category": "crypto",
+  "subcategory": "general",
+  "platform": "",
+  "difficulty": "",
+  "os": "",
+  "services": [],
+  "technologies": [],
+  "description": "Reversing iS Amazing First open the binary in Ghidra and rename the variables. And you will get something like the following: ! ghidra-decompiled-rsa ( https://raw.githubusercontent.com/NicolaiSoeborg/ctf-writeups/master/2020/TokyoWesterns%20CTF%206th%202020/Reversing%20iS%20Amazing/ghidra.png (https://raw.githubusercontent.com/NicolaiSoeborg/ctf-writeups/master/2020/TokyoWesterns%20CTF%206th%202020/Reversing%20iS%20Amazing/ghidra.png)) We quickly see the target Correct! , but simply patching th",
+  "concept": "Metadata Only CTFtime entry for Reversing iS Amazing at TokyoWesterns CTF 6th 2020; tags: frida, rsa.",
+  "objective": "Metadata Only CTFtime entry for Reversing iS Amazing at TokyoWesterns CTF 6th 2020; tags: frida, rsa.",
+  "prerequisites": [],
+  "indicators": [
+    "frida",
+    "rsa"
+  ],
+  "flag_method": {
+    "location": "Writeup",
+    "format": "event-specific"
+  },
+  "lessons_learned": [],
+  "negative_results": [],
+  "source": {
+    "repository": "ctftime/2020",
+    "url": "https://ctftime.org/writeup/23572",
+    "author": "kalmarunionen",
+    "license": "respective authors",
+    "path": "writeup/23572",
+    "retrieved_at": "2026-11-29T00:00:00+00:00",
+    "content_sha256": "3c06efffce2f75e43009c4b7347dd0214f23627ced1dbbca3ab6300c1b58a76e",
+    "usage_note": "Imported from CTFtime for local study; original writeup remains under its author terms.",
+    "source_urls": [
+      "https://ctftime.org/writeup/23572",
+      "https://raw.githubusercontent.com/NicolaiSoeborg/ctf-writeups/master/2020/TokyoWesterns%20CTF%206th%202020/Reversing%20iS%20Amazing/ghidra.png",
+      "https://www.frida.re/docs/home/",
+      "http://P.zW"
+    ]
+  },
+  "source_urls": [
+    "https://ctftime.org/writeup/23572",
+    "https://raw.githubusercontent.com/NicolaiSoeborg/ctf-writeups/master/2020/TokyoWesterns%20CTF%206th%202020/Reversing%20iS%20Amazing/ghidra.png",
+    "https://www.frida.re/docs/home/",
+    "http://P.zW"
+  ],
+  "source_repository": "ctftime/2020",
+  "author": "kalmarunionen",
+  "license": "respective authors",
+  "verification": {
+    "status": "imported",
+    "tested": false,
+    "notes": "Imported from CTFtime; not independently executed.",
+    "evidence": "",
+    "method": "",
+    "independent": false,
+    "reproduced_at": "",
+    "evidence_level": "",
+    "reviewer": "",
+    "updated_at": "2026-11-29T00:00:00+00:00"
+  },
+  "validation_status": "unverified",
+  "validation_notes": "Imported from CTFtime; tags are author-supplied and the writeup was not independently reproduced. Late enrichment fetched the CTFtime page; not independently executed.",
+  "when": {
+    "signals": [
+      "Reversing iS Amazing",
+      "TokyoWesterns CTF 6th 2020",
+      "frida",
+      "rsa"
+    ],
+    "services": [],
+    "os": "",
+    "not_for": []
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Reversing iS Amazing",
+      "action": "First open the binary in Ghidra and rename the variables. And you will get something like the following:\n\n)\n\nWe quickly see the target `Correct!`, but simply patching the `memcmp` to return `0` will not work, as the flag is the input that lead to `Correct!`.\n\nThe first argument of `memcmp` is our (encrypted) input and the second argument is the target data (i.e. what our input should encrypt to).\n\nTarget data and the key used is hardcoded in the binary. They are fairly easy to extract, but the data could as well be the result of some complex computation (e.g. if the binary was obfuscated).\n\nIdea: * Hook `RSA_private_encrypt` and save argument 4 (the rsa key) * Hook `memcmp` and call `RSA_public_decrypt` with argument 2 and the above key\n\nfrida script:\n\n```js let rsaKey = null, guessPtr = null;\n\nconst dump = (name, data) => console.log(`=== ${name} ===\\n${hexdump(data)}\\n===`);\n\nInterceptor.attach(Module.findExportByName(null, 'RSA_private_encrypt'), { onEnter: function (args) { console.log('input len.:', args[0]); console.log('input.....:', args[1].readCString()); console.log('output ptr:', args[2]); guessPtr = args[2]; console.log('key.......:', args[3]); rsaKey = args[3]; // dump(\"RSA KEY\", rsaKey); console.log('padding...:', args[4]); }, onLeave: function (retval) { console.log(`Size of signature = ${retval}`); // 0x80 } });\n\nconst RSA_public_decrypt = new NativeFunction(Module.findExportByName(null, 'RSA_public_decrypt'), 'int', ['int', 'pointer', 'pointer', 'pointer', 'int']);\n\nInterceptor.attach(Module.findExportByName(null, 'memcmp'), { onEnter: function (args) { this.str = `memcmp(${args[0]}, ${args[1]})`; // assert args[0] == guessPtr\n\nconst x = Memory.alloc(0x80); RSA_public_decrypt(0x80, args[1], x, rsaKey, 1); dump(\"Flag\", x); }, onLeave: function (retval) { console.log(`${this.str} = ${retval}`) // retval.replace(ptr(0x0)); // this will make it print \"Correct\" } }); ```\n\nCommand:\n\n```bash $ frida -f ./rsa --no-pause --runtime=v8 -l ./crack.js \"<REDACTED_FLAG>\" ____ / _ | Frida 12.10.4 - A world-class dynamic instrumentation toolkit | (_| | > _ | Commands: /_/ |_| help -> Displays the help system . . . . object? -> Display information about 'object' . . . . exit/quit -> Exit . . . . . . . . More info at [https://www.frida.re/docs/home/](https://www.frida.re/docs/home/) Spawned `./rsa <REDACTED_FLAG>`. Resuming main thread! Incorrect! input len.: 0x24 input.....: <REDACTED_FLAG>� output ptr: 0x7ffe6c161760 key.......: 0x5594d6ea2930 padding...: 0x1 Size of signature = 0x80\n\nErr?: 28 === Flag === 0 1 2 3 4 5 6 7 8 9 A B C D E F 0123456789ABCDEF 7fcc577aa060 54 57 43 54 46 7b 52 69 76 65 73 74 5f 53 68 61 <REDACTED_FLAG>.... 7fcc577aa080 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa090 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0a0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0b0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0c0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0d0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0e0 90 00 00 00 00 00 00 00 01 01 00 00 00 00 00 00 ................ 7fcc577aa0f0 f0 74 7a 57 cc 7f 00 00 f0 74 7a 57 cc 7f 00 00 .tzW.....tzW.... 7fcc577aa100 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa110 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa120 50 8a 7a 57 cc 7f 00 00 f8 91 0c 66 ce 7f 00 00 [P.zW](http://P.zW).......f.... 7fcc577aa130 65 73 73 69 6f 6e 2f 31 00 39 3e 66 ce 7f 00 00 ession/1.9>f.... 7fcc577aa140 30 00 00 00 00 00 00 00 52 00 00 00 00 00 00 00 0.......R....... 7fcc577aa150 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ === memcmp(0x7ffe6c161760, 0x7ffe6c161480) = 0xfffffff8 Process terminated [Local::rsa]->\n\nThank you for using Frida! ```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "phases": [
+    {
+      "id": "step-1",
+      "order": 1,
+      "phase": "analysis",
+      "title": "Reversing iS Amazing",
+      "action": "First open the binary in Ghidra and rename the variables. And you will get something like the following:\n\n)\n\nWe quickly see the target `Correct!`, but simply patching the `memcmp` to return `0` will not work, as the flag is the input that lead to `Correct!`.\n\nThe first argument of `memcmp` is our (encrypted) input and the second argument is the target data (i.e. what our input should encrypt to).\n\nTarget data and the key used is hardcoded in the binary. They are fairly easy to extract, but the data could as well be the result of some complex computation (e.g. if the binary was obfuscated).\n\nIdea: * Hook `RSA_private_encrypt` and save argument 4 (the rsa key) * Hook `memcmp` and call `RSA_public_decrypt` with argument 2 and the above key\n\nfrida script:\n\n```js let rsaKey = null, guessPtr = null;\n\nconst dump = (name, data) => console.log(`=== ${name} ===\\n${hexdump(data)}\\n===`);\n\nInterceptor.attach(Module.findExportByName(null, 'RSA_private_encrypt'), { onEnter: function (args) { console.log('input len.:', args[0]); console.log('input.....:', args[1].readCString()); console.log('output ptr:', args[2]); guessPtr = args[2]; console.log('key.......:', args[3]); rsaKey = args[3]; // dump(\"RSA KEY\", rsaKey); console.log('padding...:', args[4]); }, onLeave: function (retval) { console.log(`Size of signature = ${retval}`); // 0x80 } });\n\nconst RSA_public_decrypt = new NativeFunction(Module.findExportByName(null, 'RSA_public_decrypt'), 'int', ['int', 'pointer', 'pointer', 'pointer', 'int']);\n\nInterceptor.attach(Module.findExportByName(null, 'memcmp'), { onEnter: function (args) { this.str = `memcmp(${args[0]}, ${args[1]})`; // assert args[0] == guessPtr\n\nconst x = Memory.alloc(0x80); RSA_public_decrypt(0x80, args[1], x, rsaKey, 1); dump(\"Flag\", x); }, onLeave: function (retval) { console.log(`${this.str} = ${retval}`) // retval.replace(ptr(0x0)); // this will make it print \"Correct\" } }); ```\n\nCommand:\n\n```bash $ frida -f ./rsa --no-pause --runtime=v8 -l ./crack.js \"<REDACTED_FLAG>\" ____ / _ | Frida 12.10.4 - A world-class dynamic instrumentation toolkit | (_| | > _ | Commands: /_/ |_| help -> Displays the help system . . . . object? -> Display information about 'object' . . . . exit/quit -> Exit . . . . . . . . More info at [https://www.frida.re/docs/home/](https://www.frida.re/docs/home/) Spawned `./rsa <REDACTED_FLAG>`. Resuming main thread! Incorrect! input len.: 0x24 input.....: <REDACTED_FLAG>� output ptr: 0x7ffe6c161760 key.......: 0x5594d6ea2930 padding...: 0x1 Size of signature = 0x80\n\nErr?: 28 === Flag === 0 1 2 3 4 5 6 7 8 9 A B C D E F 0123456789ABCDEF 7fcc577aa060 54 57 43 54 46 7b 52 69 76 65 73 74 5f 53 68 61 <REDACTED_FLAG>.... 7fcc577aa080 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa090 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0a0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0b0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0c0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0d0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa0e0 90 00 00 00 00 00 00 00 01 01 00 00 00 00 00 00 ................ 7fcc577aa0f0 f0 74 7a 57 cc 7f 00 00 f0 74 7a 57 cc 7f 00 00 .tzW.....tzW.... 7fcc577aa100 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa110 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ 7fcc577aa120 50 8a 7a 57 cc 7f 00 00 f8 91 0c 66 ce 7f 00 00 [P.zW](http://P.zW).......f.... 7fcc577aa130 65 73 73 69 6f 6e 2f 31 00 39 3e 66 ce 7f 00 00 ession/1.9>f.... 7fcc577aa140 30 00 00 00 00 00 00 00 52 00 00 00 00 00 00 00 0.......R....... 7fcc577aa150 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ................ === memcmp(0x7ffe6c161760, 0x7ffe6c161480) = 0xfffffff8 Process terminated [Local::rsa]->\n\nThank you for using Frida! ```",
+      "purpose": "",
+      "precondition": "",
+      "tools": [],
+      "command": "",
+      "commands": [],
+      "code": "",
+      "language": "python",
+      "tool": "",
+      "expected": "",
+      "evidence": "",
+      "success_criteria": [],
+      "next_step": "",
+      "fallback": "",
+      "failure_alternatives": [],
+      "timeout_seconds": 0,
+      "risk": "low"
+    }
+  ],
+  "tools": [],
+  "playbook_type": "challenge",
+  "success_count": 0,
+  "failure_count": 0,
+  "pending_review": [
+    {
+      "kind": "source_import",
+      "source_url": "https://ctftime.org/writeup/23572",
+      "name": "Reversing iS Amazing",
+      "validation_status": "imported",
+      "action": "review_source_import",
+      "at": "2026-11-29T00:00:00+00:00",
+      "note": "CTFtime 2020 writeup imported; tags and content need review before promotion."
+    }
+  ],
+  "created_at": "2026-11-30T01:56:48.273727+00:00",
+  "updated_at": "2026-11-30T15:41:25.675256+00:00"
+}
